@@ -233,6 +233,28 @@
   },
   {
     "id": 11,
+    "artist": "ABBA",
+    "title": "The Winner Takes It All",
+    "year": "1980",
+    "album": "Super Trouper",
+    "cover": "copertine/abba_the_winner_takes_it_all.png",
+    "spotify_code": "spotify_codes/abba_the_winner_takes_it_all_spotify_code.png",
+    "spotify_link": "https://open.spotify.com/track/2HeTmGTjl870ucJ8mF7zl5",
+    "youtube_link": "https://www.youtube.com/watch?v=92cwKCU8Z5c",
+    "decade": "1980s",
+    "country": "Estero",
+    "genere": "",
+    "tags": [
+      "da discutere",
+      "potere"
+    ],
+    "content": "Una stanza, due persone che si sono amate e una conversazione che nessuna delle due avrebbe voluto affrontare.\n\nUna prova a parlare, poi si ferma. L’altra ascolta, forse ha già trovato le parole, forse non sa cosa dire. Tra loro ci sono ricordi, abitudini, progetti che fino a poco tempo prima sembravano appartenere a entrambe.\n\nUna storia sta finendo. E a volte, quando succede, oltre al dolore arriva anche una domanda difficile da ammettere:\n\nChi dei due ne uscirà meglio?\n\nOggi vi parlo di:\n\n**🎧 The Winner Takes It All**\n**👤 ABBA**\n**📅 1980**\n**💿 Super Trouper**\n\n**Curiosità:** la canzone uscì dopo la separazione fra Björn Ulvaeus e Agnetha Fältskog. È facile immaginare che sia il racconto esatto della loro storia, anche perché a cantarla è proprio Agnetha. Björn ha però spiegato che, pur partendo da emozioni che conosceva, il testo è una storia di finzione: non c’erano un vincitore e una sconfitta nel loro divorzio.\n\n**Perché ne parliamo su EquaVoce?**\n\nPerché quando una relazione finisce, a volte ci sembra di dover stabilire chi abbia vinto e chi abbia perso.\n\nChi ha trovato per primo un’altra persona. Chi sembra stare meglio. Chi riesce a salutare senza piangere, chi pubblica una fotografia sorridente, chi non manda quel messaggio che vorrebbe mandare.\n\nE, dall’altra parte, chi resta con le domande, con la nostalgia, con la sensazione di non essere stato abbastanza.\n\nNella canzone ascoltiamo proprio questa seconda voce. Una persona guarda l’altra allontanarsi e sente di aver perso tutto. Ma conosciamo soltanto il suo punto di vista: non sappiamo davvero cosa provi chi sta dall’altra parte.\n\nE forse è qui che il titolo diventa interessante. Chi sembra più distante ha davvero vinto? O siamo noi a chiamare “forza” il fatto di non mostrare quello che si sente?\n\nNon tutte le persone soffrono allo stesso modo. C’è chi parla, chi piange, chi ha bisogno di silenzio. E c’è chi sembra stare bene perché, semplicemente, sta bene davvero.\n\nMa nessuna di queste reazioni stabilisce quanto una persona abbia amato. E mostrare il proprio dolore non è una sconfitta.\n\nA volte, dopo una separazione, essere sinceri con quello che proviamo richiede più coraggio che fingere di aver già voltato pagina.\n\nForse una relazione non è una partita da cui uscire con un trofeo. E la fine di una storia non deve per forza trasformare una persona nella vincitrice e l’altra nella perdente.\n\n**🎧 Se la riascoltate, provate a prestare attenzione alla voce che racconta la fine della storia. Non per decidere chi abbia ragione, ma per ascoltare quanto può essere difficile sentirsi quelli che hanno perso.**",
+    "curiosity": "Uscita dopo la separazione fra Björn Ulvaeus e Agnetha Fältskog, non ne è una cronaca letterale: Björn ha spiegato che il testo è una storia di finzione, pur attingendo a emozioni vissute.",
+    "quote": "I apologize if it makes you feel bad",
+    "date": ""
+  },
+  {
+    "id": 12,
     "artist": "Daniele Silvestri",
     "title": "A bocca chiusa",
     "year": "2013",
@@ -254,7 +276,7 @@
     "date": "2026-10-26"
   },
   {
-    "id": 12,
+    "id": 13,
     "artist": "Zaz",
     "title": "Je veux",
     "year": "2010",
@@ -276,7 +298,7 @@
     "date": "2026-10-05"
   },
   {
-    "id": 13,
+    "id": 14,
     "artist": "The Police",
     "title": "Every Breath You Take",
     "year": "1983",
@@ -298,7 +320,7 @@
     "date": ""
   },
   {
-    "id": 14,
+    "id": 15,
     "artist": "Ermal Meta",
     "title": "Vietato morire",
     "year": "2017",
@@ -321,7 +343,7 @@
     "date": "2026-11-23"
   },
   {
-    "id": 15,
+    "id": 16,
     "artist": "Fiorella Mannoia",
     "title": "Mariposa",
     "year": "2024",
@@ -345,7 +367,7 @@
     "date": "2026-11-25"
   },
   {
-    "id": 16,
+    "id": 17,
     "artist": "Brunori Sas",
     "title": "Per due che come noi",
     "year": "2019",
@@ -369,7 +391,7 @@
     "date": ""
   },
   {
-    "id": 17,
+    "id": 18,
     "artist": "Mahmood",
     "title": "Soldi",
     "year": "2019",
@@ -394,7 +416,7 @@
     "date": ""
   },
   {
-    "id": 18,
+    "id": 19,
     "artist": "Patty Pravo",
     "title": "La bambola",
     "year": "1968",
@@ -417,7 +439,7 @@
     "date": "2026-08-24"
   },
   {
-    "id": 19,
+    "id": 20,
     "artist": "Lucio Battisti",
     "title": "Una donna per amico",
     "year": "1978",
@@ -440,7 +462,7 @@
     "date": "2026-10-12"
   },
   {
-    "id": 20,
+    "id": 21,
     "artist": "The Cure",
     "title": "Boy's Don't Cry",
     "year": "1979",
@@ -470,7 +492,7 @@
     "date": "2026-07-15"
   },
   {
-    "id": 21,
+    "id": 22,
     "artist": "Meredith Brooks",
     "title": "Bitch",
     "year": "1997",
@@ -495,7 +517,7 @@
     "date": "2026-08-31"
   },
   {
-    "id": 22,
+    "id": 23,
     "artist": "Levante",
     "title": "Tikibombom",
     "year": "2020",
@@ -520,7 +542,7 @@
     "date": "2026-09-07"
   },
   {
-    "id": 23,
+    "id": 24,
     "artist": "Cesare Cremonini",
     "title": "Buon Viaggio (Share the Love)",
     "year": "2015",
@@ -541,7 +563,7 @@
     "date": "2026-07-31"
   },
   {
-    "id": 24,
+    "id": 25,
     "artist": "Metallica",
     "title": "The unforgiven",
     "year": "1991",
@@ -571,7 +593,7 @@
     "date": "2026-11-09"
   },
   {
-    "id": 25,
+    "id": 26,
     "artist": "Carmen Consoli",
     "title": "Mio zio",
     "year": "2009",
@@ -593,7 +615,7 @@
     "date": "2026-11-16"
   },
   {
-    "id": 26,
+    "id": 27,
     "artist": "Olivia Dean",
     "title": "Ladies Room",
     "year": "2023",
@@ -617,7 +639,7 @@
     "date": ""
   },
   {
-    "id": 27,
+    "id": 28,
     "artist": "Ornella Vanoni",
     "title": "L'appuntamento",
     "year": "1970",
@@ -641,7 +663,7 @@
     "date": ""
   },
   {
-    "id": 28,
+    "id": 29,
     "artist": "Olivia Dean",
     "title": "Man I Need",
     "year": "2025",
@@ -662,10 +684,10 @@
     "content": "“Che cosa cerchi in una relazione?”\n\nÈ una domanda semplice, almeno in apparenza. Eppure spesso rispondere non lo è affatto. Perché nominare ciò che desideriamo significa anche rischiare di sembrare troppo esigenti, troppo complicate, troppo difficili da accontentare.\n\nCosì, a volte, impariamo a rimpicciolire la risposta. A dire che va bene tutto, purché qualcuno resti.\n\nOggi vi parlo di:\n\n**🎧 Man I Need**\n**👤 Olivia Dean**\n**📅 2025**\n**💿 The Art of Loving**\n\nIl titolo potrebbe sembrare una resa: “ho bisogno di un uomo”.\n\nMa Olivia Dean ribalta subito l’idea. Non sta cercando qualcuno che la completi o la salvi. Sta dicendo con chiarezza che cosa desidera: una persona presente, capace di ascoltare, di parlare, di ricambiare.\n\nNon un uomo qualsiasi. Un uomo che ci sia davvero.\n\n**Curiosità:** Olivia Dean ha raccontato che, mentre lavorava alla canzone, voleva creare qualcosa che avesse l’energia di The Way You Make Me Feel di Michael Jackson. Forse è anche per questo che il brano riesce a parlare di desiderio e reciprocità con un suono così luminoso, quasi da ballare.\n\n**Perché ne parliamo su EquaVoce?** Perché l’indipendenza non è solitudine. Possiamo essere persone autonome e desiderare una relazione. Possiamo sapere stare da sole o soli e, allo stesso tempo, voler condividere la vita con qualcuno.\n\nIl punto non è avere bisogno di essere salvate o salvati. Il punto è non dover abbassare le nostre aspettative per paura di restare senza nessuno.\n\nLa reciprocità, la presenza e la disponibilità emotiva non sono pretese eccessive. Non sono premi da meritarsi. Sono le basi da cui una relazione può cominciare.\n\nE forse vale per tutte e tutti: chiedere ciò di cui abbiamo bisogno non ci rende difficili. Ci rende più onesti, con gli altri e con noi stessi.\n\n**🎧 Una relazione bella non è soltanto la somma di due persone che restano insieme. È quella in cui l’incontro aggiunge spazio, forza e possibilità a entrambe.**",
     "curiosity": "Olivia Dean ha raccontato di aver cercato per il brano l'energia di The Way You Make Me Feel di Michael Jackson.",
     "quote": "Come be the man I need",
-    "date": ""
+    "date": "2026-12-10"
   },
   {
-    "id": 29,
+    "id": 30,
     "artist": "P!nk",
     "title": "Raise Your Glass",
     "year": "2010",
@@ -689,7 +711,7 @@
     "date": "2026-11-30"
   },
   {
-    "id": 30,
+    "id": 31,
     "artist": "Spin Doctors",
     "title": "Two Princes",
     "year": "1991",
@@ -713,7 +735,7 @@
     "date": "2026-09-21"
   },
   {
-    "id": 31,
+    "id": 32,
     "artist": "Téléphone",
     "title": "Cendrillon",
     "year": "1982",
@@ -738,7 +760,7 @@
     "date": "2026-12-14"
   },
   {
-    "id": 32,
+    "id": 33,
     "artist": "Ornella Vanoni, Toquinho, Vinícius de Moraes",
     "title": "La voglia, la pazzia (Se ela quisesse)",
     "year": "1976",
@@ -762,7 +784,7 @@
     "date": "2026-12-21"
   },
   {
-    "id": 33,
+    "id": 34,
     "artist": "Lesley Gore",
     "title": "You Don't Own Me",
     "year": "1963",
@@ -786,7 +808,7 @@
     "date": "2026-10-22"
   },
   {
-    "id": 34,
+    "id": 35,
     "artist": "Sister Sledge",
     "title": "We Are Family",
     "year": "1979",
@@ -810,7 +832,7 @@
     "date": "2026-09-25"
   },
   {
-    "id": 35,
+    "id": 36,
     "artist": "Måneskin",
     "title": "Torna a casa",
     "year": "2018",
@@ -834,7 +856,7 @@
     "date": ""
   },
   {
-    "id": 36,
+    "id": 37,
     "artist": "Radiohead",
     "title": "Creep",
     "year": "1992",
@@ -858,7 +880,7 @@
     "date": ""
   },
   {
-    "id": 37,
+    "id": 38,
     "artist": "The Smiths",
     "title": "How Soon Is Now?",
     "year": "1984",
@@ -883,7 +905,7 @@
     "date": "2026-11-02"
   },
   {
-    "id": 38,
+    "id": 39,
     "artist": "Faouzia",
     "title": "UNETHICAL",
     "year": "2025",
@@ -907,7 +929,7 @@
     "date": "2026-10-29"
   },
   {
-    "id": 39,
+    "id": 40,
     "artist": "David Bowie",
     "title": "Rebel Rebel",
     "year": "1974",
@@ -928,10 +950,10 @@
     "content": "#EVoiLoSapevate - Speciale X-Factor\n\n“Maschio o femmina, giusto o sbagliato, elegante o volgare: già nel ’74 David Bowie se ne infischiava di tutte queste etichette, e avrebbe continuato a farlo. Capelli spettinati, trucco vistoso, look sfacciati e scandalosi. Questo pezzo celebrava chi non aveva paura di essere sopra le righe e di trasformare il proprio aspetto in un atto di ribellione vero e proprio. Perché a volte la rivoluzione comincia proprio davanti a uno specchio, con un rossetto sbavato e un vestito troppo corto. Perché il rock non è nato per essere educato, ma per essere sfacciato, scandaloso, irresistibile.”\n\nCosì Paola Iezzi ha presentato ieri il brano portato sul palco dai Mad-Dog durante il terzo Live di X-Factor.\n\nE forse è proprio da qui che vale la pena partire: da tutte le volte in cui qualcun altro prova a decidere che cosa sia abbastanza maschile o femminile, elegante o volgare, accettabile o eccessivo.\n\nOggi vi parlo di:\n\n**🎧 Rebel Rebel**\n**👤 David Bowie**\n**📅 1974**\n**💿 Diamond Dogs**\n\n**Curiosità:** Rebel Rebel era nata per un musical su Ziggy Stardust che Bowie non realizzò mai. Finì invece per diventare uno degli ultimi grandi singoli del suo periodo glam, quasi il saluto più sfacciato possibile a un’estetica che aveva cambiato le regole del rock.\n\n**Perché ne parliamo su EquaVoce?** Perché ci sono etichette che sembrano descrizioni innocue, ma diventano facilmente confini.\n\nMaschio o femmina. Giusto o sbagliato. Elegante o volgare.\n\nParole che spesso non servono a capire una persona, ma a riportarla dentro ciò che gli altri considerano normale. A decidere quali abiti, gesti, corpi e desideri possano stare in pubblico senza mettere nessuno a disagio.\n\nRebel Rebel non chiede il permesso di essere letta nel modo giusto. Gioca con il trucco, i vestiti, i capelli e con uno sguardo che gli altri non riescono a decifrare fino in fondo.\n\nEd è forse questo il punto più libero della canzone: non dover spiegare tutto di sé per poter esistere. Non dover rassicurare chi ci guarda. Non dover scegliere una casella soltanto perché gli altri possano sentirsi più tranquilli.\n\nNon è necessario trasformarla in un manifesto che Bowie forse non avrebbe mai sottoscritto con queste parole. Ma possiamo ascoltarla per ciò che ancora ci suggerisce: l’espressione di sé non è un errore da correggere, né una provocazione da tollerare.\n\nI Mad-Dog hanno portato sul palco una versione più glam, più sensuale, più sfacciata di loro stessi. E quella scelta ha funzionato proprio perché non sembrava una maschera da indossare per una sera, ma uno spazio in più da potersi concedere.\n\nForse la ribellione non è sempre gridare contro qualcuno.\n\nA volte è uscire di casa con qualcosa addosso che ci somiglia, anche se qualcun altro lo trova troppo.",
     "curiosity": "Da definire dopo aver recuperato la presentazione completa di Paola Iezzi ai Mad-Dog nel terzo Live di X-Factor.",
     "quote": "They put you down, they say I’m wrong",
-    "date": "2026-11-05"
+    "date": "2026-12-03"
   },
   {
-    "id": 40,
+    "id": 41,
     "artist": "Caterina Caselli",
     "title": "Insieme a te non ci sto più",
     "year": "1968",
@@ -955,7 +977,7 @@
     "date": ""
   },
   {
-    "id": 41,
+    "id": 42,
     "artist": "Hole",
     "title": "Celebrity Skin",
     "year": "1998",
@@ -979,7 +1001,7 @@
     "date": "2026-11-12"
   },
   {
-    "id": 42,
+    "id": 43,
     "artist": "Le Distanze",
     "title": "Missione di soccorso",
     "year": "2026",
@@ -1003,7 +1025,7 @@
     "date": "2026-11-19"
   },
   {
-    "id": 43,
+    "id": 44,
     "artist": "The Cranberries",
     "title": "Dreams",
     "year": "1992",
@@ -1027,7 +1049,55 @@
     "date": "2026-12-07"
   },
   {
-    "id": 44,
+    "id": 45,
+    "artist": "Edward Sharpe & The Magnetic Zeros",
+    "title": "Home",
+    "year": "2009",
+    "album": "Up from Below",
+    "cover": "copertine/edward_sharpe_the_magnetic_zeros_home.png",
+    "spotify_code": "spotify_codes/edward_sharpe_the_magnetic_zeros_home_spotify_code.png",
+    "spotify_link": "https://open.spotify.com/track/1TGBH7y5UchanBEoIcpU1j",
+    "youtube_link": "https://www.youtube.com/watch?v=4306i99LMXo",
+    "decade": "2000s",
+    "country": "Estero",
+    "genere": "",
+    "tags": [
+      "famiglia",
+      "amicizia",
+      "appartenenza",
+      "vacanze"
+    ],
+    "content": "Una porta che si apre. Qualcuno che arriva con una borsa troppo piena. Una voce dalla cucina che chiede se abbiamo già mangiato e, senza aspettare la risposta, mette in tavola qualcos’altro.\n\nPoi le chiacchiere che si sovrappongono, le storie che conosciamo già ma che ci piace riascoltare, quella persona che riesce sempre a farci ridere nello stesso momento.\n\nNon tutte le case si assomigliano. Non tutte le famiglie si siedono alla stessa tavola. Ma forse molti di noi conoscono quella sensazione: arrivare da qualche parte, posare la borsa e pensare “ecco, qui posso stare bene”.\n\nPer accompagnarci verso qualche giorno da trascorrere con le persone amate, oggi vi parlo di:\n\n**🎧 Home**\n**👤 Edward Sharpe & The Magnetic Zeros**\n**📅 2009**\n**💿 Up from Below**\n\nFischi, chitarre, voci che si rincorrono e un’energia che sembra quella di un gruppo di amici riuniti a suonare tutti insieme.\n\nLa canzone racconta anche un amore romantico, con due voci che si cercano e si rispondono. Ma ascoltandola mi piace pensare che quell’idea di casa possa essere ancora più grande.\n\nCasa può essere il posto in cui siamo cresciuti. Oppure quello che abbiamo costruito lontano. Può essere una tavola piena di parenti, un divano condiviso con gli amici, una telefonata a qualcuno che quest’anno non riusciamo ad abbracciare.\n\nPuò essere un luogo rumoroso e pieno di persone. O una stanza tranquilla con una sola persona accanto.\n\nE non deve essere tutto perfetto. Ci saranno i ritardi, le discussioni su cosa guardare in televisione, qualcuno che racconta per la centesima volta la stessa storia e qualcun altro che si addormenta prima della fine del film.\n\nForse è anche questo il bello: riconoscersi in quei piccoli riti, perfino in quelli che ogni anno promettiamo di non ripetere.\n\nQuest’anno, invece di cercare una lezione nascosta in una canzone, vorrei semplicemente augurarvi questo: un po’ di tempo da condividere con chi vi fa sentire a casa.\n\nE se durante queste vacanze non riuscirete a ritrovarvi tutti, spero che troviate comunque un modo per sentirvi vicini. Una chiamata, una risata, un messaggio inatteso. A volte anche quelli sanno accorciare le distanze.\n\n**🎧 Mettete su la canzone, alzate un po’ il volume e, se vi va, cantatela con qualcuno. Anche se non conoscete tutte le parole. Anche se siete stonati.**\n\nSoprattutto se siete stonati. ❤️",
+    "curiosity": "Il video ufficiale raccoglie ricordi della band; il brano racconta anche una relazione romantica, mentre il post ne propone una lettura più ampia.",
+    "quote": "",
+    "date": "2026-12-23"
+  },
+  {
+    "id": 46,
+    "artist": "I Cavalieri del Re",
+    "title": "Lady Oscar",
+    "year": "1982",
+    "album": "",
+    "cover": "copertine/i_cavalieri_del_re_lady_oscar.png",
+    "spotify_code": "spotify_codes/i_cavalieri_del_re_lady_oscar_spotify_code.png",
+    "spotify_link": "https://open.spotify.com/track/3nv8vgsIBXtWkozIhQrrmk",
+    "youtube_link": "https://www.youtube.com/watch?v=RN2KLx7vdiE",
+    "decade": "1980s",
+    "country": "Italia",
+    "genere": "",
+    "tags": [
+      "parità di genere",
+      "stereotipi",
+      "famiglia",
+      "infanzia"
+    ],
+    "content": "“Grande festa alla corte di Francia…”\n\nBasta questo per ritrovarsi davanti alla televisione, magari dopo la scuola, e sentire il resto della canzone partire da solo nella testa.\n\nCi sono sigle che hanno accompagnato intere generazioni. Storie che, tra una spada, un cavallo e un’avventura, ci hanno fatto incontrare personaggi che non abbiamo più dimenticato.\n\nMa a volte vale la pena tornare ad ascoltare anche le parole che conosciamo meglio. Perché dentro quella festa alla corte di Francia c’è un “ahimè” che, sentito oggi, pesa un po’ più di allora.\n\nOggi vi parlo di:\n\n**🎧 Lady Oscar**\n**👤 I Cavalieri del Re**\n**📅 1982**\n\n**Curiosità:** Riccardo Zara, autore della sigla e membro dei Cavalieri del Re, ha raccontato che la loro proposta fu scelta fra 24 provini. Chissà se, mentre la registravano, immaginavano che tanti anni dopo sarebbe bastata la prima frase per farci cantare tutto il resto.\n\n“Il buon padre voleva un maschietto, ma ahimè sei nata tu.”\n\nUna bambina è appena venuta al mondo e la sua nascita è già accompagnata da una delusione.\n\nNon perché abbia fatto qualcosa di sbagliato. Ma perché suo padre desiderava un maschio.\n\nE forse la cosa più sorprendente è che abbiamo cantato quel verso per anni, con la stessa leggerezza con cui cantavamo tutto il resto.\n\n**Perché ne parliamo su EquaVoce?**\n\nPerché quell’“ahimè” non appartiene soltanto a una storia ambientata nella Francia del Settecento.\n\nPer secoli, in molte società e famiglie, la nascita di un figlio maschio è stata considerata più desiderabile. Un maschio poteva portare avanti il nome, ereditare beni e titoli, intraprendere una carriera militare o esercitare diritti e professioni preclusi alle donne.\n\nUna figlia non valeva meno. Ma viveva in una società che le riconosceva meno possibilità e che spesso attribuiva alla sua nascita un valore diverso.\n\nOggi il mondo è cambiato. In alcune famiglie e in alcuni paesi, il desiderio può andare anche nella direzione opposta: sperare che arrivi una bambina.\n\nMa forse la domanda non è quale desiderio sia quello giusto. È che cosa ci mettiamo dentro.\n\nStiamo aspettando una persona da conoscere? Oppure, senza accorgercene, stiamo già immaginando come sarà, cosa amerà e quale posto occuperà nel mondo?\n\nDesiderare una cosa non significa automaticamente voler meno bene a chi arriva. Ma può essere un’occasione per riconoscere le aspettative che ci portiamo dietro, anche quando ci sembrano innocenti.\n\nForse il cambiamento più bello non è sostituire una preferenza con un’altra.\n\nÈ poter accogliere una bambina o un bambino senza chiedersi se sarebbe stato meglio altrimenti. E lasciare che sia quella persona, crescendo, a sorprenderci.\n\n**🎧 Se riascoltate la sigla, lasciatevi pure trascinare dalla nostalgia. Ma quando arrivate a quell’“ahimè”, provate a fermarvi un istante: quante cose possono nascondersi in una parola che abbiamo cantato senza pensarci?**",
+    "curiosity": "Riccardo Zara ha raccontato che la sigla dei Cavalieri del Re fu scelta fra 24 provini.",
+    "quote": "Grande festa alla corte di Francia",
+    "date": "2026-12-17"
+  },
+  {
+    "id": 47,
     "artist": "RAF",
     "title": "Ti pretendo",
     "year": "1989",
