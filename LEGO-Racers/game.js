@@ -226,7 +226,10 @@ $('#go').onclick=()=>{
  if(playing||finished)return;
  releaseLimit();plan=Race.resolve(plan,Circuit,next);playing=true;pointers.clear();update();
  const start=performance.now(),duration=790+plan.distance*105;
- Sfx.run(gear,duration,plan.hit);
+ const range=Drive.limits(state,gear);
+ const load=Math.max(0,Math.min(1,(plan.distance-range.min)/(range.max-range.min)));
+ const turbo=Math.max(0,plan.distance-range.max);
+ Sfx.run(gear,duration,plan.hit,{load,turbo});
  const from=origin.slice(),startScale=scale;
  const old=state;
  state=plan.end;
