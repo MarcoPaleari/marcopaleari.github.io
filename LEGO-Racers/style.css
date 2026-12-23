@@ -32,3 +32,9 @@ nav{position:absolute;right:3%;top:80px;display:grid;gap:4px}
 nav button{width:44px;height:44px;font:700 26px Arial;border:2px solid #fff3dc;box-shadow:0 3px 6px #260f0144}
 canvas{cursor:grab}canvas:active{cursor:grabbing}
 @media(max-height:520px){nav{top:52px}nav button{width:36px;height:36px;font-size:21px}}
+#result{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);padding:24px;text-align:center;background:#17191ff5;border:3px solid #fff3dc;box-shadow:0 10px 24px #311b0d77;border-radius:22px;width:min(340px,90%)}
+#result b{color:#ffda46;letter-spacing:2px}
+#result h1{margin:12px 0;font-size:38px}
+#retry{width:85%;color:#191b20;background:#ffca23;border-color:#ffe387;font-size:20px}
+@media(max-height:520px){#result{padding:10px}#result h1{font-size:24px;margin:6px}}
+@media(max-width:380px){header{gap:7px;padding:0 9px}#turn{padding-left:6px}}

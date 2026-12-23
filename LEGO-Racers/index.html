@@ -2,22 +2,20 @@
 <html lang="it">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>LEGO Racers · Prove libere</title>
+<title>LEGO Racers · Time Attack</title>
 <link rel="icon" href="car.svg">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 <main>
 <canvas aria-label="Trascina il bersaglio per scegliere la traiettoria"></canvas>
-<header><strong><i>▰</i> PROVE LIBERE</strong><span id="turn"></span></header>
+<header><strong><i>▰</i> TIME ATTACK</strong><span id="turn"></span></header>
 <button id="reset" title="Ricomincia" aria-label="Ricomincia">↻</button>
 <nav aria-label="Vista"><button id="plus" aria-label="Avvicina">+</button><button id="center" title="Inquadra manovra" aria-label="Inquadra manovra">◎</button><button id="minus" aria-label="Allontana">−</button></nav><div id="tip" role="status"></div>
-<footer>
+<section id="result" hidden><b>GIRO COMPLETATO</b><h1></h1><button id="retry">RIPROVA</button></section><footer>
 <div class="dial" id="fuel"></div>
 <div id="gears"></div>
 <button id="go">CONFERMA</button>
 <div class="dial" id="tires"></div>
 </footer>
 </main>
-<script src="engine.js"></script><script src="model.js"></script><script src="game.js?v=2"></script>
+<script src="engine.js?v=3"></script><script src="model.js"></script><script src="circuit.js"></script><script src="race.js"></script><script src="props.js"></script><script src="course-view.js"></script><script src="game.js?v=3"></script>
 </html>
-
-

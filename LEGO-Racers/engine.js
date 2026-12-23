@@ -12,9 +12,9 @@
     const min = g, max = g + 1.5, angle = angles[g - 1] * radians;
     return {
       min, max, angle,
-      low: state.tires >= 10 ? Math.max(0.5, min - 1) : min,
-      high: state.fuel >= 10 ? max + 1 : max,
-      wide: state.tires >= 5 ? angle + 7.5 * radians : angle
+      low: Math.max(0.5, min - Math.min(1, Math.max(0, state.tires) / 10)),
+      high: max + Math.min(1, Math.max(0, state.fuel) / 10),
+      wide: angle + Math.min(1, Math.max(0, state.tires) / 5) * 7.5 * radians
     };
   }
   function plan(state, gear, distance, offset) {
@@ -22,13 +22,14 @@
     const g = clamp(gearNumber(gear), Math.max(1, current - 1), Math.min(6, current + 1));
     const l = limits(state, g);
     const d = clamp(distance, l.low, l.high);
-    const o = clamp(offset, -l.wide, l.wide);
-    const fuelCost = d > l.max ? 10 : 0;
-    const tireCost = (d < l.min ? 10 : 0) + (Math.abs(o) > l.angle ? 5 : 0);
-    // Both extensions share the same tire reserve.
-    if (tireCost > state.tires) {
-      return plan(state, g, d, clamp(o, -l.angle, l.angle));
-    }
+    const fuelCost = Math.max(0, d - l.max) * 10;
+    const brakeCost = Math.max(0, l.min - d) * 10;
+    // Braking uses the tire reserve before extra steering.
+    const extraAngle = Math.min(7.5 * radians, Math.max(0, state.tires - brakeCost) / 5 * 7.5 * radians);
+    const maxAngle = l.angle + extraAngle;
+    const o = clamp(offset, -maxAngle, maxAngle);
+    const steerCost = Math.max(0, Math.abs(o) - l.angle) / (7.5 * radians) * 5;
+    const tireCost = brakeCost + steerCost;
     function at(t) {
       const u = clamp(t, 0, 1);
       const turn = 2 * o * u;
@@ -41,7 +42,7 @@
         a: state.a + turn
       };
     }
-    const end = { ...at(1), gear: g, fuel: state.fuel - fuelCost, tires: state.tires - tireCost };
+    const end = { ...at(1), gear: g, fuel: Math.max(0, state.fuel - fuelCost), tires: Math.max(0, state.tires - tireCost) };
     return { distance: d, offset: o, fuelCost, tireCost, end, at };
   }
   const Drive = { initial, limits, plan };

@@ -3,38 +3,40 @@ const $=s=>document.querySelector(s), canvas=$('canvas'), ctx=canvas.getContext(
 const floor=new Image(),  pi=Math.PI;
 floor.src='floor.png';
 let state,gear,plan,turn,playing=false,origin,scale,heading,track=[];
+let next=0,finished=false,notice='';
+const percent=n=>Number(n.toFixed(1)).toLocaleString('it-IT');
 const buttons=Array.from({length:6},(_,i)=>{
  const b=document.createElement('button'); b.textContent=i+1;
  b.onclick=()=>select(i+1); $('#gears').append(b);return b;
 });
 function dial(id,label,value,cost){
- const v=value-cost;
+ const v=percent(Math.max(0,value-cost));
  let html='<circle r="48" fill="#22252a" stroke="#f0eadc" stroke-width="4"/>';
  for(let i=0;i<=20;i++)html+='<path transform="rotate('+(i*12-120)+')" d="M0 -43V-'+(i%5?39:34)+'" stroke="'+(i<5?'#ff5743':'#fff6dc')+'" stroke-width="'+(i%5?1:2.5)+'"/>';
  const needle=(n,color)=>'<path d="M-2 6 L0 -40 L2 6Z" fill="'+color+'" transform="rotate('+(n*2.4-120)+')"/>';
- if(cost)html+=needle(value,'#ffffff90');
+ if(cost>1e-8)html+=needle(value,'#ffffff90');
  html+=needle(v,'#ff553a')+'<circle r="5" fill="#ddd4c1"/>';
- $(id).innerHTML='<svg viewBox="-51 -51 102 102">'+html+'<g text-anchor="middle" fill="'+(cost?'#ffcf43':'white')+'"><text y="20" font-size="16">'+v+'%</text><text y="32" font-size="9">'+label+'</text></g></svg>';
+ $(id).innerHTML='<svg viewBox="-51 -51 102 102">'+html+'<g text-anchor="middle" fill="'+(cost>1e-8?'#ffcf43':'white')+'"><text y="20" font-size="16">'+v+'%</text><text y="32" font-size="9">'+label+'</text></g></svg>';
 }
 function update(){
- buttons.forEach((b,i)=>{b.disabled=playing||Math.abs(i+1-state.gear)>1;b.setAttribute('aria-pressed',gear===i+1)});
+ buttons.forEach((b,i)=>{b.disabled=finished||playing||Math.abs(i+1-state.gear)>1;b.setAttribute('aria-pressed',gear===i+1)});
  $('#turn').textContent='TURNO '+turn;
- $('#go').disabled=$('#reset').disabled=playing;
+ $('#go').disabled=playing||finished;$('#reset').disabled=playing;
  dial('#fuel','BENZINA',state.fuel,plan.fuelCost);
  dial('#tires','GOMME',state.tires,plan.tireCost);
  const costs=[];
- if(plan.fuelCost)costs.push('Benzina −'+plan.fuelCost+'%');
- if(plan.tireCost)costs.push('Gomme −'+plan.tireCost+'%');
- $('#tip').textContent=playing?'In movimento':costs.join('  ·  ')||'Trascina il bersaglio o sposta la vista';
+ if(plan.fuelCost>1e-8)costs.push('Benzina −'+percent(plan.fuelCost)+'%');
+ if(plan.tireCost>1e-8)costs.push('Gomme −'+percent(plan.tireCost)+'%');
+ $('#tip').textContent=playing?'In movimento':costs.join('  ·  ')||notice||(next===6?'Attraversa il traguardo':'Passaggio '+(next+1)+'/6  ·  Segui la freccia');
 }
 function select(g){
- if(playing||Math.abs(state.gear-g)>1)return;
+ if(finished||playing||Math.abs(state.gear-g)>1)return;
  gear=g;const l=Drive.limits(state,g);
  plan=Drive.plan(state,g,(l.min+l.max)/2,0);
  update();fit();render();
 }
 function restart(){
- state=Drive.initial();turn=1;track=[];manual=false;select(1);
+ next=0;finished=false;notice='';$('#result').hidden=true;state=Drive.initial();turn=1;track=[];manual=false;select(1);
 }
 const tilt=.68,viewAngle=innerHeight>innerWidth ? -1.2 : -.48;
 let progress=0,manual=false,scroll=[0,0],autoOrigin,autoScale,pose;
@@ -84,6 +86,7 @@ function render(){
  const r=(w+h+Math.abs(origin[0])+Math.abs(origin[1]))/scale/tilt;
  ctx.fillRect(p.x-r,p.y-r,2*r,2*r);
  }
+ drawCourse(ctx,next,scale);
  ctx.strokeStyle='#49231366';ctx.lineWidth=.05;
  for(const side of [-.18,.18]){
  ctx.beginPath();
@@ -98,13 +101,20 @@ function render(){
  const light=ctx.createRadialGradient(w*.45,h*.37,0,w*.45,h*.37,Math.max(w,h)*.73);
  light.addColorStop(0,'#fff7c91a');light.addColorStop(1,'#37140497');
  ctx.fillStyle=light;ctx.fillRect(0,0,w,h);
- if(!playing){
+ if(!playing&&!finished){
  ctx.save();ctx.translate(...origin);ctx.scale(scale,scale*tilt);ctx.rotate(heading);
  const l=Drive.limits(state,gear),a=l.angle,b=l.wide;
  sector(l.low,l.min,-a,a,'#f3521b42','#ffdfb6');
  sector(l.max,l.high,-a,a,'#016baa50','#b3f2ff');
- const inner=state.tires>=15?l.low:l.min;
- for(const [u,v] of [[-b,-a],[a,b]])sector(inner,l.high,u,v,'#f3521b42','#ffdfb6');
+ if(b>a)for(const sign of [-1,1]){
+   ctx.beginPath();ctx.arc(0,0,l.high,sign*a,sign*b,sign<0);
+   for(let i=32;i>=0;i--){
+     const extra=(b-a)*i/32,angle=sign*(a+extra);
+     const r=Math.max(l.low,l.min-(state.tires-extra*120/pi)/10);
+     ctx.lineTo(r*Math.cos(angle),r*Math.sin(angle));
+   }
+   ctx.closePath();ctx.fillStyle='#f3521b42';ctx.fill();ctx.strokeStyle='#ffdfb6';ctx.lineWidth=2/scale;ctx.stroke();
+ }
  sector(l.min,l.max,-a,a,'#ffe13977','#fff3a8');
  ctx.rotate(-state.a);ctx.translate(-state.x,-state.y);ctx.beginPath();
  for(let j=0;j<=40;j++){const pos=plan.at(j/40);ctx.lineTo(pos.x,pos.y)}
@@ -120,6 +130,7 @@ function render(){
  ctx.beginPath();ctx.moveTo(-4,-9);ctx.lineTo(6,0);ctx.lineTo(-4,9);ctx.lineWidth=5;ctx.stroke();ctx.restore();
  }
  vehicle(...origin,p.a+viewAngle,1);
+ if(!finished)drawGuide(p,next);
 }
 function polar([x,y]){
  const u=x-origin[0],v=(y-origin[1])/tilt;
@@ -127,14 +138,14 @@ function polar([x,y]){
  return [Math.hypot(u,v)/scale,Math.atan2(Math.sin(a),Math.cos(a))];
 }
 function zoom(factor,anchor=origin,to=anchor){
- if(playing)return;
- const next=Math.max(12,Math.min(550,scale*factor));
+ if(playing||finished)return;
+ const next=Math.max(4,Math.min(550,scale*factor));
  origin=origin.map((v,i)=>to[i]+(v-anchor[i])*next/scale);
  scale=next;remember();render();
 }
 $('#plus').onclick=()=>zoom(1.25);
 $('#minus').onclick=()=>zoom(.8);
-$('#center').onclick=()=>{if(!playing){manual=false;fit();render()}};
+$('#center').onclick=()=>{if(!playing&&!finished){manual=false;fit();render()}};
 canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),[e.clientX,e.clientY])};
 const pointers=new Map();
 let action,previous;
@@ -146,7 +157,7 @@ function aim(point){
  plan=Drive.plan(state,gear,...polar(point));update();render();
 }
 canvas.onpointerdown=e=>{
- if(playing)return;
+ if(playing||finished)return;
  canvas.setPointerCapture(e.pointerId);
  const point=[e.clientX,e.clientY];pointers.set(e.pointerId,point);
  if(pointers.size>=2){plan=previous;update();render();action='pan';return}
@@ -166,10 +177,10 @@ canvas.onpointermove=e=>{
 };
 canvas.oncontextmenu=e=>e.preventDefault();
 canvas.onlostpointercapture=e=>pointers.delete(e.pointerId);
-$('#reset').onclick=restart;
+$('#retry').onclick=$('#reset').onclick=restart;
 $('#go').onclick=()=>{
- if(playing)return;
- playing=true;pointers.clear();update();
+ if(playing||finished)return;
+ plan=Race.resolve(plan,Circuit,next);playing=true;pointers.clear();update();
  const start=performance.now(),duration=790+plan.distance*105;
  const from=origin.slice(),startScale=scale;
  const old=state;
@@ -192,12 +203,17 @@ $('#go').onclick=()=>{
  render();
  if(t<1)return requestAnimationFrame(frame);
  track.push(plan);if(track.length>6)track.shift();
- pose=null;state=plan.end;turn++;playing=false;select(gear);
+ pose=null;state=plan.end;next=plan.next;playing=false;
+ notice=plan.hit?'Urto · Riparti in '+state.gear+'ª':'';
+ if(plan.finished){
+   finished=true;$('#result h1').textContent=turn+' turni';
+   $('#result').hidden=false;plan=Drive.plan(state,state.gear,state.gear,0);
+   update();render();return;
+ }
+ turn++;select(state.gear);
  }
  requestAnimationFrame(frame);
 };
 window.onresize=()=>{if(!playing){fit();render()}};
 restart();
 floor.decode().then(()=>render());
-
-

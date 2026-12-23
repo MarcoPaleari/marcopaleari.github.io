@@ -1,0 +1,97 @@
+// Small tabletop objects, painted in the same overhead view as the track.
+globalThis.drawProp = function(ctx, obj, scale) {
+  if (!obj || !(obj.w > 0) || !(obj.h > 0)) return;
+  const c = ctx;
+  const round = (x,y,w,h,r,fill,stroke) => {
+    r = Math.min(r,w/2,h/2);
+    c.beginPath(); c.moveTo(x+r,y); c.lineTo(x+w-r,y);
+    c.quadraticCurveTo(x+w,y,x+w,y+r); c.lineTo(x+w,y+h-r);
+    c.quadraticCurveTo(x+w,y+h,x+w-r,y+h); c.lineTo(x+r,y+h);
+    c.quadraticCurveTo(x,y+h,x,y+h-r); c.lineTo(x,y+r);
+    c.quadraticCurveTo(x,y,x+r,y); c.closePath();
+    if (fill) { c.fillStyle=fill; c.fill(); }
+    if (stroke) { c.strokeStyle=stroke; c.lineWidth=1.2; c.stroke(); }
+  };
+  const poly = (pts,fill,stroke) => {
+    c.beginPath(); c.moveTo(...pts[0]);
+    for (let i=1;i<pts.length;i++) c.lineTo(...pts[i]);
+    c.closePath(); c.fillStyle=fill; c.fill();
+    if(stroke){c.strokeStyle=stroke;c.lineWidth=1.2;c.stroke();}
+  };
+  const line = (pts,color,width=1) => {
+    c.beginPath(); c.moveTo(...pts[0]);
+    for(let i=1;i<pts.length;i++) c.lineTo(...pts[i]);
+    c.strokeStyle=color;c.lineWidth=width;c.lineCap='round';c.lineJoin='round';c.stroke();
+  };
+  const grad = (a,b) => {
+    const g=c.createLinearGradient(0,0,85,65);
+    g.addColorStop(0,a);g.addColorStop(1,b);return g;
+  };
+  const star = (x,y,r,col) => {
+    const p=[];
+    for(let i=0;i<10;i++){
+      const a=-Math.PI/2+i*Math.PI/5, d=i%2?r*.43:r;
+      p.push([x+Math.cos(a)*d,y+Math.sin(a)*d]);
+    }
+    poly(p,col);
+  };
+  c.save();
+  c.translate(obj.x,obj.y);
+  if(obj.type==='pencil'){
+    const vertical=obj.h>obj.w;
+    if(vertical)c.rotate(Math.PI/2);
+    const w=vertical?obj.h:obj.w, h=vertical?obj.w:obj.h;
+    c.scale(w/120,h/24); c.translate(-60,-12);
+    round(2,5,116,18,5,'rgba(48,27,15,.25)');
+    poly([[2,12],[21,3],[108,3],[108,20],[21,20]],'#d49a60','#885624');
+    poly([[2,12],[9,9],[9,15]],'#33343a');
+    poly([[20,3],[105,3],[105,9],[21,9]],'#ffe276');
+    poly([[21,9],[105,9],[105,15],[21,15]],'#f6ba20');
+    poly([[21,15],[105,15],[105,20],[21,20]],'#cf8510');
+    line([[24,5],[101,5]],'#fff1a7',1.5);
+    round(103,3,7,17,1,'#aeb4bb','#747b81');
+    round(110,3,9,17,3,'#e47e82','#a94c53');
+  } else {
+    c.scale(obj.w/100,obj.h/64); c.translate(-50,-32);
+    if(obj.type==='book'){
+      round(4,5,95,59,5,'rgba(43,26,17,.28)');
+      round(2,2,94,58,4,'#173766','#152b50');
+      round(8,5,85,51,2,'#e8d8ae');
+      for(let y=53;y<58;y+=2)line([[12,y],[90,y]],'#bba77e',.7);
+      round(2,0,94,52,4,grad('#4385cb','#183c81'),'#183665');
+      round(3,1,9,50,2,'#225793');
+      line([[14,5],[89,5],[92,8]],'#78ade1',1.4);
+      line([[18,44],[87,44]],'#b6d2e7',1);
+      star(49,23,14,'#ffdf78');star(73,15,5,'#fff0ae');
+      star(28,16,4,'#ffe596');star(76,34,4,'#ffe596');
+      c.fillStyle='#b9dbed';
+      for(const [x,y] of [[35,33],[62,8],[65,38],[84,24]]){c.beginPath();c.arc(x,y,1.3,0,Math.PI*2);c.fill();}
+    } else if(obj.type==='box'){
+      round(4,6,95,58,4,'rgba(52,30,13,.28)');
+      round(2,2,94,58,3,'#99613b','#704629');
+      poly([[3,4],[91,4],[95,47],[6,47]],grad('#e5b678','#bf8249'),'#9d663b');
+      poly([[6,47],[95,47],[94,58],[4,58]],'#a76c3d');
+      line([[7,46],[92,46]],'#f0c58c',1.5);
+      line([[49,5],[49,45]],'#8b5a32',1.4);
+      poly([[41,3],[57,3],[58,47],[42,47]],'#eec58a');
+      poly([[42,47],[58,47],[58,58],[42,58]],'#cb985c');
+      line([[44,7],[44,41]],'#f9dba4',1.4);
+      line([[9,11],[19,11]],'#a16b40',1);
+    } else if(obj.type==='brick'){
+      const green=obj.color==='green'||obj.color==='verde'||obj.color==='#28a64b'||obj.color==='#2ecc71';
+      const dark=green?'#176332':'#921b1c', mid=green?'#29a453':'#e52d26';
+      const light=green?'#70d681':'#ff7760';
+      round(5,7,94,56,5,'rgba(45,24,16,.3)');
+      round(2,5,94,55,4,dark);
+      round(2,1,94,52,4,grad(light,mid),dark);
+      line([[7,5],[90,5]],light,2);
+      for(let y of [15,37])for(let x of [18,38,58,78]){
+        c.beginPath();c.ellipse(x,y+2,7.8,7.5,0,0,Math.PI*2);c.fillStyle=dark;c.fill();
+        c.beginPath();c.ellipse(x,y,7.5,7,0,0,Math.PI*2);c.fillStyle=mid;c.fill();
+        c.strokeStyle=dark;c.lineWidth=1;c.stroke();
+        c.beginPath();c.arc(x,y,5,-2.8,-1.2);c.strokeStyle=light;c.lineWidth=1.8;c.stroke();
+      }
+    }
+  }
+  c.restore();
+};
