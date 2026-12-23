@@ -21,14 +21,33 @@ const Race=(()=>{
  }
  function resolve(plan,circuit,next){
    const steps=Math.ceil(plan.distance*80);
-   let prev=plan.at(0),stop=1,hit=false,end=plan.end;
+   const start=plan.at(0);
+   let prev=start,stop=1,hit=false,end=plan.end,impact=null;
    for(let i=1;i<=steps;i++){
-     const p=plan.at(i/steps),n=contact(p,circuit.props);
+     const p=plan.at(i/steps); let n=contact(p,circuit.props);
      if(n){
        stop=(i-1)/steps;hit=true;
+       // Refine the contact so the step size does not decide the penalty.
+       let upper=i/steps;
+       for(let j=0;j<14;j++){
+         const mid=(upper+stop)/2;
+         if(contact(plan.at(mid),circuit.props))upper=mid;
+         else stop=mid;
+       }
+       prev=plan.at(stop);
+       n=contact(plan.at(upper),circuit.props);
        const vx=Math.cos(prev.a),vy=Math.sin(prev.a),dot=vx*n.x+vy*n.y;
-       const frontal=dot< -Math.SQRT1_2;
+
        const reflected=Math.atan2(vy-2*dot*n.y,vx-2*dot*n.x);
+       // Before pushing the car clear, compare the effective chord and
+       // reflected heading with the normal limits of one gear lower.
+       const chord=Math.hypot(prev.x-start.x,prev.y-start.y);
+       const change=reflected-start.a;
+       const turn=Math.abs(Math.atan2(Math.sin(change),Math.cos(change)));
+       const tooShort=chord+1e-6<plan.recovery.min;
+       const tooSharp=turn>plan.recovery.turn+1e-6;
+       const frontal=dot<=-Math.SQRT1_2||tooShort||tooSharp;
+       impact=frontal?'frontal':'glancing';
        const tangent=Math.atan2(n.y,n.x)+(vy*n.x-vx*n.y>=0?1:-1)*Math.PI/2;
        end={...end,...prev,gear:frontal?1:Math.max(1,end.gear-2),a:frontal?tangent:reflected};
        // Rebound away from the surface, leaving clearance to steer next turn.
@@ -52,7 +71,7 @@ const Race=(()=>{
      return {x:prev.x+(end.x-prev.x)*f,y:prev.y+(end.y-prev.y)*f,
        a:prev.a+Math.atan2(Math.sin(end.a-prev.a),Math.cos(end.a-prev.a))*f};
    };
-   return {...plan,end,at,next,hit,finished:next===circuit.gates.length};
+   return {...plan,end,at,next,hit,impact,finished:next===circuit.gates.length};
  }
  return {resolve,crosses,contact};
 })();

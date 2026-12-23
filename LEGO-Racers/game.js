@@ -252,7 +252,7 @@ $('#go').onclick=()=>{
  if(t<1)return requestAnimationFrame(frame);
  track.push(plan);if(track.length>6)track.shift();
  pose=null;state=plan.end;next=plan.next;playing=false;
- notice=plan.hit?'Urto · Riparti in '+state.gear+'ª':'';
+ notice=plan.hit?(plan.impact==='frontal'?'Urto grave':'Urto radente')+' · Riparti in '+state.gear+'ª':'';
  if(plan.finished){
    finished=true;Sfx.finish();$('#result h1').textContent=turn+' turni';
    $('#result').hidden=false;plan=Drive.plan(state,state.gear,state.gear,0);

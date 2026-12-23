@@ -43,7 +43,10 @@
       };
     }
     const end = { ...at(1), gear: g, fuel: Math.max(0, state.fuel - fuelCost), tires: Math.max(0, state.tires - tireCost) };
-    return { distance: d, offset: o, fuelCost, tireCost, end, at };
+    // An impact cannot spend tyres on behalf of the driver.
+    const lower = limits(state, Math.max(1, g - 1));
+    const recovery = { min: lower.min, turn: lower.angle * 2 };
+    return { distance: d, offset: o, fuelCost, tireCost, end, at, recovery };
   }
   const Drive = { initial, limits, plan };
   root.Drive = Drive;
