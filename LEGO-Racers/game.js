@@ -3,11 +3,17 @@ const $=s=>document.querySelector(s), canvas=$('canvas'), ctx=canvas.getContext(
 const floor=new Image(),  pi=Math.PI;
 floor.src='floor.png';
 let state,gear,plan,turn,playing=false,origin,scale,heading,track=[];
+const mapDialog=$('#overview');
+$('#map').onclick=()=>{mapDialog.showModal();overview(pose||state,next)};
+$('#closeMap').onclick=()=>mapDialog.close();
+mapDialog.onclick=e=>{if(e.target===mapDialog)mapDialog.close()};
+$('#audio').setAttribute('aria-pressed',Sfx.enabled());
+$('#audio').onclick=()=>{if(Sfx.toggle())Sfx.gear(gear);$('#audio').setAttribute('aria-pressed',Sfx.enabled())};
 let next=0,finished=false,notice='';
 const percent=n=>Number(n.toFixed(1)).toLocaleString('it-IT');
 const buttons=Array.from({length:6},(_,i)=>{
  const b=document.createElement('button'); b.textContent=i+1;
- b.onclick=()=>select(i+1); $('#gears').append(b);return b;
+ b.onclick=()=>{select(i+1);Sfx.gear(gear)}; $('#gears').append(b);return b;
 });
 function dial(id,label,value,cost){
  const v=percent(Math.max(0,value-cost));
@@ -24,14 +30,16 @@ function update(){
  $('#go').disabled=playing||finished;$('#reset').disabled=playing;
  dial('#fuel','BENZINA',state.fuel,plan.fuelCost);
  dial('#tires','GOMME',state.tires,plan.tireCost);
+ $('#map').disabled=playing;
  const costs=[];
- if(plan.fuelCost>1e-8)costs.push('Benzina −'+percent(plan.fuelCost)+'%');
+ if(plan.fuelCost>1e-8)costs.push('Turbo −'+percent(plan.fuelCost)+'%');
  if(plan.tireCost>1e-8)costs.push('Gomme −'+percent(plan.tireCost)+'%');
- $('#tip').textContent=playing?'In movimento':costs.join('  ·  ')||notice||(next===6?'Attraversa il traguardo':'Passaggio '+(next+1)+'/6  ·  Segui la freccia');
+ $('#tip').dataset.kind=playing?'':boundary?'limit':plan.fuelCost>1e-8?'turbo':plan.tireCost>1e-8?'tires':'';
+ $('#tip').textContent=playing?'In movimento':boundary?'Limite · tieni premuto per '+boundary:costs.join('  ·  ')||notice||(next===6?'Attraversa il traguardo':'Passaggio '+(next+1)+'/6  ·  Segui la freccia');
 }
 function select(g){
  if(finished||playing||Math.abs(state.gear-g)>1)return;
- gear=g;const l=Drive.limits(state,g);
+ releaseLimit();gear=g;const l=Drive.limits(state,g);
  plan=Drive.plan(state,g,(l.min+l.max)/2,0);
  update();fit();render();
 }
@@ -86,7 +94,7 @@ function render(){
  const r=(w+h+Math.abs(origin[0])+Math.abs(origin[1]))/scale/tilt;
  ctx.fillRect(p.x-r,p.y-r,2*r,2*r);
  }
- drawCourse(ctx,next,scale);
+ chalk(ctx);drawCourse(ctx,next,scale);
  ctx.strokeStyle='#49231366';ctx.lineWidth=.05;
  for(const side of [-.18,.18]){
  ctx.beginPath();
@@ -126,6 +134,10 @@ function render(){
  vehicle(x,y,heading+2*plan.offset,.36);
  ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(tilt*Math.sin(heading+2*plan.offset),Math.cos(heading+2*plan.offset)));
  ctx.beginPath();ctx.arc(0,0,17,0,2*pi);ctx.fillStyle='#ffcf21';ctx.fill();
+ if(boundary||plan.fuelCost>1e-8||plan.tireCost>1e-8){
+   ctx.fillStyle=boundary?'#ffffff':plan.fuelCost>1e-8?'#58dbff':'#ff9643';ctx.fill();
+   ctx.lineWidth=6;ctx.strokeStyle='#fff7e2';ctx.stroke();
+ }
  ctx.lineWidth=3;ctx.strokeStyle='#241d18';ctx.stroke();
  ctx.beginPath();ctx.moveTo(-4,-9);ctx.lineTo(6,0);ctx.lineTo(-4,9);ctx.lineWidth=5;ctx.stroke();ctx.restore();
  }
@@ -153,15 +165,41 @@ function pinch(){
  const [a,b]=pointers.values();
  return {mid:a.map((x,i)=>(x+b[i])/2),dist:Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1]))};
 }
+let boundary='',held='',timer,latest,paid='';
+function releaseLimit(){
+ clearTimeout(timer);held='';boundary='';paid='';
+}
 function aim(point){
- plan=Drive.plan(state,gear,...polar(point));update();render();
+ latest=point;
+ const [d,a]=polar(point),l=Drive.limits(state,gear);
+ const raw=Drive.plan(state,gear,d,a);
+ const freeD=Math.max(l.min,Math.min(l.max,d)),freeA=Math.max(-l.angle,Math.min(l.angle,a));
+ const kind=(raw.fuelCost>1e-8?'T':'')+(raw.tireCost>1e-8?'G':'');
+ if(!kind){
+   releaseLimit();plan=raw;
+ }else if(paid===kind){
+   plan=raw;
+ }else{
+   if(held!==kind){
+     releaseLimit();held=kind;
+     boundary=kind==='T'?'il turbo':kind==='G'?'le gomme':'turbo e gomme';
+     Sfx.limit();
+     try{navigator.vibrate?.(16)}catch{}
+     timer=setTimeout(()=>{
+       if(pointers.size!==1||action!=='aim'||playing||held!==kind)return;
+       paid=kind;held='';boundary='';aim(latest);
+     },150);
+   }
+   plan=Drive.plan(state,gear,freeD,freeA);
+ }
+ update();render();
 }
 canvas.onpointerdown=e=>{
  if(playing||finished)return;
  canvas.setPointerCapture(e.pointerId);
  const point=[e.clientX,e.clientY];pointers.set(e.pointerId,point);
- if(pointers.size>=2){plan=previous;update();render();action='pan';return}
- previous=plan;
+ if(pointers.size>=2){releaseLimit();plan=previous;update();render();action='pan';return}
+ previous=plan;Sfx.unlock();
  const [d,a]=polar(point),l=Drive.limits(state,gear);
  const near=Math.hypot(d*Math.cos(a)-plan.distance*Math.cos(plan.offset),d*Math.sin(a)-plan.distance*Math.sin(plan.offset))*scale<24;
  action=e.button===0&&(near||(d>=l.low&&d<=l.high&&Math.abs(a)<=l.wide))?'aim':'pan';
@@ -176,12 +214,19 @@ canvas.onpointermove=e=>{
  else {origin=origin.map((v,i)=>v+point[i]-last[i]);remember();render()}
 };
 canvas.oncontextmenu=e=>e.preventDefault();
-canvas.onlostpointercapture=e=>pointers.delete(e.pointerId);
+function endPointer(e){
+ if(!pointers.delete(e.pointerId))return;
+ const flash=boundary;
+ releaseLimit();
+ if(flash){update();render()}
+}
+canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=endPointer;
 $('#retry').onclick=$('#reset').onclick=restart;
 $('#go').onclick=()=>{
  if(playing||finished)return;
- plan=Race.resolve(plan,Circuit,next);playing=true;pointers.clear();update();
+ releaseLimit();plan=Race.resolve(plan,Circuit,next);playing=true;pointers.clear();update();
  const start=performance.now(),duration=790+plan.distance*105;
+ Sfx.run(gear,duration,plan.hit);
  const from=origin.slice(),startScale=scale;
  const old=state;
  state=plan.end;
@@ -206,7 +251,7 @@ $('#go').onclick=()=>{
  pose=null;state=plan.end;next=plan.next;playing=false;
  notice=plan.hit?'Urto · Riparti in '+state.gear+'ª':'';
  if(plan.finished){
-   finished=true;$('#result h1').textContent=turn+' turni';
+   finished=true;Sfx.finish();$('#result h1').textContent=turn+' turni';
    $('#result').hidden=false;plan=Drive.plan(state,state.gear,state.gear,0);
    update();render();return;
  }
@@ -214,6 +259,6 @@ $('#go').onclick=()=>{
  }
  requestAnimationFrame(frame);
 };
-window.onresize=()=>{if(!playing){fit();render()}};
+window.onresize=()=>{if(mapDialog.open)overview(state,next);if(!playing){fit();render()}};
 restart();
 floor.decode().then(()=>render());
