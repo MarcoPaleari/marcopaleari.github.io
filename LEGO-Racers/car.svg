@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120" role="img" aria-label="Monoposto rossa a mattoncini numero 7">
+  <defs>
+    <linearGradient id="red" x2="0" y2="1"><stop stop-color="#ff6654"/><stop offset=".22" stop-color="#f62b22"/><stop offset=".65" stop-color="#d91412"/><stop offset="1" stop-color="#890c12"/></linearGradient>
+    <linearGradient id="bright" x2="0" y2="1"><stop stop-color="#ff8e72"/><stop offset=".25" stop-color="#ff3526"/><stop offset=".8" stop-color="#e21a16"/><stop offset="1" stop-color="#a00c12"/></linearGradient>
+    <linearGradient id="tire" x2="0" y2="1"><stop stop-color="#50545b"/><stop offset=".23" stop-color="#25282e"/><stop offset=".7" stop-color="#101217"/><stop offset="1" stop-color="#33363c"/></linearGradient>
+    <linearGradient id="white" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".5" stop-color="#f5f2e9"/><stop offset="1" stop-color="#a8aeb6"/></linearGradient>
+    <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff38a"/><stop offset=".38" stop-color="#ffd23c"/><stop offset="1" stop-color="#d17c08"/></linearGradient>
+    <g id="wheel">
+      <rect x="0" y="0" width="34" height="24" rx="5" fill="url(#tire)" stroke="#101116" stroke-width="2"/>
+      <path d="M5 3h24M5 21h24" stroke="#61646a" stroke-opacity=".65" stroke-width="1.5"/>
+      <path d="M8 5v14m6-14v14m6-14v14m6-14v14" stroke="#101217" stroke-opacity=".6" stroke-width="2"/>
+    </g>
+    <g id="stud">
+      <circle cy="2" r="5.6" fill="#8c1013"/><circle r="5.4" fill="url(#bright)" stroke="#a61013" stroke-width="1"/>
+      <path d="M-3.5-2.2Q-1.6-4.4 1.5-3.7" fill="none" stroke="#ffb39a" stroke-width="1.3" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <!-- Exposed wheels and dark suspension -->
+  <g stroke="#25272d" stroke-width="6" stroke-linecap="round" fill="none">
+    <path d="M47 25l23 24M47 95l23-24M177 25l-21 25m21 45-21-25"/>
+  </g>
+  <use href="#wheel" x="35" y="8"/><use href="#wheel" x="35" y="88"/>
+  <use href="#wheel" x="163" y="10"/><use href="#wheel" x="163" y="86"/>
+  <!-- Rear wing -->
+  <rect x="14" y="17" width="17" height="86" rx="3" fill="url(#tire)" stroke="#121419" stroke-width="2"/>
+  <path d="M18 22v76" stroke="#74777d" stroke-width="2"/>
+  <path d="M12 16h21v5H12zm0 83h21v5H12z" fill="#25282e" stroke="#111319" stroke-width="1.5"/>
+  <rect x="25" y="49" width="27" height="22" rx="3" fill="#25272c"/>
+  <!-- Layered chassis and side pods -->
+  <path d="M43 42l22-9 58 2 28 9 44 9 24 7-24 7-44 9-28 9-58 2-22-9z" fill="#7d1015" stroke="#4a1015" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M48 40l22-8 43 2 17 10-10 10-69 1zM48 80l22 8 43-2 17-10-10-10-69-1z" fill="url(#red)" stroke="#991218" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M57 39l15-4 35 1M57 81l15 4 35-1" fill="none" stroke="#ff9276" stroke-width="2" stroke-linecap="round"/>
+  <g><use href="#stud" x="69" y="45"/><use href="#stud" x="85" y="44"/><use href="#stud" x="69" y="75"/><use href="#stud" x="85" y="76"/></g>
+  <!-- Central nose and plate seams -->
+  <path d="M91 46l30-6 28 5 38 7 28 5 8 3-8 3-28 5-38 7-28 5-30-6z" fill="url(#bright)" stroke="#9b1417" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M147 47l-3 26m37-21-2 16m25-12-1 8" stroke="#a91417" stroke-width="1.7"/>
+  <path d="M151 48l27 5 21 4" fill="none" stroke="#ff9b80" stroke-width="2" stroke-linecap="round"/>
+  <path d="M153 56l22 2 0 4-22 2z" fill="#f65036"/>
+  <rect x="179" y="54" width="17" height="12" rx="2" fill="#fff1d8"/>
+  <path d="M184 57h7l-4 6h-3l4-4h-4z" fill="#a51b17"/>
+  <!-- Cockpit and helmet -->
+  <path d="M90 47q13-9 32-5l12 9v18l-12 9q-19 4-32-5z" fill="#a51017" stroke="#720e14" stroke-width="2"/>
+  <path d="M96 49q14-7 29-1l6 8v8l-6 8q-15 6-29-1z" fill="#26232a" stroke="#ff5e43" stroke-width="2"/>
+  <ellipse cx="111" cy="60" rx="13" ry="15" fill="url(#gold)" stroke="#a85d0a" stroke-width="1.7"/>
+  <path d="M117 47q10 5 8 15t-8 11l-2-5q6-8 0-17z" fill="#303441" stroke="#171b24" stroke-width="1.2"/>
+  <path d="M103 52q4-5 9-5" fill="none" stroke="#fff5a8" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M132 49l5 4v14l-5 4" fill="none" stroke="#ff7454" stroke-width="2.5" stroke-linecap="round"/>
+  <use href="#stud" x="98" y="38"/><use href="#stud" x="98" y="82"/>
+  <!-- Front wing -->
+  <rect x="211" y="23" width="13" height="74" rx="3" fill="url(#white)" stroke="#858b94" stroke-width="1.6"/>
+  <path d="M215 28v64" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M208 22h19v5h-19zm0 71h19v5h-19z" fill="url(#white)" stroke="#858b94" stroke-width="1.5"/>
+</svg>
