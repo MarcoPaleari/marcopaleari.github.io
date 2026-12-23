@@ -4,12 +4,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>LEGO Racers · Prove libere</title>
 <link rel="icon" href="car.svg">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 <main>
 <canvas aria-label="Trascina il bersaglio per scegliere la traiettoria"></canvas>
 <header><strong><i>▰</i> PROVE LIBERE</strong><span id="turn"></span></header>
 <button id="reset" title="Ricomincia" aria-label="Ricomincia">↻</button>
-<div id="tip" role="status"></div>
+<nav aria-label="Vista"><button id="plus" aria-label="Avvicina">+</button><button id="center" title="Inquadra manovra" aria-label="Inquadra manovra">◎</button><button id="minus" aria-label="Allontana">−</button></nav><div id="tip" role="status"></div>
 <footer>
 <div class="dial" id="fuel"></div>
 <div id="gears"></div>
@@ -17,5 +17,7 @@
 <div class="dial" id="tires"></div>
 </footer>
 </main>
-<script src="engine.js"></script><script src="game.js"></script>
+<script src="engine.js"></script><script src="model.js"></script><script src="game.js?v=2"></script>
 </html>
+
+
