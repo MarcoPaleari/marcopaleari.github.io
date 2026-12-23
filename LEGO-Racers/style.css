@@ -56,3 +56,6 @@ canvas{cursor:grab}canvas:active{cursor:grabbing}
 #tip[data-kind=tires]{color:#ffc795;border-color:#ff8f3c}
 @media(max-width:600px){#map span{display:none}header strong{display:none}#turn{padding:0;border:0}#chart{height:min(134vw,65dvh)}#overview small{font-size:11px}}
 @media(max-height:520px){#tools{right:calc(3% + 44px);top:7px}#tools button{height:36px;min-width:36px;padding:0 6px}#chart{height:calc(95dvh - 112px)}}
+#track{font:inherit;text-transform:uppercase;max-width:155px;background:#23252a;color:#fff4d2;border:none;cursor:pointer}
+@media(max-width:600px){header{gap:4px;padding:0 6px;font-size:11px}#track{max-width:calc(94vw - 245px);text-transform:none}#turn{letter-spacing:0}}
+@media(max-width:360px){#tools button{min-width:36px;padding:0 5px}#track{max-width:calc(94vw - 220px)}}

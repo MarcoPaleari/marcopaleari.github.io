@@ -4,13 +4,15 @@ globalThis.RaceAudio = {
   vehicle: 'monoposto',
   engines: {
     monoposto: {
-      // Frequenza di partenza e di picco per ciascuna delle sei marce (Hz).
-      start: [102,120,138,155,173,191],
-      peak:  [211,242,273,305,336,368],
-      // Rapporto di frequenza, volume, forma d'onda.
-      layers: [[.5,.14,'triangle'],[1,.24,'triangle'],[2,.115,'sawtooth'],
-               [3,.085,'sine'],[4.012,.045,'triangle'],[6,.022,'sine']],
-      volume: 1.15, turboPitch: 1.12, cutoff: 2100
+      // Regime al via e intervallo di frequenze sotto carico (Hz).
+      launch: 84,
+      cruise: [176,198,219,238,254,270],
+      peak:   [246,275,302,325,348,369],
+      upshift: .82, downshift: 1.16,
+      // Armoniche di scarico e trasmissione della monoposto.
+      layers: [[.5,.16,'triangle'],[1,.26,'sawtooth'],[2,.13,'triangle'],
+               [3.006,.095,'sine'],[4,.065,'sine'],[6.015,.028,'sine']],
+      volume: 1.2, turboPitch: 1.1, cutoff: 2450
     }
   },
   shift: {volume:.28, pitch:310, step:24},

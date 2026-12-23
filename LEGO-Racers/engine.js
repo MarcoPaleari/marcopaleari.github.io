@@ -5,7 +5,7 @@
   const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
   const gearNumber = n => clamp(Math.round(n), 1, 6);
   function initial() {
-    return { x: 0, y: 0, a: 0, gear: 1, fuel: 100, tires: 100 };
+    return { x: 0, y: 0, a: 0, gear: 0, fuel: 100, tires: 100 };
   }
   function limits(state, gear) {
     const g = gearNumber(gear);
@@ -18,7 +18,7 @@
     };
   }
   function plan(state, gear, distance, offset) {
-    const current = gearNumber(state.gear);
+    const current = clamp(Math.round(state.gear), 0, 6);
     const g = clamp(gearNumber(gear), Math.max(1, current - 1), Math.min(6, current + 1));
     const l = limits(state, g);
     const d = clamp(distance, l.low, l.high);

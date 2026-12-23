@@ -3,7 +3,7 @@ globalThis.Sfx = (() => {
   const config=globalThis.RaceAudio;
   if(!config?.engines?.[config.vehicle] || !config.finish?.voices){
     const silent=()=>false;
-    return {unlock:silent,toggle:silent,enabled:silent,gear:silent,limit:silent,run:silent,finish:silent};
+    return {reset:silent,unlock:silent,toggle:silent,enabled:silent,gear:silent,limit:silent,run:silent,finish:silent};
   }
   const key = 'brick-racers-sound';
   let on = true, audio, master, noise, engine = [];
@@ -84,31 +84,40 @@ globalThis.Sfx = (() => {
     const t=audio.currentTime+.01;
     tone(t,config.limit.pitch,config.limit.pitch*.66,.055,'sine',config.limit.volume);
   }
+  let last=null;
+  function reset(){stopEngine();last=null;}
   function run(g,durationMs,hit,{vehicle=config.vehicle,load=.5,turbo=0}={}) {
-    if (!init()) return;
-    stopEngine();
-    const t=audio.currentTime+.015, d=Math.max(.15,Math.min(15,(Number(durationMs)||800)/1000));
+    const audible=init();
+    const d=Math.max(.15,Math.min(15,(Number(durationMs)||800)/1000));
     const gear=Math.max(1,Math.min(6,Number(g)||1));
-    const end=hit?t+d*.59:t+d;
     const profile=config.engines[vehicle] || config.engines[config.vehicle];
     if(!profile)return;
-    const base=profile.start[gear-1];
-    const peak=profile.peak[gear-1]*(.82+.18*load)*(1+turbo*(profile.turboPitch-1));
+    const previous=last?.vehicle===vehicle?last:null;
+    const base=previous?.hz??profile.launch;
+    const target=(profile.cruise[gear-1]+load*(profile.peak[gear-1]-profile.cruise[gear-1]))*
+      (1+turbo*(profile.turboPitch-1));
+    const shift=previous?Math.sign(gear-previous.gear):0;
+    const brightness=profile.cutoff*(.72+.28*load+.25*turbo);
+    // Pause the motor at the turn boundary, including while muted.
+    last=hit?null:{vehicle,gear,hz:target,brightness};
+    if(!audible)return;
+    stopEngine();
+    const t=audio.currentTime+.004,end=t+d*(hit ? .8 : 1);
     for (const [mult,level,type] of profile.layers) {
       const o=audio.createOscillator(), a=audio.createGain(),filter=audio.createBiquadFilter();
       const vol=level*profile.volume;
       filter.type='lowpass';
-      filter.frequency.setValueAtTime(profile.cutoff*.48,t);
-      filter.frequency.exponentialRampToValueAtTime(profile.cutoff*(1+turbo*.5),t+(end-t)*.65);
-      filter.frequency.exponentialRampToValueAtTime(profile.cutoff*.45,end);
+      filter.frequency.setValueAtTime(previous?.brightness??profile.cutoff*.48,t);
+      filter.frequency.exponentialRampToValueAtTime(brightness,t+(end-t)*.65);
       o.type=type;
       o.frequency.setValueAtTime(base*mult,t);
-      o.frequency.exponentialRampToValueAtTime(peak*mult,t+(end-t)*.65);
-      o.frequency.exponentialRampToValueAtTime((base+peak)*.5*mult,end);
-      a.gain.setValueAtTime(.0001,t);
-      a.gain.exponentialRampToValueAtTime(vol,t+Math.min(.07,(end-t)*.2));
-      a.gain.setValueAtTime(vol,end-Math.min(.08,(end-t)*.2));
-      a.gain.exponentialRampToValueAtTime(.0001,end+.025);
+      if(shift)o.frequency.exponentialRampToValueAtTime(base*mult*(shift>0?profile.upshift:profile.downshift),t+.075);
+      o.frequency.exponentialRampToValueAtTime(target*mult,t+(end-t)*.94);
+      // A tiny anti-click fade, without lowering pitch as time freezes.
+      a.gain.setValueAtTime(0,t);
+      a.gain.linearRampToValueAtTime(vol,t+(previous ? .006 : .035));
+      a.gain.setValueAtTime(vol,end-.008);
+      a.gain.linearRampToValueAtTime(0,end);
       o.connect(filter);filter.connect(a);a.connect(master);o.start(t);o.stop(end+.04);
       engine.push([o,a]);
       o.onended=()=>{o.disconnect();filter.disconnect();a.disconnect();};
@@ -135,5 +144,5 @@ globalThis.Sfx = (() => {
       }
     }
   }
-  return {unlock,toggle,enabled:()=>on,gear,limit,run,finish};
+  return {reset,unlock,toggle,enabled:()=>on,gear,limit,run,finish};
 })();

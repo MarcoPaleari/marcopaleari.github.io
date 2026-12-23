@@ -2,6 +2,18 @@
 const $=s=>document.querySelector(s), canvas=$('canvas'), ctx=canvas.getContext('2d');
 const floor=new Image(),  pi=Math.PI;
 floor.src='floor.png';
+const tracks=[Circuit,Eight];
+let circuit=tracks[0];
+const gateCount=()=>circuit.gates.length-1;
+const picker=$('#track');
+for(const [i,trackData] of tracks.entries())picker.add(new Option(trackData.name,i));
+picker.value='0';
+picker.onchange=()=>{
+ if(playing||(!finished&&turn>1&&!confirm('Cambiare pista e ricominciare il giro?'))){
+   picker.value=String(tracks.indexOf(circuit));return;
+ }
+ circuit=tracks[Number(picker.value)];restart();
+};
 let state,gear,plan,turn,playing=false,origin,scale,heading,track=[];
 const mapDialog=$('#overview');
 $('#map').onclick=()=>{mapDialog.showModal();overview(pose||state,next)};
@@ -30,12 +42,12 @@ function update(){
  $('#go').disabled=playing||finished;$('#reset').disabled=playing;
  dial('#fuel','BENZINA',state.fuel,plan.fuelCost);
  dial('#tires','GOMME',state.tires,plan.tireCost);
- $('#map').disabled=playing;
+ picker.disabled=$('#map').disabled=playing;
  const costs=[];
  if(plan.fuelCost>1e-8)costs.push('Turbo −'+percent(plan.fuelCost)+'%');
  if(plan.tireCost>1e-8)costs.push('Gomme −'+percent(plan.tireCost)+'%');
  $('#tip').dataset.kind=playing?'':boundary?'limit':plan.fuelCost>1e-8?'turbo':plan.tireCost>1e-8?'tires':'';
- $('#tip').textContent=playing?'In movimento':boundary?'Limite · tieni premuto per '+boundary:costs.join('  ·  ')||notice||(next===6?'Attraversa il traguardo':'Passaggio '+(next+1)+'/6  ·  Segui la freccia');
+ $('#tip').textContent=playing?'In movimento':boundary?'Limite · tieni premuto per '+boundary:costs.join('  ·  ')||notice||(state.gear===0?'Partenza · 1ª marcia':next===gateCount()?'Attraversa il traguardo':'Passaggio '+(next+1)+'/'+gateCount()+'  ·  Segui la freccia');
 }
 function select(g){
  if(finished||playing||Math.abs(state.gear-g)>1)return;
@@ -44,7 +56,7 @@ function select(g){
  update();fit();render();
 }
 function restart(){
- next=0;finished=false;notice='';$('#result').hidden=true;state=Drive.initial();turn=1;track=[];manual=false;select(1);
+ Sfx.reset();next=0;finished=false;notice='';$('#result').hidden=true;state=Drive.initial();turn=1;track=[];manual=false;select(1);
 }
 const tilt=.68,viewAngle=innerHeight>innerWidth ? -1.2 : -.48;
 let progress=0,manual=false,scroll=[0,0],autoOrigin,autoScale,pose;
@@ -224,12 +236,12 @@ canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=endPointer
 $('#retry').onclick=$('#reset').onclick=restart;
 $('#go').onclick=()=>{
  if(playing||finished)return;
- releaseLimit();plan=Race.resolve(plan,Circuit,next);playing=true;pointers.clear();update();
+ releaseLimit();plan=Race.resolve(plan,circuit,next);playing=true;pointers.clear();update();
  const start=performance.now(),duration=790+plan.distance*105;
  const range=Drive.limits(state,gear);
  const load=Math.max(0,Math.min(1,(plan.distance-range.min)/(range.max-range.min)));
  const turbo=Math.max(0,plan.distance-range.max);
- Sfx.run(gear,duration,plan.hit,{load,turbo});
+ Sfx.run(gear,duration*.83,plan.hit,{load,turbo});
  const from=origin.slice(),startScale=scale;
  const old=state;
  state=plan.end;
@@ -240,7 +252,8 @@ $('#go').onclick=()=>{
  function frame(now){
  const t=Math.min(1,(now-start)/duration);
  const ease=x=>x*x*(3-2*x);
- const travel=ease(Math.min(1,t/.83)),follow=ease(Math.max(0,(t-.48)/.52));
+ const phase=Math.min(1,t/.83);
+ const travel=old.gear===0?phase*(.35+.65*phase):phase,follow=ease(Math.max(0,(t-.48)/.52));
  progress=travel;pose=plan.at(travel);
  const delta=plan.at(follow);
  scale=startScale+(targetScale-startScale)*follow;

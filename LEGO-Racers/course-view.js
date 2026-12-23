@@ -1,10 +1,10 @@
 function drawCourse(ctx,next,scale){
- for(const obj of Circuit.props)drawProp(ctx,obj,scale);
- Circuit.gates.forEach(({x,y,dx,dy,width},i)=>{
+ for(const obj of circuit.props)drawProp(ctx,obj,scale);
+ circuit.gates.forEach(({x,y,dx,dy,width},i)=>{
    ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(dy,dx));
    ctx.globalAlpha=i===next?1:.64;
    const color=i===next?'#ffdc37':i<next?'#99ecca':'#fff9e2';
-   if(i===6){
+   if(i===gateCount()){
      const n=24,size=width/n;
      for(let j=0;j<n;j++)for(let k=0;k<2;k++){
        ctx.fillStyle=(j+k)%2?'#161921':'#fffceb';
@@ -25,7 +25,7 @@ function drawCourse(ctx,next,scale){
 }
 // Keep the next gate visible at the edge even when zoomed into a corner.
 function drawGuide(p,next){
- const g=Circuit.gates[next];if(!g)return;
+ const g=circuit.gates[next];if(!g)return;
  const x=g.x-p.x,y=g.y-p.y;
  const u=origin[0]+scale*(x*Math.cos(viewAngle)-y*Math.sin(viewAngle));
  const v=origin[1]+scale*tilt*(x*Math.sin(viewAngle)+y*Math.cos(viewAngle));
@@ -40,7 +40,7 @@ function drawGuide(p,next){
  ctx.save();ctx.translate(cx,cy);ctx.fillStyle='#171921';ctx.strokeStyle='#ffdc36';ctx.lineWidth=3;
  ctx.beginPath();ctx.arc(0,0,17,0,2*pi);ctx.fill();ctx.stroke();
  ctx.fillStyle='#fff9df';ctx.font='900 18px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
- ctx.fillText(next===6?'🏁':next+1,0,1);
+ ctx.fillText(next===gateCount()?'🏁':next+1,0,1);
  ctx.rotate(a);ctx.fillStyle='#ffdc36';ctx.beginPath();ctx.moveTo(19,-8);ctx.lineTo(30,0);ctx.lineTo(19,8);ctx.fill();
  ctx.restore();
 }
