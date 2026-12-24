@@ -66,10 +66,11 @@ function select(g){
  update();fit();render();
 }
 function restart(){
+ clearGesture();
  Sfx.reset();next=0;finished=false;notice='';$('#result').hidden=true;grid=Grid.start(circuit);Grid.prepare(grid);paths=[];state=grid.cars[0].state;turn=1;track=[];manual=false;select(1);
 }
-const tilt=.68,viewAngle=innerHeight>innerWidth ? -1.2 : -.48;
-let progress=0,manual=false,scroll=[0,0],autoOrigin,autoScale,pose;
+const tilt=.68;let viewAngle=innerHeight>innerWidth ? -1.2 : -.48;
+let recoveryPhase=0,progress=0,manual=false,scroll=[0,0],autoOrigin,autoScale,pose;
 function fit(){
  const l=Drive.limits(state,gear),w=innerWidth;
  const top=$('header').getBoundingClientRect().bottom+12,bottom=$('#tip').getBoundingClientRect().top-10;
@@ -106,18 +107,26 @@ function vehicle(x,y,angle,alpha,spec=activeVehicle(),tint=false){
  ctx.drawImage(bitmap,-span/2,-span/2,span,span);
  ctx.restore();
 }
-function rivals(p){
+function animated(path){
+ return recoveryPhase>0&&path.recoveryAt?path.recoveryAt(recoveryPhase):path.at(progress);
+}
+function drawCars(p){
+ const cars=[{x:origin[0],y:origin[1],a:p.a,spec:activeVehicle(),id:0}];
  for(const car of grid.cars.slice(1)){
    if(car.finish!==null)continue;
-   const q=playing?paths[car.id].at(progress):car.state;
+   const q=playing?animated(paths[car.id]):car.state;
    const dx=q.x-p.x,dy=q.y-p.y;
    const x=origin[0]+scale*(dx*Math.cos(viewAngle)-dy*Math.sin(viewAngle));
    const y=origin[1]+scale*tilt*(dx*Math.sin(viewAngle)+dy*Math.cos(viewAngle));
    if(x<-scale||x>innerWidth+scale||y<-scale||y>innerHeight+scale)continue;
    const spec=car.id===2?activeVehicle():activeVehicle()===Vehicles.t1?Vehicles.monoposto:Vehicles.t1;
-   vehicle(x,y,q.a+viewAngle,1,spec,car.id===2);
+   cars.push({x,y,a:q.a,spec,id:car.id});
+ }
+ for(const {x,y,a,spec,id} of cars.sort((a,b)=>a.y-b.y)){
+   vehicle(x,y,a+viewAngle,1,spec,id===2);
+   if(!id)continue;
    ctx.save();ctx.translate(x,y-scale*.51);
-   ctx.fillStyle=rivalColors[car.id];ctx.strokeStyle='#20262e';ctx.lineWidth=2;
+   ctx.fillStyle=rivalColors[id];ctx.strokeStyle='#20262e';ctx.lineWidth=2;
    ctx.beginPath();ctx.moveTo(-6,-7);ctx.lineTo(6,-7);ctx.lineTo(0,0);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
  }
 }
@@ -151,7 +160,7 @@ function render(){
  const light=ctx.createRadialGradient(w*.45,h*.37,0,w*.45,h*.37,Math.max(w,h)*.73);
  light.addColorStop(0,'#fff7c91a');light.addColorStop(1,'#37140497');
  ctx.fillStyle=light;ctx.fillRect(0,0,w,h);
- rivals(p);
+
  if(!playing&&!finished){
  ctx.save();ctx.translate(...origin);ctx.scale(scale,scale*tilt);ctx.rotate(heading);
  const l=Drive.limits(state,gear),a=l.angle,b=l.wide;
@@ -184,7 +193,7 @@ function render(){
  ctx.lineWidth=3;ctx.strokeStyle='#241d18';ctx.stroke();
  ctx.beginPath();ctx.moveTo(-4,-9);ctx.lineTo(6,0);ctx.lineTo(-4,9);ctx.lineWidth=5;ctx.stroke();ctx.restore();
  }
- vehicle(...origin,p.a+viewAngle,1);
+ drawCars(p);
  if(!finished)drawGuide(p,next);
 }
 function polar([x,y]){
@@ -200,7 +209,7 @@ function zoom(factor,anchor=origin,to=anchor){
 }
 $('#plus').onclick=()=>zoom(1.25);
 $('#minus').onclick=()=>zoom(.8);
-$('#center').onclick=()=>{if(!playing&&!finished){manual=false;fit();render()}};
+$('#center').onclick=()=>{if(!playing&&!finished){clearGesture();manual=false;fit();render()}};
 canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),[e.clientX,e.clientY])};
 const pointers=new Map();
 let action,previous;
@@ -237,9 +246,17 @@ function aim(point){
  }
  update();render();
 }
+function clearGesture(){
+ const flash=boundary;
+ releaseLimit();pointers.clear();previous=null;action=null;
+ if(flash&&plan&&!playing){update();render()}
+}
 canvas.onpointerdown=e=>{
  if(playing||finished)return;
- canvas.setPointerCapture(e.pointerId);
+ // A new primary pointer cannot belong to a previous pinch.
+ if(e.isPrimary&&pointers.size)clearGesture();
+ if(pointers.size>=2)return;
+ try{canvas.setPointerCapture(e.pointerId)}catch{}
  const point=[e.clientX,e.clientY];pointers.set(e.pointerId,point);
  if(pointers.size>=2){releaseLimit();plan=previous;update();render();action='pan';return}
  previous=plan;Sfx.unlock();
@@ -263,16 +280,27 @@ function endPointer(e){
  releaseLimit();
  if(flash){update();render()}
 }
-canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=endPointer;
+window.addEventListener('pointerup',endPointer,true);
+window.addEventListener('pointercancel',endPointer,true);
+canvas.onlostpointercapture=endPointer;
+function reconcileTouches(e){
+ if(!e.touches.length||pointers.size>e.touches.length)clearGesture();
+}
+for(const type of ['touchend','touchcancel'])window.addEventListener(type,reconcileTouches,{capture:true,passive:true});
+window.addEventListener('blur',clearGesture);
+window.addEventListener('pagehide',clearGesture);
+document.addEventListener('visibilitychange',clearGesture);
 $('#retry').onclick=$('#reset').onclick=restart;
 $('#go').onclick=()=>{
  if(playing||finished)return;
- releaseLimit();paths=Grid.resolve(grid,plan);plan=paths[0];playing=true;pointers.clear();update();
+ clearGesture();paths=Grid.resolve(grid,plan);plan=paths[0];playing=true;pointers.clear();update();
  const start=performance.now(),duration=790+plan.distance*105;
  const range=Drive.limits(state,gear);
  const load=Math.max(0,Math.min(1,(plan.distance-range.min)/(range.max-range.min)));
  const turbo=Math.max(0,plan.distance-range.max);
- Sfx.run(gear,duration*.83,plan.hit,{load,turbo,vehicle:activeVehicle().audio});
+ const hitTime=plan.impact==='car'?plan.time:plan.hit?.8:plan.finished?plan.time:1;
+ const contact=state.gear===0?(Math.sqrt(.35**2+2.6*hitTime)-.35)/1.3:hitTime;
+ Sfx.run(gear,duration*.83,plan.hit,{load,turbo,contact,vehicle:activeVehicle().audio});
  const from=origin.slice(),startScale=scale;
  const old=state;
  state=plan.end;
@@ -285,7 +313,7 @@ $('#go').onclick=()=>{
  const ease=x=>x*x*(3-2*x);
  const phase=Math.min(1,t/.83);
  const travel=old.gear===0?phase*(.35+.65*phase):phase,follow=ease(Math.max(0,(t-.48)/.52));
- progress=travel;pose=plan.at(travel);
+ progress=travel;recoveryPhase=ease(Math.max(0,(t-.83)/.17));pose=animated(plan);
  const delta=plan.at(follow);
  scale=startScale+(targetScale-startScale)*follow;
  const dx=pose.x-delta.x,dy=pose.y-delta.y;
@@ -295,8 +323,10 @@ $('#go').onclick=()=>{
  render();
  if(t<1)return requestAnimationFrame(frame);
  track.push(plan);if(track.length>6)track.shift();
+ const arrivals=paths.slice(1).filter(path=>path.finished).length;
  Grid.advance(grid,paths,turn);pose=null;state=plan.end;next=plan.next;playing=false;
  notice=plan.hit?(plan.impact==='car'?'Contatto':plan.impact==='frontal'?'Urto grave':'Urto radente')+' · Riparti in '+state.gear+'ª':'';
+ if(arrivals&&!notice)notice=arrivals===1?"Avversario al traguardo":"Avversari al traguardo";
  if(plan.finished){
    finished=true;Sfx.finish();$('#result h1').textContent=position()+'° su 3 · '+turn+' turni';
    $('#result').hidden=false;plan=Drive.plan(state,state.gear,state.gear,0);
@@ -306,6 +336,14 @@ $('#go').onclick=()=>{
  }
  requestAnimationFrame(frame);
 };
-window.onresize=()=>{if(mapDialog.open)overview(state,next);if(!playing){fit();render()}};
+function resizeView(){
+ clearGesture();
+ const angle=innerHeight>innerWidth?-1.2:-.48;
+ if(angle!==viewAngle){manual=false;viewAngle=angle}
+ if(mapDialog.open)overview(state,next);
+ if(!playing){fit();render()}
+}
+window.onresize=resizeView;
+window.addEventListener('pageshow',resizeView);
 restart();
 floor.decode().then(()=>render());

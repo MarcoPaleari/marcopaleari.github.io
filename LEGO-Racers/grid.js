@@ -40,12 +40,12 @@ const Grid=(()=>{
      return b.next-a.next||scores[b.id]-scores[a.id]||a.id-b.id;
    });
  }
- function near(a,b){
-   if(Math.abs(a.x-b.x)>1.1||Math.abs(a.y-b.y)>1.1)return false;
+ function near(a,b,margin=0){
+   if(Math.abs(a.x-b.x)>1.1+margin||Math.abs(a.y-b.y)>1.1+margin)return false;
    const ax=.27*Math.cos(a.a),ay=.27*Math.sin(a.a),bx=.27*Math.cos(b.a),by=.27*Math.sin(b.a);
    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
      const x=a.x-b.x+i*ax-j*bx,y=a.y-b.y+i*ay-j*by;
-     if(x*x+y*y<.47*.47)return true;
+     if(x*x+y*y<(.53+margin)**2)return true;
    }
    return false;
  }
@@ -124,6 +124,44 @@ const Grid=(()=>{
    return {...path,at:u=>path.at(Math.min(t,u)),end:{...path.end,...p,gear:1},next,
      hit:true,impact:'car',finished:next===circuit.gates.length,time:t,stopped:true};
  }
+ // At rest, clear the contact and give the driver a viable first-gear exit.
+ // Recovery is separate from movement: it earns no progress through a gate.
+ function separate(paths,circuit){
+   paths.forEach((path,id)=>{
+     if(!path.stopped||path.finished)return;
+     const others=paths.filter(o=>o!==path&&!o.finished).map(o=>o.end);
+     const start=path.end;
+     if(!others.some(q=>near(start,q,.24)))return;
+     const clear=(q,margin=0)=>!R.contact(q,circuit.props)&&!others.some(o=>near(q,o,margin));
+     const closest=others.sort((a,b)=>dist(start,a)-dist(start,b))[0];
+     const away=Math.atan2(start.y-closest.y,start.x-closest.x);
+     let best=null,score=Infinity;
+     for(const side of [0,.45,-.45,.95,-.95,1.5,-1.5]){
+       for(const length of [.28,.45,.68,.9]){
+         const x=length*Math.cos(away+side),y=length*Math.sin(away+side);
+         if(x*Math.cos(start.a)+y*Math.sin(start.a)>.05)continue;
+         for(const turn of [0,.4,-.4,.85,-.85,1.35,-1.35,1.8,-1.8]){
+           const cost=length+Math.abs(turn)*.48+Math.abs(side)*.1;
+           if(cost>=score)continue;
+           const at=t=>({...start,x:start.x+x*t,y:start.y+y*t,a:start.a+turn*t});
+           const q=at(1);
+           if(!clear(q,.15)||circuit.gates.some(g=>R.crosses(start,q,g)||R.crosses(q,start,g)))continue;
+           let safe=true;
+           for(let j=1;j<12;j++)if(!clear(at(j/12))){safe=false;break}
+           if(!safe)continue;
+           const exit=[0,.6,-.6].findIndex(a=>{
+             const move=D.plan(q,1,1,a);
+             for(let j=1;j<=16;j++)if(!clear(move.at(j/16)))return false;
+             return true;
+           });
+           const total=cost+(exit===0?0:1.2);
+           if(exit>=0&&total<score){best=at;score=total}
+         }
+       }
+     }
+     if(best){path.recoveryAt=best;path.end=best(1)}
+   });
+ }
  function resolve(grid,move){
    const paths=[R.resolve(move,grid.circuit,grid.cars[0].next)];
    for(const car of rank(grid)){
@@ -151,6 +189,7 @@ const Grid=(()=>{
      }
      for(const i of pair)if(!paths[i].stopped)paths[i]=stop(paths[i],first,grid.cars[i],grid.circuit);
    }
+   separate(paths,grid.circuit);
    return paths;
  }
  function advance(grid,paths,turn){
@@ -162,6 +201,6 @@ const Grid=(()=>{
    });
    prepare(grid);
  }
- return {start,prepare,resolve,advance,rank,near};
+ return {start,prepare,resolve,advance,rank,near,separate};
 })();
 if(typeof module!=='undefined')module.exports=Grid;
