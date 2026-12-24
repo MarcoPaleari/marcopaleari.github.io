@@ -9,7 +9,8 @@
   }
   function limits(state, gear) {
     const g = gearNumber(gear);
-    const min = g, max = g + 1.5 + (state.draft ? 0.5 : 0), angle = angles[g - 1] * radians;
+    // Adjacent gears share 0.2 free lengths. Draft extends that window.
+    const min = g, max = g + 1.2 + (state.draft ? 0.5 : 0), angle = angles[g - 1] * radians;
     return {
       min, max, angle,
       low: Math.max(0.5, min - Math.min(1, Math.max(0, state.tires) / 10)),

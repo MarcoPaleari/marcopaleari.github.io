@@ -162,6 +162,35 @@ const Grid=(()=>{
      if(best){path.recoveryAt=best;path.end=best(1)}
    });
  }
+ // Carry a small impulse through the remaining motion. Test the displaced
+ // trajectory as well as the strip between it and the original trajectory.
+ function push(paths,id,time,angle,circuit){
+   const path=paths[id];
+   if(path.finished||path.push||time>=1)return;
+   const steps=Math.max(16,Math.ceil(path.distance*(1-time)*80));
+   const crosses=(p,q)=>circuit.gates.some(g=>R.crosses(p,q,g)||R.crosses(q,p,g));
+   for(const amount of [.25,.18,.12,.06]){
+     const at=t=>{
+       const p=path.at(t);
+       if(t<=time)return p;
+       const f=Math.min(1,(t-time)/Math.min(.18,1-time)),d=amount*f*(2-f);
+       return {...p,x:p.x+d*Math.cos(angle),y:p.y+d*Math.sin(angle)};
+     };
+     let prev=path.at(time),safe=true;
+     for(let i=1;i<=steps;i++){
+       const t=time+(1-time)*i/steps,p=path.at(t),q=at(t);
+       if(R.contact(q,circuit.props)||crosses(p,q)||crosses(prev,q)||
+          paths.some((other,j)=>j!==id&&near(q,other.at(t)))){
+         safe=false;break;
+       }
+       prev=q;
+     }
+     if(safe){
+       paths[id]={...path,at,end:{...path.end,...at(1)},push:amount,pushTime:time};
+       return;
+     }
+   }
+ }
  function resolve(grid,move){
    const paths=[R.resolve(move,grid.circuit,grid.cars[0].next)];
    for(const car of rank(grid)){
@@ -184,10 +213,17 @@ const Grid=(()=>{
        const rear=ahead>0?a:b,lead=rear===a?b:a;
        const halted=stop(paths[rear],first,grid.cars[rear],grid.circuit);
        if(!paths[rear].stopped&&contact(halted,paths[lead])===Infinity){
-         paths[rear]=halted;continue;
+         paths[rear]=halted;
+         push(paths,lead,first,halted.end.a,grid.circuit);
+         continue;
        }
      }
+     // For a side contact the car moving into the other's flank is the striker.
+     const normal=Math.atan2(pb.y-pa.y,pb.x-pa.x);
+     const into=(i,p,dir)=>paths[i].stopped?0:paths[i].distance*Math.max(0,Math.cos(p.a-dir));
+     const closing=into(a,pa,normal)-into(b,pb,normal+Math.PI);
      for(const i of pair)if(!paths[i].stopped)paths[i]=stop(paths[i],first,grid.cars[i],grid.circuit);
+     if(Math.abs(closing)>.05)push(paths,closing>0?b:a,first,closing>0?pa.a:pb.a,grid.circuit);
    }
    separate(paths,grid.circuit);
    return paths;
@@ -201,6 +237,6 @@ const Grid=(()=>{
    });
    prepare(grid);
  }
- return {start,prepare,resolve,advance,rank,near,separate};
+ return {start,prepare,resolve,advance,rank,near,separate,push};
 })();
 if(typeof module!=='undefined')module.exports=Grid;

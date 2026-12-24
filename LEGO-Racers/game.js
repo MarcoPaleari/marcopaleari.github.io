@@ -127,6 +127,18 @@ function drawCars(p){
    if(!id)continue;
    ctx.save();ctx.translate(x,y-scale*.51);
    ctx.fillStyle=rivalColors[id];ctx.strokeStyle='#20262e';ctx.lineWidth=2;
+   if(playing){
+     const path=paths[id],car=grid.cars[id];
+     const labels=[];
+     if(car.state.draft&&path.distance>Drive.limits(car.state,car.gear).max-.5)labels.push('SCIA');
+     if(path.fuelCost>.001)labels.push('TURBO');
+     if(path.tireCost>.001)labels.push('GOMME');
+     if(labels.length){
+       ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.lineWidth=3;
+       const label=labels.join(' + ');
+       ctx.strokeText(label,0,-12);ctx.fillText(label,0,-12);ctx.lineWidth=2;
+     }
+   }
    ctx.beginPath();ctx.moveTo(-6,-7);ctx.lineTo(6,-7);ctx.lineTo(0,0);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
  }
 }
@@ -326,6 +338,7 @@ $('#go').onclick=()=>{
  const arrivals=paths.slice(1).filter(path=>path.finished).length;
  Grid.advance(grid,paths,turn);pose=null;state=plan.end;next=plan.next;playing=false;
  notice=plan.hit?(plan.impact==='car'?'Contatto':plan.impact==='frontal'?'Urto grave':'Urto radente')+' · Riparti in '+state.gear+'ª':'';
+ if(plan.push&&!plan.hit)notice='Spinta ricevuta';
  if(arrivals&&!notice)notice=arrivals===1?"Avversario al traguardo":"Avversari al traguardo";
  if(plan.finished){
    finished=true;Sfx.finish();$('#result h1').textContent=position()+'° su 3 · '+turn+' turni';
