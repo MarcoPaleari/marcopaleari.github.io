@@ -15,6 +15,11 @@ picker.onchange=()=>{
  circuit=tracks[Number(picker.value)];restart();
 };
 let state,gear,plan,turn,playing=false,origin,scale,heading,track=[];
+const vehiclePicker=$('#vehicle');
+for(const [id,spec] of Object.entries(Vehicles))vehiclePicker.add(new Option(spec.name,id));
+vehiclePicker.value='monoposto';
+const activeVehicle=()=>Vehicles[vehiclePicker.value];
+vehiclePicker.onchange=()=>render();
 const mapDialog=$('#overview');
 $('#map').onclick=()=>{mapDialog.showModal();overview(pose||state,next)};
 $('#closeMap').onclick=()=>mapDialog.close();
@@ -42,7 +47,7 @@ function update(){
  $('#go').disabled=playing||finished;$('#reset').disabled=playing;
  dial('#fuel','BENZINA',state.fuel,plan.fuelCost);
  dial('#tires','GOMME',state.tires,plan.tireCost);
- picker.disabled=$('#map').disabled=playing;
+ vehiclePicker.disabled=picker.disabled=$('#map').disabled=playing;
  const costs=[];
  if(plan.fuelCost>1e-8)costs.push('Turbo −'+percent(plan.fuelCost)+'%');
  if(plan.tireCost>1e-8)costs.push('Gomme −'+percent(plan.tireCost)+'%');
@@ -86,9 +91,10 @@ function sector(a,b,from,to,color,edge){
 }
 function vehicle(x,y,angle,alpha){
  ctx.save();ctx.translate(x,y);ctx.globalAlpha=alpha;
- const bitmap=BrickCar.paint(angle,tilt,Math.max(160,Math.min(950,Math.round(scale*2.7))));
+ const bitmap=activeVehicle().model.paint(angle,tilt,Math.max(160,Math.min(950,Math.round(scale*3.35))));
  ctx.shadowBlur=scale*.055;ctx.shadowOffsetX=-scale*.032;ctx.shadowOffsetY=scale*.052;ctx.shadowColor='#220c00b0';
- ctx.drawImage(bitmap,-scale*2/3,-scale*2/3,scale*4/3,scale*4/3);
+ const span=scale*20/12;
+ ctx.drawImage(bitmap,-span/2,-span/2,span,span);
  ctx.restore();
 }
 function render(){
@@ -241,7 +247,7 @@ $('#go').onclick=()=>{
  const range=Drive.limits(state,gear);
  const load=Math.max(0,Math.min(1,(plan.distance-range.min)/(range.max-range.min)));
  const turbo=Math.max(0,plan.distance-range.max);
- Sfx.run(gear,duration*.83,plan.hit,{load,turbo});
+ Sfx.run(gear,duration*.83,plan.hit,{load,turbo,vehicle:activeVehicle().audio});
  const from=origin.slice(),startScale=scale;
  const old=state;
  state=plan.end;

@@ -4,17 +4,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>LEGO Racers · Time Attack</title>
 <link rel="icon" href="car.svg">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 <main>
 <canvas aria-label="Trascina il bersaglio per scegliere la traiettoria"></canvas>
-<header><select id="track" aria-label="Circuito"></select><span id="turn"></span></header>
+<header><select id="track" aria-label="Circuito"></select><select id="vehicle" aria-label="Veicolo"></select><span id="turn"></span></header>
 <div id="tools">
 <button id="map" aria-label="Mappa del circuito" title="Mappa del circuito"><svg viewBox="0 0 32 28" aria-hidden="true"><path d="M2 6 11 2 21 6 30 2V22L21 26 11 22 2 26Z M11 2V22M21 6V26"/></svg> <span>MAPPA</span></button>
 <button id="audio" aria-label="Audio" title="Audio"><svg viewBox="0 0 32 28" aria-hidden="true"><path d="M2 10H8L15 4V24L8 18H2Z"/><path class="waves" d="M20 9Q25 14 20 19M24 5Q33 14 24 23"/><path class="mute" d="M21 10L29 18M21 18L29 10"/></svg></button>
 </div>
 <dialog id="overview" aria-label="Mappa del circuito">
 <div><strong>TIME ATTACK</strong><span id="mapNext"></span><button aria-label="Chiudi mappa" id="closeMap">×</button></div>
-<canvas id="chart" aria-label="Percorso con sei passaggi, traguardo e posizione della vettura"></canvas>
+<canvas id="chart" aria-label="Percorso con passaggi, traguardo e posizione della vettura"></canvas>
 <small><b>▲</b> Tu &nbsp; <i>●</i> Prossimo passaggio &nbsp; · &nbsp; Percorso libero</small>
 </dialog>
 <button id="reset" title="Ricomincia" aria-label="Ricomincia">↻</button>
@@ -26,5 +26,5 @@
 <div class="dial" id="tires"></div>
 </footer>
 </main>
-<script src="engine.js?v=7"></script><script src="model.js"></script><script src="circuit.js?v=7"></script><script src="eight.js"></script><script src="race.js?v=6"></script><script src="props.js"></script><script src="course-view.js?v=7"></script><script src="map.js?v=7"></script><script src="audio-config.js?v=7"></script><script src="sound.js?v=7"></script><script src="game.js?v=7"></script>
+<script src="engine.js?v=7"></script><script src="model.js?v=8"></script><script src="monoposto.js"></script><script src="t1.js"></script><script src="vehicles.js"></script><script src="circuit.js?v=7"></script><script src="eight.js"></script><script src="race.js?v=6"></script><script src="props.js"></script><script src="course-view.js?v=7"></script><script src="map.js?v=7"></script><script src="audio-config.js?v=7"></script><script src="sound.js?v=7"></script><script src="game.js?v=8"></script>
 </html>
