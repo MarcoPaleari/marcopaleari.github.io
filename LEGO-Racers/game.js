@@ -129,7 +129,7 @@ function render(){
  ctx.setTransform(dpr,0,0,dpr,0,0);
  ctx.fillStyle='#be8749';ctx.fillRect(0,0,w,h);
  ctx.save();ctx.translate(...origin);ctx.scale(scale,scale*tilt);ctx.rotate(viewAngle);ctx.translate(-p.x,-p.y);
- if(floor.naturalWidth){
+ if(floor.complete&&floor.naturalWidth){
  const pat=ctx.createPattern(floor,'repeat'),size=10/floor.width;
  pat.setTransform(new DOMMatrix().scale(size,size));
  ctx.fillStyle=pat;
