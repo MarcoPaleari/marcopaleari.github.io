@@ -60,18 +60,28 @@ const Race=(()=>{
      }
      if(crosses(prev,p,circuit.gates[next])){
        next++;
-       if(next===circuit.gates.length){stop=i/steps;end={...end,...p};break}
+       if(next===circuit.gates.length){
+         // Compare same-turn finishes using the actual crossing, not the sample index.
+         const gate=circuit.gates[next-1];
+         let lo=(i-1)/steps,hi=i/steps;
+         for(let j=0;j<20;j++){
+           const mid=(lo+hi)/2,q=plan.at(mid);
+           if((q.x-gate.x)*gate.dx+(q.y-gate.y)*gate.dy>=0)hi=mid;
+           else lo=mid;
+         }
+         stop=hi;end={...end,...plan.at(stop)};break;
+       }
      }
      prev=p;
    }
    const at=t=>{
-     if(!hit)return plan.at(t*stop);
+     if(!hit)return plan.at(Math.min(t,stop));
      if(t<=.8)return plan.at(t*stop/.8);
      const f=(t-.8)*5;
      return {x:prev.x+(end.x-prev.x)*f,y:prev.y+(end.y-prev.y)*f,
        a:prev.a+Math.atan2(Math.sin(end.a-prev.a),Math.cos(end.a-prev.a))*f};
    };
-   return {...plan,end,at,next,hit,impact,finished:next===circuit.gates.length};
+   return {...plan,end,at,next,hit,impact,time:stop,finished:next===circuit.gates.length};
  }
  return {resolve,crosses,contact};
 })();

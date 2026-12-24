@@ -39,6 +39,11 @@ function overview(p,next){
    c.fillStyle=next===i?'#ffcf31':i<next?'#93dcca':'#fff9ec';c.beginPath();c.arc(0,0,next===i?13:10,0,Math.PI*2);c.fill();
    c.fillStyle='#131b25';c.font='bold 14px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText(i===gateCount()?'🏁':i+1,0,1);c.restore();
  });
+ for(const car of grid.cars.slice(1)){
+   if(car.finish!==null)continue;
+   c.beginPath();c.arc(car.state.x,car.state.y,5/k,0,Math.PI*2);
+   c.fillStyle=rivalColors[car.id];c.fill();c.strokeStyle='#20262e';c.lineWidth=1/k;c.stroke();
+ }
  c.translate(p.x,p.y);c.rotate(p.a);c.scale(1/k,1/k);c.lineWidth=2;c.strokeStyle='#fff';c.fillStyle='#fa3929';
  c.beginPath();c.moveTo(12,0);c.lineTo(-8,-8);c.lineTo(-5,0);c.lineTo(-8,8);c.closePath();c.fill();c.stroke();
  document.querySelector('#mapNext').textContent=next<gateCount()?'Passaggio '+(next+1)+'/'+gateCount():next===gateCount()?'Traguardo':'Giro completato';
