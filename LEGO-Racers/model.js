@@ -68,3 +68,26 @@ function buildVehicle(build){
  }
  return {paint};
 }
+
+// Both sheets use 64 stud pitches per frame, with 100 views at the race tilt.
+function sheetModel(url,build){
+ const sheet=new Image(),frame=document.createElement('canvas');
+ frame.width=frame.height=480;
+ const ctx=frame.getContext('2d');
+ let last=-1,ready=false,fallback;
+ const model={paint(angle,tilt,size){
+   if(!sheet.src){
+     sheet.onload=()=>{ready=true;model.onready?.()};
+     sheet.src=url;
+   }
+   if(!ready||tilt!==.68)return (fallback??=buildVehicle(build)).paint(angle,tilt,size);
+   const index=(Math.round(angle*50/Math.PI)%100+100)%100;
+   if(last!==index){
+     ctx.clearRect(0,0,480,480);
+     ctx.drawImage(sheet,index%10*480,Math.floor(index/10)*480,480,480,0,0,480,480);
+     last=index;
+   }
+   return frame;
+ }};
+ return model;
+}

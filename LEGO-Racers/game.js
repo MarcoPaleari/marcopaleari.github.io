@@ -20,6 +20,9 @@ for(const [id,spec] of Object.entries(Vehicles))vehiclePicker.add(new Option(spe
 vehiclePicker.value='monoposto';
 const activeVehicle=()=>Vehicles[vehiclePicker.value];
 vehiclePicker.onchange=()=>render();
+for(const {model} of Object.values(Vehicles)){
+ model.onready=()=>{if(!playing&&activeVehicle().model===model)render()};
+}
 const mapDialog=$('#overview');
 $('#map').onclick=()=>{mapDialog.showModal();overview(pose||state,next)};
 $('#closeMap').onclick=()=>mapDialog.close();

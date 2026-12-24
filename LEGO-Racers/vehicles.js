@@ -1,6 +1,5 @@
 'use strict';
-// All vehicles use twelve stud pitches per unit of track distance.
 const Vehicles={
- monoposto:{name:'Monoposto',model:buildVehicle(monoposto),audio:'monoposto'},
- t1:{name:'VW T1',model:buildVehicle(camper),audio:'t1'}
+ monoposto:{name:'Ferrari F1',model:sheetModel('f1.webp',monoposto),audio:'monoposto'},
+ t1:{name:'VW T1',model:sheetModel('t1.webp',camper),audio:'t1'}
 };
