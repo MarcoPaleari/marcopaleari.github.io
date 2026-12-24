@@ -81,20 +81,38 @@ const Grid=(()=>{
      const angle=Math.abs(wrap(Math.atan2(target.y-p.y,target.x-p.x)-p.a));
      car.gear=Math.max(1,p.gear-1,Math.min(angle>1?1:target.g,p.gear+1));
      car.target=target;
+     const after=grid.line[k+1];
+     const straight=!car.returning&&angle<.38&&Math.abs(wrap(target.a-p.a))<.32;
+     // Look beyond the racing-line anchor when there is room to pass and brake.
+     if(straight&&after&&Math.abs(wrap(after.a-target.a))<.1){
+       const reach=D.limits(p,car.gear).high;
+       const room=after.length-s-Math.max(1,car.gear-1);
+       const boost=Math.min(reach,room,target.length-s+(car.lane>0 ? .5 : .35));
+       if(after.length-s<=reach&&after.g>=car.gear-1)car.target=after;
+       else if(boost>target.length-s){
+         const extra=boost-(target.length-s);
+         car.target={...target,x:target.x+extra*Math.cos(target.a),y:target.y+extra*Math.sin(target.a)};
+       }
+     }
+     if(straight&&!after)car.target={...target,x:target.x+1.5*gate.dx,y:target.y+1.5*gate.dy};
    }
  }
  function choose(grid,car,others){
    const {state:p,gear:g,target,lane}=car,l=D.limits(p,g);
-   const side=car.returning?0:lane*.8;
+   const side=car.returning?0:lane*(lane>0?0.62:0.68);
    const x=target.x-side*Math.sin(target.a),y=target.y+side*Math.cos(target.a);
    const aim=wrap(Math.atan2(y-p.y,x-p.x)-p.a),heading=wrap(target.a-p.a)/2;
    const d=Math.hypot(x-p.x,y-p.y);
    const options=[];
+   // When following closely, test a wider sweep on each side before braking.
+   const passing=p.draft&&!car.returning&&Math.abs(heading)<.16;
+   const angles=[aim,heading,(aim+heading)/2,0,aim-.16,aim+.16,-l.wide,l.wide];
+   if(passing)angles.push(.21,-.21,.28,-.28,.35,-.35);
    for(const length of new Set([d,l.min,l.max,l.low,l.high,(l.min+l.max)/2])){
-     for(const a of [aim,heading,(aim+heading)/2,0,aim-.16,aim+.16,-l.wide,l.wide]){
+     for(const a of angles){
        const move=D.plan(p,g,length,a),q=move.end;
        const facing=Math.abs(aim)>1.25?p.a+aim:target.a;
-       const score=Math.hypot(q.x-x,q.y-y)+1.4*Math.abs(wrap(q.a-facing))+.045*(move.tireCost+move.fuelCost);
+       const score=(passing ? .55*(l.high-move.distance):0)+Math.hypot(q.x-x,q.y-y)+1.4*Math.abs(wrap(q.a-facing))+0.03*(move.tireCost+move.fuelCost);
        options.push({score,move});
      }
    }
