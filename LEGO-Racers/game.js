@@ -7,6 +7,10 @@ let circuit=tracks[0],grid,paths,locked=false,moving=null;
 const position=()=>Grid.rank(grid).findIndex(c=>c.id===0)+1;
 const rivalColors=['','#64e9ff','#eb9dff'];
 const gateCount=()=>circuit.gates.length-1;
+function checkpointLabel(i){
+ const g=circuit.gates[i];
+ return g.turn?'Curva '+(i+1)+' · '+g.name+' a '+(g.turn>0?'destra':'sinistra'):'Passaggio '+(i+1)+'/'+gateCount();
+}
 const picker=$('#track');
 for(const [i,trackData] of tracks.entries())picker.add(new Option(trackData.name,i));
 picker.value='0';
@@ -58,7 +62,7 @@ function update(){
  if(plan.fuelCost>1e-8)costs.push('Turbo −'+percent(plan.fuelCost)+'%');
  if(plan.tireCost>1e-8)costs.push('Gomme −'+percent(plan.tireCost)+'%');
  $('#tip').dataset.kind=playing?'':boundary?'limit':plan.fuelCost>1e-8?'turbo':plan.tireCost>1e-8?'tires':'';
- $('#tip').textContent=playing?(moving?'AI '+moving+' · '+grid.cars[moving].gear+'ª marcia':'In movimento'):boundary?'Limite · tieni premuto per '+boundary:costs.join('  ·  ')||notice||(state.draft?'Scia · +½ lunghezza gratis':'')||(locked?'Scegli la traiettoria · '+gear+'ª':state.gear===0?'Conferma la prima marcia':next===gateCount()?'Traguardo · Scegli la marcia':'Scegli la marcia · Passaggio '+(next+1)+'/'+gateCount());
+ $('#tip').textContent=playing?(moving?'AI '+moving+' · '+grid.cars[moving].gear+'ª marcia':'In movimento'):boundary?'Limite · tieni premuto per '+boundary:costs.join('  ·  ')||notice||(state.draft?'Scia · +½ lunghezza gratis':'')||(locked?'Scegli la traiettoria · '+gear+'ª':state.gear===0?'Conferma la prima marcia':next===gateCount()?'Traguardo · Scegli la marcia':circuit.gates[next].turn?checkpointLabel(next):'Scegli la marcia · '+checkpointLabel(next));
 }
 function select(g){
  if(finished||playing||locked||Math.abs(state.gear-g)>1)return;

@@ -1,3 +1,25 @@
+// Local +X follows the racing direction, local -Y points out of a right bend.
+function drawCorner(c,g,color,scale,map=false){
+ c.save();c.scale(1,g.turn);
+ const radius=map?Math.max(.7,12/scale):.78;
+ const arc=(r,from,to,w,ink)=>{
+   c.beginPath();c.arc(0,0,r,from,to);c.lineWidth=w;c.strokeStyle=ink;c.stroke();
+ };
+ const start=-Math.PI*.75,end=-Math.PI*.25;
+ c.lineCap='butt';
+ if(!map){
+   arc(.36,start,end,.31,'#63352099');
+   for(let j=0;j<7;j++){
+     arc(.4,start+j*Math.PI/14,start+(j+1)*Math.PI/14,.235,j%2?'#fff8df':'#cc3523');
+   }
+ }
+ const w=map?3/scale:.085;
+ arc(radius,start,end-.14,w*2,'#43251be6');
+ arc(radius,start,end-.14,w,color);
+ c.translate(radius*Math.cos(end),radius*Math.sin(end));c.rotate(end+Math.PI/2);
+ c.beginPath();c.moveTo(w*2.7,0);c.lineTo(-w*2.5,-w*2);c.lineTo(-w*2.5,w*2);c.closePath();
+ c.lineWidth=w*.7;c.strokeStyle='#43251b';c.stroke();c.fillStyle=color;c.fill();c.restore();
+}
 function drawCourse(ctx,next,scale){
  const depth=o=>o.x*Math.sin(viewAngle)+o.y*Math.cos(viewAngle);
  for(const obj of [...circuit.props].sort((a,b)=>depth(a)-depth(b)))roomProp(ctx,obj,scale,viewAngle,tilt);
@@ -5,6 +27,11 @@ function drawCourse(ctx,next,scale){
    ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(dy,dx));
    ctx.globalAlpha=i===next?1:.64;
    const color=i===next?'#ffdc37':i<next?'#99ecca':'#fff9e2';
+   const g=circuit.gates[i];
+   if(g.turn){
+     drawCorner(ctx,g,color,scale);
+     ctx.restore();return;
+   }
    if(i===gateCount()){
      const n=24,size=width/n;
      for(let j=0;j<n;j++)for(let k=0;k<2;k++){
@@ -42,6 +69,7 @@ function drawGuide(p,next){
  ctx.beginPath();ctx.arc(0,0,17,0,2*pi);ctx.fill();ctx.stroke();
  ctx.fillStyle='#fff9df';ctx.font='900 18px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
  ctx.fillText(next===gateCount()?'🏁':next+1,0,1);
+ if(g.turn&&!off){ctx.restore();return}
  ctx.rotate(a);ctx.fillStyle='#ffdc36';ctx.beginPath();ctx.moveTo(19,-8);ctx.lineTo(30,0);ctx.lineTo(19,8);ctx.fill();
  ctx.restore();
 }

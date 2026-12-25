@@ -4,7 +4,9 @@ const Race=(()=>{
    const start=dot(a),end=dot(b);
    if(start>=0||end<0)return false;
    const f=-start/(end-start);
-   return Math.abs((a.y-g.y+(b.y-a.y)*f)*g.dx-(a.x-g.x+(b.x-a.x)*f)*g.dy)<=g.width/2;
+   const side=(a.y-g.y+(b.y-a.y)*f)*g.dx-(a.x-g.x+(b.x-a.x)*f)*g.dy;
+   // At a bend only the inside is constrained. Check the actual arc crossing.
+   return g.turn ? side*g.turn<0 : Math.abs(side)<=g.width/2;
  }
  // Three overlapping discs approximate the footprint of the chassis.
  function contact(p,props){

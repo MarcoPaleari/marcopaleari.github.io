@@ -9,6 +9,7 @@ function chalk(c){
    c.restore();
  }
  circuit.gates.slice(0,-1).forEach(({x,y,dx,dy,width},i)=>{
+   if(circuit.gates[i].turn)return;
    c.save();c.translate(x,y);c.rotate(Math.atan2(dy,dx));c.translate(-.53,width/2-.45);
    c.strokeStyle='#fff9dfca';c.lineWidth=.04;c.beginPath();c.arc(0,0,.32,0,Math.PI*2);c.stroke();
    c.fillStyle='#fff9dfed';c.font='italic 900 .46px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText(String(i+1),0,.025);c.restore();
@@ -16,6 +17,7 @@ function chalk(c){
  c.restore();
 }
 function overview(p,next){
+ document.querySelector('#mapKey').textContent=circuit.gates[0].turn?'Prossima curva':'Prossimo passaggio';
  const racingLine=new Path2D(circuit.line);
  const chart=document.querySelector('#chart'),c=chart.getContext('2d');
  const w=chart.clientWidth,h=chart.clientHeight,r=Math.min(2,devicePixelRatio);
@@ -34,8 +36,10 @@ function overview(p,next){
  }
  circuit.gates.forEach(({x,y,width,dx,dy},i)=>{
    c.save();c.translate(x,y);c.rotate(Math.atan2(dy,dx));c.strokeStyle=next===i?'#ffcf31':'#fffcddaa';
-   c.lineWidth=2/k;c.beginPath();c.moveTo(0,-width/2);c.lineTo(0,width/2);c.stroke();
-   const side=i===gateCount()?1:-1;c.translate(0,side*(width/2+.6));c.rotate(-Math.atan2(dy,dx)-angle);c.scale(1/k,1/k);
+   const g=circuit.gates[i];
+   if(g.turn)drawCorner(c,g,c.strokeStyle,k,true);
+   else{c.lineWidth=2/k;c.beginPath();c.moveTo(0,-width/2);c.lineTo(0,width/2);c.stroke()}
+   const side=i===gateCount()?1:-1;c.translate(0,g.turn?g.turn*.62:side*(width/2+.6));c.rotate(-Math.atan2(dy,dx)-angle);c.scale(1/k,1/k);
    c.fillStyle=next===i?'#ffcf31':i<next?'#93dcca':'#fff9ec';c.beginPath();c.arc(0,0,next===i?13:10,0,Math.PI*2);c.fill();
    c.fillStyle='#131b25';c.font='bold 14px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText(i===gateCount()?'🏁':i+1,0,1);c.restore();
  });
@@ -46,5 +50,5 @@ function overview(p,next){
  }
  c.translate(p.x,p.y);c.rotate(p.a);c.scale(1/k,1/k);c.lineWidth=2;c.strokeStyle='#fff';c.fillStyle='#fa3929';
  c.beginPath();c.moveTo(12,0);c.lineTo(-8,-8);c.lineTo(-5,0);c.lineTo(-8,8);c.closePath();c.fill();c.stroke();
- document.querySelector('#mapNext').textContent=next<gateCount()?'Passaggio '+(next+1)+'/'+gateCount():next===gateCount()?'Traguardo':'Giro completato';
+ document.querySelector('#mapNext').textContent=next<gateCount()?checkpointLabel(next):next===gateCount()?'Traguardo':'Giro completato';
 }
