@@ -2,6 +2,7 @@ const Grid=(()=>{
  const D=typeof module==='undefined'?Drive:require('./engine');
  const R=typeof module==='undefined'?Race:require('./race');
  const rad=Math.PI/180,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+ const laneSpacing=.94;
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
  function start(circuit){
    let length=0,next=0;
@@ -14,7 +15,7 @@ const Grid=(()=>{
      }
      line.push({...node,length,next});
    }
-   const cars=[0,1,-1].map((lane,id)=>({id,lane,state:{...D.initial(),y:lane*.94},next:0,finish:null}));
+   const cars=[0,1,-1].map((lane,id)=>({id,lane,state:{...D.initial(),y:lane*laneSpacing},next:0,finish:null}));
    return {cars,circuit,line};
  }
  // Restrict projection to the current gate interval, including at the crossroads.
@@ -82,6 +83,7 @@ const Grid=(()=>{
      const angle=Math.abs(wrap(Math.atan2(target.y-p.y,target.x-p.x)-p.a));
      car.gear=Math.max(1,p.gear-1,Math.min(angle>1?1:target.g,p.gear+1));
      car.target=target;
+     car.holdLane=false;
      // Count down the gears needed before the next bend. Spend spare fuel
      // on the straight, without committing to a speed we cannot shed in time.
      if(!car.returning&&angle<.55&&Math.abs(wrap(target.a-p.a))<.38){
@@ -100,8 +102,10 @@ const Grid=(()=>{
          const extra=Math.min(n,p.fuel/10,4.6);
          if(remaining>sum+1.2*n+slip+extra)continue;
          const limits=D.limits(p,g);
-         const travel=finish?limits.high:Math.max(limits.low,Math.min(limits.high,g+slip+(remaining-sum-slip)/n));
+         // Use the available turbo now while leaving room for the planned downshifts.
+         const travel=finish?limits.high:Math.max(limits.low,Math.min(limits.high,remaining-(sum-g)));
          car.gear=g;
+         car.holdLane=n>2;
          const delta=travel-remaining;
          car.target={...bend,x:bend.x+delta*Math.cos(bend.a),y:bend.y+delta*Math.sin(bend.a)};
          break;
@@ -111,13 +115,17 @@ const Grid=(()=>{
  }
  function choose(grid,car,others){
    const {state:p,gear:g,target,lane}=car,l=D.limits(p,g);
-   const side=car.returning?0:lane*(lane>0 ? .42 : .465);
+   const side=car.returning?0:lane*(car.holdLane ? laneSpacing : lane>0 ? .42 : .465);
    const x=target.x-side*Math.sin(target.a),y=target.y+side*Math.cos(target.a);
    const aim=wrap(Math.atan2(y-p.y,x-p.x)-p.a),heading=wrap(target.a-p.a)/2;
    const d=Math.hypot(x-p.x,y-p.y);
    const options=[];
-   // When following closely, test a wider sweep on each side before braking.
-   const passing=p.draft&&!car.returning&&Math.abs(heading)<.16;
+   // The move may reach a rival outside the slipstream.
+   const passing=!car.returning&&Math.abs(heading)<.16&&others.some(({end:q})=>{
+     const dx=q.x-p.x,dy=q.y-p.y;
+     const forward=dx*Math.cos(p.a)+dy*Math.sin(p.a);
+     return forward>0&&forward<=l.high+1.1&&Math.abs(dy*Math.cos(p.a)-dx*Math.sin(p.a))<1.1;
+   });
    const angles=[aim,heading,(aim+heading)/2,0,aim-.16,aim+.16,-l.wide,l.wide];
    if(passing)angles.push(.21,-.21,.28,-.28,.35,-.35);
    for(const length of new Set([d,l.min,l.max,l.low,l.high,(l.min+l.max)/2])){

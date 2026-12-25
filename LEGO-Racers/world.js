@@ -5,8 +5,8 @@ const World=(()=>{
    for(const [type,x,y,w,h] of [
      ['wall',(l+r)/2,t-.25,r-l+.5,.2],['wall',r+.25,(t+b)/2,.2,b-t+.5],
      ['wall',l-.25,(t+b)/2,.2,b-t+.5],['wall',(l+r)/2,b+.25,r-l+.5,.2],
-     ['bed',l+4.4,t+1.65,7.8,2.9],['shelf',r-6,t+.85,9,1.35],
-     ['shelf',l+6,b-.8,8,1.3]
+     ['bed',l+4.6,t+2,8.85,3.8],['shelf',r-6,t+.85,9,1.35],
+     ['shelf',l+6,b-.8,8,1.3],['wardrobe',r-18.5,t+1.4,6.6,2.65]
    ])circuit.props.push({type,x,y,w,h,cutdown:type==='wall'&&(x<l||y>b)});
    return circuit;
  }

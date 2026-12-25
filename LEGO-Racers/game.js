@@ -206,15 +206,16 @@ function render(){
    ctx=ground.getContext('2d');
  }
  ctx.setTransform(dpr,0,0,dpr,0,0);
- ctx.fillStyle='#be8749';ctx.fillRect(0,0,w,h);
+ ctx.fillStyle='#292838';ctx.fillRect(0,0,w,h);
  ctx.save();ctx.translate(...origin);ctx.scale(scale,scale*tilt);ctx.rotate(viewAngle);ctx.translate(-p.x,-p.y);
  if(floor.complete&&floor.naturalWidth){
  const pat=ctx.createPattern(floor,'repeat'),size=10/floor.width;
  pat.setTransform(new DOMMatrix().scale(size,size));
  ctx.fillStyle=pat;
- const r=(w+h+Math.abs(origin[0])+Math.abs(origin[1]))/scale/tilt;
- ctx.fillRect(p.x-r,p.y-r,2*r,2*r);
+ const [l,r,t,b]=circuit.bounds;
+ ctx.fillRect(l-.25,t-.25,r-l+.5,b-t+.5);
  }
+ if(circuit===Circuit)playRug(ctx);
  chalk(ctx);drawCourse(ctx,next,scale);
  if(!playing&&!finished)drawWake();
  ctx.strokeStyle='#49231366';ctx.lineWidth=.05;
