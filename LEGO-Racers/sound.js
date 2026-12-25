@@ -63,6 +63,7 @@ globalThis.Sfx=(()=>{
    return on;
  }
  return {unlock,toggle,enabled:()=>on,run,reset(){stop();last=null},
+   bump:delay=>play('impact',cfg.impact,1,0,delay),
    gear:()=>play('impact',cfg.shift,1.08,.085),
    limit:()=>play('impact',cfg.limit,.85,.055),
    finish:()=>play('finish',cfg.finish)};

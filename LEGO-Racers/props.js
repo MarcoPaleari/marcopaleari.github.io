@@ -37,6 +37,9 @@ globalThis.drawProp = function(ctx, obj, scale) {
   };
   c.save();
   c.translate(obj.x,obj.y);
+  if(!['book','box','brick','pencil'].includes(obj.type)){
+    round(-obj.w/2,-obj.h/2,obj.w,obj.h,['clay','bear','ball'].includes(obj.type)?obj.h/2:.09,({stack:'#2775a2',bear:'#be8952',clay:'#fed63c',ball:'#df4538',game:'#204e70'})[obj.type]||'#c68c51');c.restore();return;
+  }
   if(obj.type==='pencil'){
     const vertical=obj.h>obj.w;
     if(vertical)c.rotate(Math.PI/2);

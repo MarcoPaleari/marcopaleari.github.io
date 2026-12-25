@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s), canvas=$('canvas'), ctx=canvas.getContext(
 const floor=new Image(),  pi=Math.PI;
 floor.src='floor.png';
 const tracks=[Circuit,Eight];
-let circuit=tracks[0],grid,paths;
+let circuit=tracks[0],grid,paths,locked=false,moving=null;
 const position=()=>Grid.rank(grid).findIndex(c=>c.id===0)+1;
 const rivalColors=['','#64e9ff','#eb9dff'];
 const gateCount=()=>circuit.gates.length-1;
@@ -11,7 +11,7 @@ const picker=$('#track');
 for(const [i,trackData] of tracks.entries())picker.add(new Option(trackData.name,i));
 picker.value='0';
 picker.onchange=()=>{
- if(playing||(!finished&&turn>1&&!confirm('Cambiare pista e ricominciare il giro?'))){
+ if(playing||(!finished&&(turn>1||locked)&&!confirm('Cambiare pista e ricominciare il giro?'))){
    picker.value=String(tracks.indexOf(circuit));return;
  }
  circuit=tracks[Number(picker.value)];restart();
@@ -47,27 +47,28 @@ function dial(id,label,value,cost){
  $(id).innerHTML='<svg viewBox="-51 -51 102 102">'+html+'<g text-anchor="middle" fill="'+(cost>1e-8?'#ffcf43':'white')+'"><text y="20" font-size="16">'+v+'%</text><text y="32" font-size="9">'+label+'</text></g></svg>';
 }
 function update(){
- buttons.forEach((b,i)=>{b.disabled=finished||playing||Math.abs(i+1-state.gear)>1;b.setAttribute('aria-pressed',gear===i+1)});
+ buttons.forEach((b,i)=>{b.disabled=finished||playing||locked||Math.abs(i+1-state.gear)>1;b.setAttribute('aria-pressed',gear===i+1)});
  $('#turn').textContent='T'+turn+' · '+position()+'°/3';
+ $('#go').textContent=playing?'IN GARA':locked?'MUOVI':'MARCIA '+gear;
  $('#go').disabled=playing||finished;$('#reset').disabled=playing;
  dial('#fuel','BENZINA',state.fuel,plan.fuelCost);
  dial('#tires','GOMME',state.tires,plan.tireCost);
- vehiclePicker.disabled=playing||turn>1;picker.disabled=$('#map').disabled=playing;
+ vehiclePicker.disabled=locked||playing||turn>1;picker.disabled=$('#map').disabled=playing;
  const costs=[];
  if(plan.fuelCost>1e-8)costs.push('Turbo −'+percent(plan.fuelCost)+'%');
  if(plan.tireCost>1e-8)costs.push('Gomme −'+percent(plan.tireCost)+'%');
  $('#tip').dataset.kind=playing?'':boundary?'limit':plan.fuelCost>1e-8?'turbo':plan.tireCost>1e-8?'tires':'';
- $('#tip').textContent=playing?'In movimento':boundary?'Limite · tieni premuto per '+boundary:costs.join('  ·  ')||notice||(state.draft?'Scia · +½ lunghezza gratis':'')||(state.gear===0?'Partenza · 1ª marcia':next===gateCount()?'Attraversa il traguardo':'Passaggio '+(next+1)+'/'+gateCount()+'  ·  Segui la freccia');
+ $('#tip').textContent=playing?(moving?'AI '+moving+' · '+grid.cars[moving].gear+'ª marcia':'In movimento'):boundary?'Limite · tieni premuto per '+boundary:costs.join('  ·  ')||notice||(state.draft?'Scia · +½ lunghezza gratis':'')||(locked?'Scegli la traiettoria · '+gear+'ª':state.gear===0?'Conferma la prima marcia':next===gateCount()?'Traguardo · Scegli la marcia':'Scegli la marcia · Passaggio '+(next+1)+'/'+gateCount());
 }
 function select(g){
- if(finished||playing||Math.abs(state.gear-g)>1)return;
+ if(finished||playing||locked||Math.abs(state.gear-g)>1)return;
  releaseLimit();gear=g;const l=Drive.limits(state,g);
  plan=Drive.plan(state,g,(l.min+l.max)/2,0);
  update();fit();render();
 }
 function restart(){
  clearGesture();
- Sfx.reset();next=0;finished=false;notice='';$('#result').hidden=true;grid=Grid.start(circuit);Grid.prepare(grid);paths=[];state=grid.cars[0].state;turn=1;track=[];manual=false;select(1);
+ Sfx.reset();locked=false;moving=null;pose=null;next=0;finished=false;notice='';$('#result').hidden=true;grid=Grid.start(circuit);Grid.prepare(grid);paths=[];state=grid.cars[0].state;turn=1;track=[];manual=false;select(1);
 }
 const tilt=.68;let viewAngle=innerHeight>innerWidth ? -1.2 : -.48;
 let recoveryPhase=0,progress=0,manual=false,scroll=[0,0],autoOrigin,autoScale,pose;
@@ -127,7 +128,10 @@ function drawCars(p){
    if(!id)continue;
    ctx.save();ctx.translate(x,y-scale*.51);
    ctx.fillStyle=rivalColors[id];ctx.strokeStyle='#20262e';ctx.lineWidth=2;
-   if(playing){
+   if(locked&&!playing&&!finished){
+     ctx.font="bold 14px Arial";ctx.textAlign="center";ctx.strokeText(grid.cars[id].gear+"ª",0,-11);ctx.fillText(grid.cars[id].gear+"ª",0,-11);
+   }
+   if(playing&&moving===id){
      const path=paths[id],car=grid.cars[id];
      const labels=[];
      if(car.state.draft&&path.distance>Drive.limits(car.state,car.gear).max-.5)labels.push('SCIA');
@@ -140,6 +144,21 @@ function drawCars(p){
      }
    }
    ctx.beginPath();ctx.moveTo(-6,-7);ctx.lineTo(6,-7);ctx.lineTo(0,0);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+ }
+}
+function drawWake(){
+ for(const car of grid.cars.slice(1)){
+   if(car.finish!==null&&!(locked&&grid.cars[0].tow===car.id))continue;
+   const q=locked?car.start:car.state,active=grid.cars[0].tow===car.id;
+   ctx.save();ctx.translate(q.x,q.y);ctx.rotate(q.a);
+   const fade=ctx.createLinearGradient(-3,0,-.55,0);
+   fade.addColorStop(0,'#50ffda00');fade.addColorStop(1,active?'#09f1bf9c':'#d3fff636');
+   ctx.fillStyle=fade;ctx.fillRect(-3,-.4,2.45,.8);
+   ctx.strokeStyle=active?'#afffec':'#efffffc4';ctx.lineWidth=Math.max(.035,1.5/scale);
+   for(const x of [-1,-1.55,-2.1,-2.65]){
+     ctx.beginPath();ctx.moveTo(x-.16,-.19);ctx.lineTo(x,0);ctx.lineTo(x-.16,.19);ctx.stroke();
+   }
+   ctx.restore();
  }
 }
 function render(){
@@ -158,14 +177,15 @@ function render(){
  ctx.fillRect(p.x-r,p.y-r,2*r,2*r);
  }
  chalk(ctx);drawCourse(ctx,next,scale);
+ if(!playing&&!finished)drawWake();
  ctx.strokeStyle='#49231366';ctx.lineWidth=.05;
  for(const side of [-.18,.18]){
  ctx.beginPath();
- for(const path of playing?[...track,plan]:track){
+ for(const path of moving===0?[...track,plan]:track){
  for(let j=0;j<=32;j++){
  const pos=path.at(j/32*(path===plan?progress:1));ctx.lineTo(pos.x-side*Math.sin(pos.a),pos.y+side*Math.cos(pos.a));
  }}
- if(playing)ctx.lineTo(p.x-side*Math.sin(p.a),p.y+side*Math.cos(p.a));
+ if(moving===0)ctx.lineTo(p.x-side*Math.sin(p.a),p.y+side*Math.cos(p.a));
  ctx.stroke();
  }
  ctx.restore();
@@ -176,18 +196,20 @@ function render(){
  if(!playing&&!finished){
  ctx.save();ctx.translate(...origin);ctx.scale(scale,scale*tilt);ctx.rotate(heading);
  const l=Drive.limits(state,gear),a=l.angle,b=l.wide;
- sector(l.low,l.min,-a,a,'#f3521b42','#ffdfb6');
- sector(l.max,l.high,-a,a,'#016baa50','#b3f2ff');
- if(b>a)for(const sign of [-1,1]){
-   ctx.beginPath();ctx.arc(0,0,l.high,sign*a,sign*b,sign<0);
-   for(let i=32;i>=0;i--){
-     const extra=(b-a)*i/32,angle=sign*(a+extra);
-     const r=Math.max(l.low,l.min-(state.tires-extra*120/pi)/10);
-     ctx.lineTo(r*Math.cos(angle),r*Math.sin(angle));
-   }
-   ctx.closePath();ctx.fillStyle='#f3521b42';ctx.fill();ctx.strokeStyle='#ffdfb6';ctx.lineWidth=2/scale;ctx.stroke();
+ const free=l.max-(state.draft ? .5 : 0);
+ sector(l.min,free,-a,a,'#ffe13966','#fff3a8');
+ if(state.draft){
+   sector(free,l.max,-a,a,'#31ffce99','#86ffe4');
+   ctx.save();ctx.translate(free+.25,0);ctx.rotate(-heading);ctx.scale(1/scale,1/(scale*tilt));
+   ctx.font='bold 12px Arial';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#103a38';ctx.fillStyle='#87ffdf';
+   ctx.strokeText('SCIA',0,-22);ctx.fillText('SCIA',0,-22);ctx.restore();
  }
- sector(l.min,l.max,-a,a,'#ffe13977','#fff3a8');
+ // Reveal only the extension the player is actually exploring.
+ if(boundary.includes('turbo')||plan.fuelCost>1e-8)sector(l.max,l.high,-a,a,'#016baa45','#b3f2ff');
+ if(boundary.includes('gomme')||plan.tireCost>1e-8){
+   sector(l.low,l.min,-a,a,'#f3521b42','#ffdfb6');
+   for(const sign of [-1,1])sector(l.min,l.max,sign>0?a:-b,sign>0?b:-a,'#f3521b42','#ffdfb6');
+ }
  ctx.rotate(-state.a);ctx.translate(-state.x,-state.y);ctx.beginPath();
  for(let j=0;j<=40;j++){const pos=plan.at(j/40);ctx.lineTo(pos.x,pos.y)}
  for(const [color,width] of [['#45230b',8],['#ffdf31',5]]){
@@ -198,6 +220,7 @@ function render(){
  vehicle(x,y,heading+2*plan.offset,.36);
  ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(tilt*Math.sin(heading+2*plan.offset),Math.cos(heading+2*plan.offset)));
  ctx.beginPath();ctx.arc(0,0,17,0,2*pi);ctx.fillStyle='#ffcf21';ctx.fill();
+ if(state.draft&&plan.distance>free){ctx.fillStyle='#57ffcd';ctx.fill()}
  if(boundary||plan.fuelCost>1e-8||plan.tireCost>1e-8){
    ctx.fillStyle=boundary?'#ffffff':plan.fuelCost>1e-8?'#58dbff':'#ff9643';ctx.fill();
    ctx.lineWidth=6;ctx.strokeStyle='#fff7e2';ctx.stroke();
@@ -303,9 +326,39 @@ window.addEventListener('blur',clearGesture);
 window.addEventListener('pagehide',clearGesture);
 document.addEventListener('visibilitychange',clearGesture);
 $('#retry').onclick=$('#reset').onclick=restart;
+function continueTurn(){
+ if(grid.cursor===grid.order.length){
+   Grid.prepare(grid);locked=false;turn++;select(state.gear);return;
+ }
+ const id=grid.order[grid.cursor];
+ if(id===0){update();fit();render();return}
+ moving=id;playing=true;paths=Grid.step(grid);update();
+ const path=paths[id],start=performance.now();
+ const q=grid.cars[id].state;
+ const distance=Math.hypot(q.x-state.x,q.y-state.y);
+ const duration=distance>Math.hypot(innerWidth,innerHeight)/scale+path.distance?85:360+35*path.distance;
+ if(paths[0].push)Sfx.bump(duration*.85*paths[0].pushTime/1000);
+ function frame(now){
+   const t=Math.max(0,Math.min(1,(now-start)/duration));
+   progress=Math.min(1,t/.85);recoveryPhase=Math.max(0,(t-.85)/.15);
+   pose=animated(paths[0]);render();
+   if(t<1)return requestAnimationFrame(frame);
+   if(paths[0].push)notice='Spinta ricevuta';
+   else if(path.finished)notice='Avversario al traguardo';
+   Grid.settle(grid,paths,turn);pose=null;playing=false;moving=null;
+   continueTurn();
+ }
+ requestAnimationFrame(frame);
+}
 $('#go').onclick=()=>{
  if(playing||finished)return;
- clearGesture();paths=Grid.resolve(grid,plan);plan=paths[0];playing=true;pointers.clear();update();
+ clearGesture();
+ if(!locked){
+   Sfx.unlock();locked=true;notice='';Grid.commit(grid,gear);
+   for(const c of grid.cars)c.start={...c.state};
+   continueTurn();return;
+ }
+ moving=0;paths=Grid.step(grid,plan);plan=paths[0];playing=true;update();
  const start=performance.now(),duration=790+plan.distance*105;
  const range=Drive.limits(state,gear);
  const load=Math.max(0,Math.min(1,(plan.distance-range.min)/(range.max-range.min)));
@@ -321,7 +374,7 @@ $('#go').onclick=()=>{
  const target=origin.slice(),targetScale=scale;
  state=old;
  function frame(now){
- const t=Math.min(1,(now-start)/duration);
+ const t=Math.max(0,Math.min(1,(now-start)/duration));
  const ease=x=>x*x*(3-2*x);
  const phase=Math.min(1,t/.83);
  const travel=old.gear===0?phase*(.35+.65*phase):phase,follow=ease(Math.max(0,(t-.48)/.52));
@@ -335,17 +388,16 @@ $('#go').onclick=()=>{
  render();
  if(t<1)return requestAnimationFrame(frame);
  track.push(plan);if(track.length>6)track.shift();
- const arrivals=paths.slice(1).filter(path=>path.finished).length;
- Grid.advance(grid,paths,turn);pose=null;state=plan.end;next=plan.next;playing=false;
+ Grid.settle(grid,paths,turn);moving=null;pose=null;state=plan.end;next=plan.next;playing=false;
  notice=plan.hit?(plan.impact==='car'?'Contatto':plan.impact==='frontal'?'Urto grave':'Urto radente')+' · Riparti in '+state.gear+'ª':'';
  if(plan.push&&!plan.hit)notice='Spinta ricevuta';
- if(arrivals&&!notice)notice=arrivals===1?"Avversario al traguardo":"Avversari al traguardo";
+
  if(plan.finished){
    finished=true;Sfx.finish();$('#result h1').textContent=position()+'° su 3 · '+turn+' turni';
    $('#result').hidden=false;plan=Drive.plan(state,state.gear,state.gear,0);
    update();render();return;
  }
- turn++;select(state.gear);
+ continueTurn();
  }
  requestAnimationFrame(frame);
 };

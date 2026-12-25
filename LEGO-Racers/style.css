@@ -68,3 +68,7 @@ canvas{cursor:grab}canvas:active{cursor:grabbing}
 header,#reset,footer,#tip,button{background-color:#22262c}
 button{-webkit-appearance:none;appearance:none}
 button[aria-pressed=true],#go{background-color:#ffbf26}
+
+#go{white-space:nowrap;font-size:clamp(12px,1.32vw,18px)}
+#gears button[aria-pressed=true]:disabled{opacity:1}
+@media(max-height:520px){#go{font-size:3.2vh}}

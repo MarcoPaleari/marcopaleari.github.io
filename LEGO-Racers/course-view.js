@@ -1,5 +1,6 @@
 function drawCourse(ctx,next,scale){
- for(const obj of circuit.props)drawProp(ctx,obj,scale);
+ const depth=o=>o.x*Math.sin(viewAngle)+o.y*Math.cos(viewAngle);
+ for(const obj of [...circuit.props].sort((a,b)=>depth(a)-depth(b)))roomProp(ctx,obj,scale,viewAngle,tilt);
  circuit.gates.forEach(({x,y,dx,dy,width},i)=>{
    ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(dy,dx));
    ctx.globalAlpha=i===next?1:.64;

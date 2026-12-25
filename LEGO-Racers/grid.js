@@ -62,12 +62,13 @@ const Grid=(()=>{
    for(const car of grid.cars){
      if(car.finish!==null)continue;
      const p=car.state;
-     p.draft=grid.cars.some(other=>{
+     car.tow=grid.cars.find(other=>{
        if(other===car||other.finish!==null)return false;
        const q=other.state,dx=q.x-p.x,dy=q.y-p.y;
        const forward=dx*Math.cos(p.a)+dy*Math.sin(p.a);
        return forward>1&&forward<=3&&Math.abs(dy*Math.cos(p.a)-dx*Math.sin(p.a))<.5&&Math.cos(p.a-q.a)>.94;
-     });
+     })?.id;
+     p.draft=car.tow!==undefined;
      if(!car.id)continue;
      const {index,s}=locate(grid.line,p,car.next);
      let k=index;
@@ -81,25 +82,36 @@ const Grid=(()=>{
      const angle=Math.abs(wrap(Math.atan2(target.y-p.y,target.x-p.x)-p.a));
      car.gear=Math.max(1,p.gear-1,Math.min(angle>1?1:target.g,p.gear+1));
      car.target=target;
-     const after=grid.line[k+1];
-     const straight=!car.returning&&angle<.38&&Math.abs(wrap(target.a-p.a))<.32;
-     // Look beyond the racing-line anchor when there is room to pass and brake.
-     if(straight&&after&&Math.abs(wrap(after.a-target.a))<.1){
-       const reach=D.limits(p,car.gear).high;
-       const room=after.length-s-Math.max(1,car.gear-1);
-       const boost=Math.min(reach,room,target.length-s+(car.lane>0 ? .5 : .35));
-       if(after.length-s<=reach&&after.g>=car.gear-1)car.target=after;
-       else if(boost>target.length-s){
-         const extra=boost-(target.length-s);
-         car.target={...target,x:target.x+extra*Math.cos(target.a),y:target.y+extra*Math.sin(target.a)};
+     // Count down the gears needed before the next bend. Spend spare fuel
+     // on the straight, without committing to a speed we cannot shed in time.
+     if(!car.returning&&angle<.55&&Math.abs(wrap(target.a-p.a))<.38){
+       let j=k;
+       while(j+1<grid.line.length&&Math.abs(wrap(grid.line[j+1].a-target.a))<.08)j++;
+       const bend=grid.line[j],remaining=bend.length-s;
+       const finish=j===grid.line.length-1;
+       // Find a legal gear envelope for the shortest run to the apex.
+       // The last gear must allow a downshift into the bend.
+       for(let n=1;n<=14;n++){
+         const gears=Array.from({length:n},(_,i)=>Math.min(6,p.gear+1+i,finish?6:n+1-i));
+         const g=gears[0];
+         if(g<p.gear-1)continue;
+         const sum=gears.reduce((a,b)=>a+b,0);
+         const slip=p.draft ? .5 : 0;
+         const extra=Math.min(n,p.fuel/10,4.6);
+         if(remaining>sum+1.2*n+slip+extra)continue;
+         const limits=D.limits(p,g);
+         const travel=finish?limits.high:Math.max(limits.low,Math.min(limits.high,g+slip+(remaining-sum-slip)/n));
+         car.gear=g;
+         const delta=travel-remaining;
+         car.target={...bend,x:bend.x+delta*Math.cos(bend.a),y:bend.y+delta*Math.sin(bend.a)};
+         break;
        }
      }
-     if(straight&&!after)car.target={...target,x:target.x+1.5*gate.dx,y:target.y+1.5*gate.dy};
    }
  }
  function choose(grid,car,others){
    const {state:p,gear:g,target,lane}=car,l=D.limits(p,g);
-   const side=car.returning?0:lane*(lane>0?0.62:0.68);
+   const side=car.returning?0:lane*(lane>0 ? .42 : .465);
    const x=target.x-side*Math.sin(target.a),y=target.y+side*Math.cos(target.a);
    const aim=wrap(Math.atan2(y-p.y,x-p.x)-p.a),heading=wrap(target.a-p.a)/2;
    const d=Math.hypot(x-p.x,y-p.y);
@@ -209,52 +221,51 @@ const Grid=(()=>{
      }
    }
  }
- function resolve(grid,move){
-   const paths=[R.resolve(move,grid.circuit,grid.cars[0].next)];
-   for(const car of rank(grid)){
-     if(!car.id||car.finish!==null)continue;
-     paths[car.id]=choose(grid,car,paths.filter(Boolean));
+ // The order and draft are sampled only once, before revealing any gear.
+ function commit(grid,gear){
+   const player=grid.cars[0];
+   player.gear=D.plan(player.state,gear,gear,0).end.gear;
+   grid.order=rank(grid).filter(c=>c.finish===null).map(c=>c.id);
+   grid.cursor=0;
+ }
+ function step(grid,move){
+   const id=grid.order[grid.cursor],car=grid.cars[id];
+   const paths=[];
+   for(const other of grid.cars){
+     if(other===car||other.finish!==null)continue;
+     const p=other.state;
+     paths[other.id]={at:()=>p,end:p,next:other.next,distance:0,waiting:true};
    }
-   // Stop at the first contact, then check whether a third car runs into the pair.
-   for(let round=0;round<3;round++){
-     let first=Infinity,pair;
-     paths.forEach((a,i)=>paths.forEach((b,j)=>{
-       if(i>=j||a.stopped&&b.stopped)return;
-       const t=contact(a,b);
-       if(t<first){first=t;pair=[i,j]}
-     }));
-     if(!pair)break;
-     // A rear-end contact should not pin the leading car against a moving pursuer.
-     const [a,b]=pair,pa=paths[a].at(first),pb=paths[b].at(first);
-     const ahead=(pb.x-pa.x)*Math.cos(pa.a)+(pb.y-pa.y)*Math.sin(pa.a);
-     if(Math.cos(pa.a-pb.a)>.7&&Math.abs(ahead)>.25){
-       const rear=ahead>0?a:b,lead=rear===a?b:a;
-       const halted=stop(paths[rear],first,grid.cars[rear],grid.circuit);
-       if(!paths[rear].stopped&&contact(halted,paths[lead])===Infinity){
-         paths[rear]=halted;
-         push(paths,lead,first,halted.end.a,grid.circuit);
-         continue;
-       }
-     }
-     // For a side contact the car moving into the other's flank is the striker.
-     const normal=Math.atan2(pb.y-pa.y,pb.x-pa.x);
-     const into=(i,p,dir)=>paths[i].stopped?0:paths[i].distance*Math.max(0,Math.cos(p.a-dir));
-     const closing=into(a,pa,normal)-into(b,pb,normal+Math.PI);
-     for(const i of pair)if(!paths[i].stopped)paths[i]=stop(paths[i],first,grid.cars[i],grid.circuit);
-     if(Math.abs(closing)>.05)push(paths,closing>0?b:a,first,closing>0?pa.a:pb.a,grid.circuit);
+   const path=id===0
+     ?R.resolve(D.plan(car.state,car.gear,move.distance,move.offset),grid.circuit,car.next)
+     :choose(grid,car,paths.filter(Boolean));
+   let first=Infinity,victim;
+   paths.forEach((other,i)=>{
+     const t=contact(path,other);
+     if(t<first){first=t;victim=i}
+   });
+   paths[id]=path;
+   if(victim!==undefined){
+     paths[id]=stop(path,first,car,grid.circuit);
+     push(paths,victim,first,paths[id].end.a,grid.circuit);
+     separate(paths,grid.circuit);
    }
-   separate(paths,grid.circuit);
    return paths;
  }
- function advance(grid,paths,turn){
+ function settle(grid,paths,turn){
+   const id=grid.order[grid.cursor];
    paths.forEach((path,i)=>{
      const car=grid.cars[i];
+     if(i!==id){
+       if(path.push)Object.assign(car.state,path.end);
+       return;
+     }
      if(car.next!==path.next)car.returning=false;
      car.state=path.end;car.next=path.next;
-     if(path.finished)car.finish=turn-1+path.time;
+     if(path.finished)car.finish=turn-1+(grid.cursor+path.time)/grid.order.length;
    });
-   prepare(grid);
+   grid.cursor++;
  }
- return {start,prepare,resolve,advance,rank,near,separate,push};
+ return {start,prepare,commit,step,settle,rank,near,separate,push};
 })();
 if(typeof module!=='undefined')module.exports=Grid;
