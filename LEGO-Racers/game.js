@@ -1,5 +1,14 @@
 'use strict';
-const $=s=>document.querySelector(s), canvas=$('canvas'), ctx=canvas.getContext('2d');
+const $=s=>document.querySelector(s), canvas=$('canvas'), hud=canvas.getContext('2d');
+const ground=document.createElement('canvas'),stage=document.createElement('canvas');
+let ctx=hud,room3D=null;
+try{
+ room3D=makeRoom3D(stage);
+ for(const layer of [ground,stage]){
+   layer.style.pointerEvents='none';layer.setAttribute('aria-hidden','true');canvas.before(layer);
+ }
+ stage.addEventListener('webglcontextrestored',()=>requestAnimationFrame(render));
+}catch(error){console.warn('Vista 3D non disponibile',error)}
 const floor=new Image(),  pi=Math.PI;
 floor.src='floor.png';
 const tracks=[Circuit,Eight];
@@ -98,10 +107,21 @@ function remember(){
  const top=$('header').getBoundingClientRect().bottom+12,bottom=$('#tip').getBoundingClientRect().top-10;
  scroll=[origin[0]-innerWidth/2,origin[1]-(top+bottom)/2];manual=true;
 }
+// Project the aiming overlay onto the same surfaces as the wheels.
+function projectSurface(dx,dy){
+ const z=room3D?World.height({x:state.x+dx,y:state.y+dy},circuit.props):0;
+ return [origin[0]+scale*(dx*Math.cos(viewAngle)-dy*Math.sin(viewAngle)),
+   origin[1]+scale*(tilt*(dx*Math.sin(viewAngle)+dy*Math.cos(viewAngle))-z*Math.sqrt(1-tilt*tilt))];
+}
+function targetPoint(d,a){
+ return projectSurface(d*Math.cos(state.a+a),d*Math.sin(state.a+a));
+}
 function sector(a,b,from,to,color,edge){
  if(b<=a||to<=from)return;
- ctx.beginPath();ctx.arc(0,0,b,from,to);ctx.arc(0,0,a,to,from,true);ctx.closePath();
- ctx.fillStyle=color;ctx.fill();ctx.strokeStyle=edge;ctx.lineWidth=2/scale;ctx.stroke();
+ ctx.beginPath();
+ for(let i=0;i<=60;i++)ctx.lineTo(...targetPoint(b,from+(to-from)*i/60));
+ for(let i=60;i>=0;i--)ctx.lineTo(...targetPoint(a,from+(to-from)*i/60));
+ ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.strokeStyle=edge;ctx.lineWidth=2;ctx.stroke();
 }
 function vehicle(x,y,angle,alpha,spec=activeVehicle(),tint=false){
  ctx.save();ctx.translate(x,y);ctx.globalAlpha=alpha;
@@ -116,19 +136,30 @@ function animated(path){
  return recoveryPhase>0&&path.recoveryAt?path.recoveryAt(recoveryPhase):path.at(progress);
 }
 function drawCars(p){
+ if(room3D){
+   const cars=[{...p,key:vehiclePicker.value,id:0}];
+   for(const c of grid.cars.slice(1)){
+     if(c.finish!==null)continue;
+     const key=c.id===2?vehiclePicker.value:vehiclePicker.value==='monoposto'?'t1':'monoposto';
+     cars.push({...playing?animated(paths[c.id]):c.state,key,id:c.id});
+   }
+   room3D.draw({track:circuit,p,scale,origin,angle:viewAngle,tilt,w:innerWidth,h:innerHeight,
+     dpr:devicePixelRatio||1,cars,preview:playing||finished?null:plan.end});
+ }
+
  const cars=[{x:origin[0],y:origin[1],a:p.a,spec:activeVehicle(),id:0}];
  for(const car of grid.cars.slice(1)){
    if(car.finish!==null)continue;
    const q=playing?animated(paths[car.id]):car.state;
    const dx=q.x-p.x,dy=q.y-p.y;
    const x=origin[0]+scale*(dx*Math.cos(viewAngle)-dy*Math.sin(viewAngle));
-   const y=origin[1]+scale*tilt*(dx*Math.sin(viewAngle)+dy*Math.cos(viewAngle));
+   const y=origin[1]+scale*(tilt*(dx*Math.sin(viewAngle)+dy*Math.cos(viewAngle))-(room3D?World.height(q,circuit.props)*Math.sqrt(1-tilt*tilt):0));
    if(x<-scale||x>innerWidth+scale||y<-scale||y>innerHeight+scale)continue;
    const spec=car.id===2?activeVehicle():activeVehicle()===Vehicles.t1?Vehicles.monoposto:Vehicles.t1;
    cars.push({x,y,a:q.a,spec,id:car.id});
  }
  for(const {x,y,a,spec,id} of cars.sort((a,b)=>a.y-b.y)){
-   vehicle(x,y,a+viewAngle,1,spec,id===2);
+   if(!room3D)vehicle(x,y,a+viewAngle,1,spec,id===2);
    if(!id)continue;
    ctx.save();ctx.translate(x,y-scale*.51);
    ctx.fillStyle=rivalColors[id];ctx.strokeStyle='#20262e';ctx.lineWidth=2;
@@ -170,6 +201,10 @@ function render(){
  if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
  canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}
  const p=pose||state;
+ if(room3D){
+   if(ground.width!==canvas.width||ground.height!==canvas.height){ground.width=canvas.width;ground.height=canvas.height}
+   ctx=ground.getContext('2d');
+ }
  ctx.setTransform(dpr,0,0,dpr,0,0);
  ctx.fillStyle='#be8749';ctx.fillRect(0,0,w,h);
  ctx.save();ctx.translate(...origin);ctx.scale(scale,scale*tilt);ctx.rotate(viewAngle);ctx.translate(-p.x,-p.y);
@@ -197,14 +232,17 @@ function render(){
  light.addColorStop(0,'#fff7c91a');light.addColorStop(1,'#37140497');
  ctx.fillStyle=light;ctx.fillRect(0,0,w,h);
 
+ if(room3D){
+   ctx=hud;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+ }
  if(!playing&&!finished){
- ctx.save();ctx.translate(...origin);ctx.scale(scale,scale*tilt);ctx.rotate(heading);
+ ctx.save();
  const l=Drive.limits(state,gear),a=l.angle,b=l.wide;
  const free=l.max-(state.draft ? .5 : 0);
  sector(l.min,free,-a,a,'#ffe13966','#fff3a8');
  if(state.draft){
    sector(free,l.max,-a,a,'#31ffce99','#86ffe4');
-   ctx.save();ctx.translate(free+.25,0);ctx.rotate(-heading);ctx.scale(1/scale,1/(scale*tilt));
+   ctx.save();ctx.translate(...targetPoint(free+.25,0));
    ctx.font='bold 12px Arial';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#103a38';ctx.fillStyle='#87ffdf';
    ctx.strokeText('SCIA',0,-22);ctx.fillText('SCIA',0,-22);ctx.restore();
  }
@@ -214,14 +252,13 @@ function render(){
    sector(l.low,l.min,-a,a,'#f3521b42','#ffdfb6');
    for(const sign of [-1,1])sector(l.min,l.max,sign>0?a:-b,sign>0?b:-a,'#f3521b42','#ffdfb6');
  }
- ctx.rotate(-state.a);ctx.translate(-state.x,-state.y);ctx.beginPath();
- for(let j=0;j<=40;j++){const pos=plan.at(j/40);ctx.lineTo(pos.x,pos.y)}
+ ctx.beginPath();
+ for(let j=0;j<=40;j++){const pos=plan.at(j/40);ctx.lineTo(...projectSurface(pos.x-state.x,pos.y-state.y))}
  for(const [color,width] of [['#45230b',8],['#ffdf31',5]]){
- ctx.lineWidth=width/scale;ctx.strokeStyle=color;ctx.stroke()}
+ ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke()}
  ctx.restore();
- const x=origin[0]+scale*plan.distance*Math.cos(heading+plan.offset);
- const y=origin[1]+scale*tilt*plan.distance*Math.sin(heading+plan.offset);
- vehicle(x,y,heading+2*plan.offset,.36);
+ const [x,y]=targetPoint(plan.distance,plan.offset);
+ if(!room3D)vehicle(x,y,heading+2*plan.offset,.36);
  ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(tilt*Math.sin(heading+2*plan.offset),Math.cos(heading+2*plan.offset)));
  ctx.beginPath();ctx.arc(0,0,17,0,2*pi);ctx.fillStyle='#ffcf21';ctx.fill();
  if(state.draft&&plan.distance>free){ctx.fillStyle='#57ffcd';ctx.fill()}
@@ -236,7 +273,13 @@ function render(){
  if(!finished)drawGuide(p,next);
 }
 function polar([x,y]){
- const u=x-origin[0],v=(y-origin[1])/tilt;
+ const u=x-origin[0],base=(y-origin[1])/tilt;
+ let v=base;
+ if(room3D)for(let i=0;i<6;i++){
+   const p={x:state.x+(u*Math.cos(viewAngle)+v*Math.sin(viewAngle))/scale,
+     y:state.y+(v*Math.cos(viewAngle)-u*Math.sin(viewAngle))/scale};
+   v=base+scale*World.height(p,circuit.props)*Math.sqrt(1-tilt*tilt)/tilt;
+ }
  const a=Math.atan2(v,u)-heading;
  return [Math.hypot(u,v)/scale,Math.atan2(Math.sin(a),Math.cos(a))];
 }

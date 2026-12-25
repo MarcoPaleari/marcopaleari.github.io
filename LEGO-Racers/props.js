@@ -36,7 +36,17 @@ globalThis.drawProp = function(ctx, obj, scale) {
     poly(p,col);
   };
   c.save();
+  if(obj.type==='wall'){c.restore();return}
+  if(obj.type==='chair'||obj.type==='table'){
+    for(const l of World.legs(obj))round(l.x-.14,l.y-.14,.28,.28,.04,'#fff0c1');
+    c.restore();return;
+  }
   c.translate(obj.x,obj.y);
+  if(obj.type==='bridge'){
+    c.fillStyle='#ffdc7344';c.fillRect(-obj.w/2,-obj.h/2,obj.w,obj.h);
+    for(const sign of [-1,1])line([[-obj.w/2,sign*obj.h/2],[obj.w/2,sign*obj.h/2]],'#ffdd8a',.09);
+    c.restore();return;
+  }
   if(!['book','box','brick','pencil'].includes(obj.type)){
     round(-obj.w/2,-obj.h/2,obj.w,obj.h,['clay','bear','ball'].includes(obj.type)?obj.h/2:.09,({stack:'#2775a2',bear:'#be8952',clay:'#fed63c',ball:'#df4538',game:'#204e70'})[obj.type]||'#c68c51');c.restore();return;
   }

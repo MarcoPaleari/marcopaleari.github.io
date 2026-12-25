@@ -1,4 +1,5 @@
 const Race=(()=>{
+ const W=typeof module==='undefined'?World:require('./world');
  function crosses(a,b,g){
    const dot=p=>(p.x-g.x)*g.dx+(p.y-g.y)*g.dy;
    const start=dot(a),end=dot(b);
@@ -8,19 +9,7 @@ const Race=(()=>{
    // At a bend only the inside is constrained. Check the actual arc crossing.
    return g.turn ? side*g.turn<0 : Math.abs(side)<=g.width/2;
  }
- // Three overlapping discs approximate the footprint of the chassis.
- function contact(p,props){
-   for(const o of props){
-     if(Math.abs(p.x-o.x)>o.w/2+.6||Math.abs(p.y-o.y)>o.h/2+.6)continue;
-     for(const shift of [.27,0,-.27]){
-       const x=p.x+shift*Math.cos(p.a)-o.x,y=p.y+shift*Math.sin(p.a)-o.y;
-       const nx=x-Math.max(-o.w/2,Math.min(x,o.w/2));
-       const ny=y-Math.max(-o.h/2,Math.min(y,o.h/2));
-       const d=Math.hypot(nx,ny);
-       if(d<.235)return {x:nx/(d||1),y:ny/(d||1)};
-     }
-   }
- }
+ function contact(p,props){return W.contact(p,props)}
  function resolve(plan,circuit,next){
    const steps=Math.ceil(plan.distance*80);
    const start=plan.at(0);
