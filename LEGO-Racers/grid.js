@@ -1,6 +1,7 @@
 const Grid=(()=>{
  const D=typeof module==='undefined'?Drive:require('./engine');
  const R=typeof module==='undefined'?Race:require('./race');
+ const L=typeof module==='undefined'?(typeof LapAI==='undefined'?undefined:LapAI):require('./studio/lap-ai');
  const rad=Math.PI/180,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
  const laneSpacing=.94;
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -16,6 +17,7 @@ const Grid=(()=>{
      line.push({...node,length,next});
    }
    const cars=[0,1,-1].map((lane,id)=>({id,lane,state:{...D.initial(),y:lane*laneSpacing},next:0,finish:null}));
+   if(L)for(const car of cars.slice(1))car.recording=L.recording(circuit,car);
    return {cars,circuit,line};
  }
  // Restrict projection to the current gate interval, including at the crossroads.
@@ -112,8 +114,15 @@ const Grid=(()=>{
        }
      }
    }
+   for(const car of grid.cars){
+     if(car.finish!==null||!car.recording)continue;
+     const fast=L.steer(grid,car,[],contact);
+     if(fast)car.gear=fast.end.gear;
+   }
  }
  function choose(grid,car,others){
+   const fast=L?.steer(grid,car,others,contact,car.gear);
+   if(fast)return fast;
    const {state:p,gear:g,target,lane}=car,l=D.limits(p,g);
    const side=car.returning?0:lane*(car.holdLane ? laneSpacing : lane>0 ? .42 : .465);
    const x=target.x-side*Math.sin(target.a),y=target.y+side*Math.cos(target.a);

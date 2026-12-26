@@ -81,10 +81,11 @@ function select(g){
 }
 function restart(){
  clearGesture();
+ viewAngle=cameraAngle();
  Sfx.reset();locked=false;moving=null;pose=null;next=0;finished=false;notice='';$('#result').hidden=true;grid=Grid.start(circuit);Grid.prepare(grid);paths=[];state=grid.cars[0].state;turn=1;track=[];manual=false;select(1);
 }
 const tilt=room3D?.tilt??.68;
-const cameraAngle=()=>room3D?.angle??(innerHeight>innerWidth?-1.2:-.48);
+const cameraAngle=()=>room3D?.angleForTrack?.(circuit)??room3D?.angle??(innerHeight>innerWidth?-1.2:-.48);
 let viewAngle=cameraAngle();
 let recoveryPhase=0,progress=0,manual=false,scroll=[0,0],autoOrigin,autoScale,pose;
 function fit(){

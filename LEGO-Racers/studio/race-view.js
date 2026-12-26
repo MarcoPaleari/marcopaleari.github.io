@@ -5,7 +5,7 @@ function makeRoom3D(stage){
  const X=x=>startX+x*unit,Y=y=>startY+y*unit;
  const roomWidth=380,roomDepth=352,pixelsPerCm=3;
  const loading=document.querySelector('#loading');
- let draw,latest;
+ let draw,latest,buildLayout;
  const paint=document.createElement('canvas'),ink=paint.getContext('2d');
  paint.width=roomWidth*pixelsPerCm;paint.height=roomDepth*pixelsPerCm;
  const map=new THREE.CanvasTexture(paint);
@@ -22,15 +22,15 @@ function makeRoom3D(stage){
    if(wake)wake(ink);
    map.needsUpdate=true;
  }
- function furnish(k,shade,ao){
+ function layout(k,shade,props){
    const {T,root,group,box,tex}=k;
-   k.contactMap=ao;
-   for(const prop of Bedroom.props){
+   const objects=group(root);
+   for(const prop of props){
      const {type}=prop;
      if(!['stack','book','box','ball'].includes(type))continue;
      const x=X(prop.x),y=Y(prop.y),w=unit*prop.w,h=unit*prop.h;
-     const g=group(root,x,y,0);
-     shade(x,y,.18,w*1.6,h*1.6,.6);
+     const g=group(objects,x,y,0);
+     shade(x,y,.18,w*1.6,h*1.6,.6,0,objects);
      if(type==='ball'){
        g.add(toy3D({type,w,h},k));
      }else if(type==='box'){
@@ -68,6 +68,13 @@ function makeRoom3D(stage){
        }
      }
    }
+   objects.traverse(o=>{if(o.isMesh){o.castShadow=!o.userData.noShadow&&!o.material.transparent;o.receiveShadow=true}});
+   return objects;
+ }
+ function furnish(k,shade,ao){
+   const {T,root,box}=k;
+   k.contactMap=ao;
+   buildLayout=props=>layout(k,shade,props);
    const marks=new T.Mesh(new T.PlaneGeometry(roomWidth,roomDepth),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
    marks.position.set(roomWidth/2,roomDepth/2,.51);marks.renderOrder=-1;root.add(marks);
    box(root,roomWidth/2,roomDepth+1,1.5,roomWidth,2,3,0xba8856,.5);
@@ -75,7 +82,11 @@ function makeRoom3D(stage){
  function create(k,scene,renderer){
    const {T,root}=k,cam=new T.OrthographicCamera(-1,1,1,-1,.1,1800);
    cam.up.set(0,0,1);
-   const garage=new Map(),templates=new Map();
+   const garage=new Map(),templates=new Map(),layouts=new Map();
+   let activeLayout;
+   stage.addEventListener('webglcontextrestored',()=>{
+     renderer.shadowMap.needsUpdate=true;
+   });
    function car(q,id){
      const key=q.key+id;
      if(!garage.has(key)){
@@ -96,7 +107,14 @@ function makeRoom3D(stage){
      const x=X(q.x),y=Y(q.y);
      car.visible=true;car.position.set(x,y,Math.hypot((x-98)/64,(y-142)/84.5)<1?.49:0);car.rotation.z=q.a;
    }
-   return ({p,origin,scale,angle,tilt,w,h,dpr,cars,preview})=>{
+   return ({track,p,origin,scale,angle,tilt,w,h,dpr,cars,preview})=>{
+     if(!layouts.has(track.props))layouts.set(track.props,buildLayout(track.props));
+     const layout=layouts.get(track.props);
+     if(layout!==activeLayout){
+       if(activeLayout)activeLayout.visible=false;
+       activeLayout=layout;layout.visible=true;
+       renderer.shadowMap.needsUpdate=true;
+     }
      const ratio=Math.min(dpr,Math.sqrt(1900000/(w*h)));
      if(stage.width!==Math.floor(w*ratio)||stage.height!==Math.floor(h*ratio)){
        renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);
@@ -114,7 +132,8 @@ function makeRoom3D(stage){
  buildStudio(stage,{furnish,create}).then(fn=>{
    draw=fn;draw(latest);loading.remove();
  }).catch(e=>{loading.textContent='Impossibile caricare la cameretta 3D. Ricarica la pagina.';console.error(e)});
- return {tracks:[Bedroom,Incrocio],markings,frameFloor:true,angle:-.22,tilt:.79,
+ return {tracks:[Perimetro,Bedroom,Incrocio],markings,frameFloor:true,tilt:.79,
+   angleForTrack:track=>track===Perimetro ? .07 : -.22,
    startFrame:{width:300/unit,depth:225/unit,depthOffset:54/unit},
    draw(data){latest=data;if(draw)draw(data)}};
 }

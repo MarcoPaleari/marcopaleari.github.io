@@ -92,9 +92,9 @@ function buildRoom(k){
    g.addColorStop(0,'#fff');g.addColorStop(.42,'#ffffffc0');g.addColorStop(.76,'#ffffff40');g.addColorStop(1,'#ffffff00');
    c.fillStyle=g;c.fillRect(0,0,128,128);
  });
- function shade(x,y,z,w,h,opacity,a=0){
+ function shade(x,y,z,w,h,opacity,a=0,parent=root){
    const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:ao,color:0x240e06,transparent:true,opacity,depthWrite:false}));
-   m.position.set(x,y,z);m.rotation.z=a;root.add(m);
+   m.position.set(x,y,z);m.rotation.z=a;parent.add(m);
  }
  for(const args of [[49,108,.56,169,306,.75],[53,190,.57,107,49,.55],[131,24,.13,90,90,.74],
    [232,29,.11,229,118,.57],[229,96,.12,80,74,.38],[361,92,.14,75,208,.72],
