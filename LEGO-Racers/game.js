@@ -44,7 +44,7 @@ $('#closeMap').onclick=()=>mapDialog.close();
 mapDialog.onclick=e=>{if(e.target===mapDialog)mapDialog.close()};
 $('#audio').setAttribute('aria-pressed',Sfx.enabled());
 $('#audio').onclick=()=>{if(Sfx.toggle())Sfx.gear(gear);$('#audio').setAttribute('aria-pressed',Sfx.enabled())};
-let next=0,finished=false,notice='';
+let next=0,finished=false,notice='',missedCurb=false;
 const percent=n=>Number(n.toFixed(1)).toLocaleString('it-IT');
 const buttons=Array.from({length:6},(_,i)=>{
  const b=document.createElement('button'); b.textContent=i+1;
@@ -70,8 +70,16 @@ function update(){
  const costs=[];
  if(plan.fuelCost>1e-8)costs.push('Turbo −'+percent(plan.fuelCost)+'%');
  if(plan.tireCost>1e-8)costs.push('Gomme −'+percent(plan.tireCost)+'%');
+ const gate=circuit.gates[next];
+ if(!playing&&!finished&&!boundary&&gate?.curb){
+   const away=(state.x-gate.x)*gate.dx+(state.y-gate.y)*gate.dy;
+   const length=plan.distance*(plan.offset?plan.offset/Math.sin(plan.offset):1);
+   if(Math.abs(away)<=length&&Race.resolve(plan,circuit,next).missedCurb)
+     costs.push('Taglio previsto · Passa fuori dal cordolo');
+ }
+ const warning=missedCurb?[notice,'Curva saltata · Passa fuori dal cordolo'].filter(Boolean).join(' · '):'';
  $('#tip').dataset.kind=playing?'':boundary?'limit':plan.fuelCost>1e-8?'turbo':plan.tireCost>1e-8?'tires':'';
- $('#tip').textContent=playing?(moving?'AI '+moving+' · '+grid.cars[moving].gear+'ª marcia':'In movimento'):boundary?'Limite · tieni premuto per '+boundary:costs.join('  ·  ')||notice||(state.draft?'Scia · +½ lunghezza gratis':'')||(locked?'Scegli la traiettoria · '+gear+'ª':state.gear===0?'Conferma la prima marcia':next===gateCount()?'Traguardo · Scegli la marcia':circuit.gates[next].turn?checkpointLabel(next):'Scegli la marcia · '+checkpointLabel(next));
+ $('#tip').textContent=playing?(moving?'AI '+moving+' · '+grid.cars[moving].gear+'ª marcia':'In movimento'):boundary?'Limite · tieni premuto per '+boundary:[...costs,warning].filter(Boolean).join('  ·  ')||notice||(state.draft?'Scia · +½ lunghezza gratis':'')||(locked?'Scegli la traiettoria · '+gear+'ª':state.gear===0?'Conferma la prima marcia':next===gateCount()?'Traguardo · Scegli la marcia':circuit.gates[next].turn?checkpointLabel(next):'Scegli la marcia · '+checkpointLabel(next));
 }
 function select(g){
  if(finished||playing||locked||Math.abs(state.gear-g)>1)return;
@@ -82,7 +90,7 @@ function select(g){
 function restart(){
  clearGesture();
  viewAngle=cameraAngle();
- Sfx.reset();locked=false;moving=null;pose=null;next=0;finished=false;notice='';$('#result').hidden=true;grid=Grid.start(circuit);Grid.prepare(grid);paths=[];state=grid.cars[0].state;turn=1;track=[];manual=false;select(1);
+ Sfx.reset();locked=false;moving=null;pose=null;next=0;finished=false;notice='';missedCurb=false;$('#result').hidden=true;grid=Grid.start(circuit);Grid.prepare(grid);paths=[];state=grid.cars[0].state;turn=1;track=[];manual=false;select(1);
 }
 const tilt=room3D?.tilt??.68;
 const cameraAngle=()=>room3D?.angleForTrack?.(circuit)??room3D?.angle??(innerHeight>innerWidth?-1.2:-.48);
@@ -124,8 +132,11 @@ function remember(){
  scroll=[origin[0]-innerWidth/2,origin[1]-(top+bottom)/2];manual=true;
 }
 // Project the aiming overlay onto the same surfaces as the wheels.
+function surfaceHeight(q){
+ return room3D?(room3D.surfaceHeight?.(q,circuit)??World.height(q,circuit.props)):0;
+}
 function projectSurface(dx,dy){
- const z=room3D?World.height({x:state.x+dx,y:state.y+dy},circuit.props):0;
+ const z=surfaceHeight({x:state.x+dx,y:state.y+dy});
  return [origin[0]+scale*(dx*Math.cos(viewAngle)-dy*Math.sin(viewAngle)),
    origin[1]+scale*(tilt*(dx*Math.sin(viewAngle)+dy*Math.cos(viewAngle))-z*Math.sqrt(1-tilt*tilt))];
 }
@@ -169,7 +180,7 @@ function drawCars(p){
    const q=playing?animated(paths[car.id]):car.state;
    const dx=q.x-p.x,dy=q.y-p.y;
    const x=origin[0]+scale*(dx*Math.cos(viewAngle)-dy*Math.sin(viewAngle));
-   const y=origin[1]+scale*(tilt*(dx*Math.sin(viewAngle)+dy*Math.cos(viewAngle))-(room3D?World.height(q,circuit.props)*Math.sqrt(1-tilt*tilt):0));
+   const y=origin[1]+scale*(tilt*(dx*Math.sin(viewAngle)+dy*Math.cos(viewAngle))-surfaceHeight(q)*Math.sqrt(1-tilt*tilt));
    if(x<-scale||x>innerWidth+scale||y<-scale||y>innerHeight+scale)continue;
    const spec=car.id===2?activeVehicle():activeVehicle()===Vehicles.t1?Vehicles.monoposto:Vehicles.t1;
    cars.push({x,y,a:q.a,spec,id:car.id});
@@ -299,10 +310,14 @@ function render(){
 function polar([x,y]){
  const u=x-origin[0],base=(y-origin[1])/tilt;
  let v=base;
- if(room3D)for(let i=0;i<6;i++){
-   const p={x:state.x+(u*Math.cos(viewAngle)+v*Math.sin(viewAngle))/scale,
-     y:state.y+(v*Math.cos(viewAngle)-u*Math.sin(viewAngle))/scale};
-   v=base+scale*World.height(p,circuit.props)*Math.sqrt(1-tilt*tilt)/tilt;
+ if(room3D){
+   const rise=scale*Math.sqrt(1-tilt*tilt)/tilt;
+   const at=v=>({x:state.x+(u*Math.cos(viewAngle)+v*Math.sin(viewAngle))/scale,
+     y:state.y+(v*Math.cos(viewAngle)-u*Math.sin(viewAngle))/scale});
+   const bridge=room3D.surfaceHeight&&circuit.props.find(o=>o.type==='bridge');
+   // Start at the raised deck so a visible ramp edge resolves to the ramp before the floor behind it.
+   if(bridge)v+=(bridge.z??1)*rise;
+   for(let i=0;i<(bridge?10:6);i++)v=base+surfaceHeight(at(v))*rise;
  }
  const a=Math.atan2(v,u)-heading;
  return [Math.hypot(u,v)/scale,Math.atan2(Math.sin(a),Math.cos(a))];
@@ -425,7 +440,7 @@ $('#go').onclick=()=>{
  if(playing||finished)return;
  clearGesture();
  if(!locked){
-   Sfx.unlock();locked=true;notice='';Grid.commit(grid,gear);
+   Sfx.unlock();locked=true;notice='';missedCurb=false;Grid.commit(grid,gear);
    for(const c of grid.cars)c.start={...c.state};
    continueTurn();return;
  }
@@ -460,6 +475,7 @@ $('#go').onclick=()=>{
  if(t<1)return requestAnimationFrame(frame);
  track.push(plan);if(track.length>6)track.shift();
  Grid.settle(grid,paths,turn);moving=null;pose=null;state=plan.end;next=plan.next;playing=false;
+ missedCurb=Boolean(plan.missedCurb);
  notice=plan.hit?(plan.impact==='car'?'Contatto':plan.impact==='frontal'?'Urto grave':'Urto radente')+' · Riparti in '+state.gear+'ª':'';
  if(plan.push&&!plan.hit)notice='Spinta ricevuta';
 

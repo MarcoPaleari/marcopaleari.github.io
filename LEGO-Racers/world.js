@@ -1,5 +1,14 @@
 const World=(()=>{
  const clamp=(v,lo,hi)=>Math.max(lo,Math.min(v,hi));
+ const carRadius=.235,carAxle=.27;
+ function carReach(angle,dx,dy){
+   return carRadius+carAxle*Math.abs(Math.sin(angle)*dx-Math.cos(angle)*dy);
+ }
+ function cornerCurb(o,dx,dy,unit){
+   const inner=o.type==='ball'?Math.min(o.w,o.h)/2:
+     Math.min(o.w/(2*Math.abs(dy)),o.h/(2*Math.abs(dx)));
+   return {inner,outer:inner+3/unit};
+ }
  function furnish(circuit){
    const [l,r,t,b]=circuit.bounds;
    for(const [type,x,y,w,h] of [
@@ -25,37 +34,43 @@ const World=(()=>{
  }
  function rect(x,y,o,r){
    const dx=x-o.x,dy=y-o.y;
-   const nx=dx-clamp(dx,-o.w/2,o.w/2),ny=dy-clamp(dy,-o.h/2,o.h/2);
+   const corner=o.corner??0,w=o.w/2-corner,h=o.h/2-corner;
+   const nx=dx-clamp(dx,-w,w),ny=dy-clamp(dy,-h,h);
    const d=Math.hypot(nx,ny);
-   if(d>=r)return;
+   if(d>=r+corner)return;
    if(d>1e-10)return {x:nx/d,y:ny/d};
    const ax=o.w/2-Math.abs(dx),ay=o.h/2-Math.abs(dy);
    return ax<ay?{x:dx<0?-1:1,y:0}:{x:0,y:dy<0?-1:1};
  }
+ function circle(x,y,o,r){
+   const radius=o.radius??Math.min(o.w,o.h)/2;
+   const dx=x-o.x,dy=y-o.y,d=Math.hypot(dx,dy);
+   if(d<radius+r)return {x:d?dx/d:1,y:d?dy/d:0};
+ }
  function contact(p,props){
-   const r=.235;
    for(const o of props){
      if(!(o.w>0&&o.h>0)||Math.abs(p.x-o.x)>o.w/2+.6||Math.abs(p.y-o.y)>o.h/2+.6)continue;
-     for(const shift of [.27,0,-.27]){
+     const supports=o.supports??((o.type==='table'||o.type==='chair')?legs(o):null);
+     for(const shift of [carAxle,0,-carAxle]){
        const x=p.x+shift*Math.cos(p.a),y=p.y+shift*Math.sin(p.a);
        let n;
-       if(o.type==='table'||o.type==='chair'){
-         for(const leg of legs(o)){n=rect(x,y,leg,r);if(n)return n}
+       if(supports){
+         for(const s of supports){
+           n=s.radius?circle(x,y,s,carRadius):rect(x,y,s,carRadius);
+           if(n)return n;
+         }
        }else if(o.type==='bridge'){
          // The ramps open at the two ends. Their sides and the platform are solid.
-         {
-           const side=o.y+(y>=o.y?1:-1)*o.h/2;
-           if(x>o.x-o.w/2&&x<o.x+o.w/2&&Math.abs(y-side)<r)
-             return {x:0,y:Math.sign(p.y-o.y)*(Math.abs(p.y-o.y)>o.h/2?1:-1)};
-         }
+         const side=o.y+(y>=o.y?1:-1)*o.h/2;
+         if(x>o.x-o.w/2&&x<o.x+o.w/2&&Math.abs(y-side)<carRadius)
+           return {x:0,y:(p.y>=o.y?1:-1)*(Math.abs(p.y-o.y)>o.h/2?1:-1)};
        }else if(['clay','ball','bear'].includes(o.type)){
-         const radius=Math.min(o.w,o.h)/2,dx=x-o.x,dy=y-o.y,d=Math.hypot(dx,dy);
-         if(d<radius+r)n={x:d?dx/d:1,y:d?dy/d:0};
-       }else n=rect(x,y,o,r);
+         n=circle(x,y,o,carRadius);
+       }else n=rect(x,y,o,carRadius);
        if(n)return n;
      }
    }
  }
- return {legs,height,contact,furnish};
+ return {legs,height,contact,furnish,carReach,cornerCurb};
 })();
 if(typeof module!=='undefined')module.exports=World;

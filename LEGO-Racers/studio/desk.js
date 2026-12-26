@@ -9,6 +9,7 @@ function buildDesk(k) {
   const brass = new T.MeshStandardMaterial({ color: 0xc18a35, metalness: 0.65, roughness: 0.33 });
   const darkBrass = new T.MeshStandardMaterial({ color: 0x80602c, metalness: 0.63, roughness: 0.47 });
   const ivory = mat(0xf6e2b4);
+  const feet = [];
 
   function lathe(parent, x, y, z, profile, material) {
     const geometry = new T.LatheGeometry(profile.map(([r, h]) => new T.Vector2(r, h)), 32);
@@ -29,9 +30,9 @@ function buildDesk(k) {
   }
 
   function turnedFoot(parent, x, y, height, radius, material) {
-    lathe(parent, x, y, 0, [[0, 0], [.65, 0], [.80, .07], [.85, .17], [.65, .26],
+    feet.push(lathe(parent, x, y, 0, [[0, 0], [.65, 0], [.80, .07], [.85, .17], [.65, .26],
       [.64, .36], [.93, .49], [1, .61], [.85, .75], [.68, .87], [1, .91], [1, 1], [0, 1]]
-      .map(([r, h]) => [r * radius, h * height]), material);
+      .map(([r, h]) => [r * radius, h * height]), material));
   }
 
   function pull(parent, x, y, z) {
@@ -55,7 +56,7 @@ function buildDesk(k) {
       box(parent, x, front + 1.12, z, width - 6, .31, step - 2.25, honey, .46);
       pull(parent, x, front + 1.4, z + .2);
     }
-    box(parent, x, middle, bottom + .5, width + .9, depth + 1.45, 2, honey, .63);
+    feet.push(box(parent, x, middle, bottom + .5, width + .9, depth + 1.45, 2, honey, .63));
     for (const dx of [-width / 2 + 3.4, width / 2 - 3.4]) {
       for (const y of [back + 4, front - 4.1]) turnedFoot(parent, x + dx, y, bottom, 2.32, edge);
     }
@@ -231,6 +232,7 @@ function buildDesk(k) {
   tube(sketchbook, [[0, -10.8, 1.35], [0, 0, 1.23], [0, 10.8, 1.35]], .12, mat(0xaa8e68));
 
   const chair = group(root, 232, 94, 0);
+  const legs = [];
   chair.rotation.z = -.24;
   ball(chair, 0, -.5, 43.1, 22.4, 19.7, 2.8, chairWood);
   ball(chair, 0, -.7, 44, 21.5, 18.8, 2.35, honey);
@@ -239,6 +241,7 @@ function buildDesk(k) {
       const lower = [x * 18.3, y * 15.6, .6];
       const upper = [x * 13.5, y * 12.35, 43.1];
       const leg = group(chair, ...lower);
+      legs.push(leg);
       const direction = new T.Vector3(...upper).sub(new T.Vector3(...lower));
       const length = direction.length();
       leg.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), direction.normalize());
@@ -259,4 +262,7 @@ function buildDesk(k) {
     const parts = Math.abs(x) / 13.5;
     rod(chair, [x * .86, 13.25 - parts * 2.4, 44.7], [x, 18.5 - parts * 1.3, 83.1 - parts * parts * 4.25], .78, chairWood, .57);
   }
+  k.occluder(desk,feet);
+  k.occluder(bedside,feet);
+  k.occluder(chair,legs);
 }

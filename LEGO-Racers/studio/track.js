@@ -1,8 +1,29 @@
 // Room coordinates are centimetres. Each driving unit is one car length.
 const Bedroom=(()=>{
+ const W=typeof module==='undefined'?World:require('../world');
  const unit=12.5,startX=200,startY=157;
  const x=cm=>(cm-startX)/unit,y=cm=>(cm-startY)/unit;
  const rect=(type,cx,cy,w,h)=>({type,x:x(cx),y:y(cy),w:w/unit,h:h/unit});
+ const foot=(cx,cy,r)=>({x:x(cx),y:y(cy),w:2*r/unit,h:2*r/unit,radius:r/unit});
+ const pedestal=(cx,back,front,w)=>[-1,1].flatMap(sign=>
+   [back+4,front-4.1].map(cy=>foot(cx+sign*(w/2-3.4),cy,2.32)));
+ const chairAngle=-.24;
+ const chairFeet=[-1,1].flatMap(i=>[-1,1].map(j=>{
+   const cx=i*18.05,cy=j*15.42;
+   return foot(232+cx*Math.cos(chairAngle)-cy*Math.sin(chairAngle),
+     94+cx*Math.sin(chairAngle)+cy*Math.cos(chairAngle),1.33);
+ }));
+ const furniture=[
+   {...rect('bed',52,104.5,104,209),
+     supports:[11,94].map(cx=>foot(cx,9.1,1.7)).concat([11,94].map(cx=>foot(cx,201.8,1.57)))},
+   {...rect('desk',232.5,37,137,62),supports:[182.6,282.4].flatMap(cx=>pedestal(cx,8,65.5,32))},
+   {...rect('nightstand',129,28,48,44),supports:pedestal(129,7.6,47.8,44.6)},
+   {...rect('chair',232,94,50,48),supports:chairFeet},
+   // The basket lid and handles sit above the car. Only the rounded wicker base is at driving height.
+   {...rect('basket',50,187,46,28),corner:3/unit},
+   rect('shelf',363,93.5,34,125)
+ ];
+ const bridge={...rect('bridge',165,130,70,22),z:5.4/unit};
  const landmarks=[
    ['stack',291,202,32,24,45,'Pila di libri'],
    ['ball',286,264,23,23,135,'Palla'],
@@ -18,10 +39,10 @@ const Bedroom=(()=>{
    [159-diag,188-diag,315,1],[159,157,360,1],[200,157,360,2],[221,157,360,2]
  ];
  const rad=Math.PI/180;
- const gates=landmarks.map(([,cx,cy,w,h,angle,name])=>({
-   x:x(cx),y:y(cy),dx:Math.cos(angle*rad),dy:Math.sin(angle*rad),turn:1,name,
-   clearance:Math.hypot(w,h)/(2*unit)
- }));
+ const gates=landmarks.map(([type,cx,cy,w,h,angle,name])=>{
+   const dx=Math.cos(angle*rad),dy=Math.sin(angle*rad);
+   return {x:x(cx),y:y(cy),dx,dy,turn:1,name,curb:W.cornerCurb(rect(type,cx,cy,w,h),dx,dy,unit)};
+ });
  gates.push({x:0,y:0,dx:1,dy:0,width:77.5/unit});
  const radius=r/unit;
  const line=`M0 0 H${x(299)} A${radius} ${radius} 0 0 1 ${x(330)} ${y(188)} V${y(279)} A${radius} ${radius} 0 0 1 ${x(299)} ${y(310)} H${x(159)} A${radius} ${radius} 0 0 1 ${x(128)} ${y(279)} V${y(188)} A${radius} ${radius} 0 0 1 ${x(159)} 0 Z`;
@@ -35,10 +56,7 @@ const Bedroom=(()=>{
    gates,
    props:[
      ...landmarks.map(([type,cx,cy,w,h])=>rect(type,cx,cy,w,h)),
-     rect('bed',52,104.5,104,209),
-     rect('desk',204.5,34,201,68),
-     rect('chair',232,92.5,48,45),
-     rect('shelf',363,93.5,34,125),
+     ...furniture,bridge,
      rect('wall',190,-2.5,390,5),
      rect('wall',190,354.5,390,5),
      rect('wall',-2.5,176,5,352),

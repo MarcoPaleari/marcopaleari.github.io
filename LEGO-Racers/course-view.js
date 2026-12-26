@@ -1,13 +1,19 @@
 // Local +X follows the racing direction, local -Y points out of a right bend.
 function drawCorner(c,g,color,scale,map=false){
  c.save();c.scale(1,g.turn);
- const radius=map?Math.max(.7,12/scale):.78;
+ const radius=g.curb?g.curb.outer+(map?2/scale:.10):map?Math.max(.7,12/scale):.78;
  const arc=(r,from,to,w,ink)=>{
    c.beginPath();c.arc(0,0,r,from,to);c.lineWidth=w;c.strokeStyle=ink;c.stroke();
  };
  const start=-Math.PI*.75,end=-Math.PI*.25;
  c.lineCap='butt';
- if(!map){
+ if(g.curb){
+   const {inner,outer}=g.curb,mid=(inner+outer)/2,width=outer-inner;
+   arc(mid,start,end,width,'#633520');
+   for(let j=0;j<7;j++){
+     arc(mid,start+j*Math.PI/14,start+(j+1)*Math.PI/14,width,j%2?'#fff8df':'#cc3523');
+   }
+ }else if(!map){
    arc(.36,start,end,.31,'#63352099');
    for(let j=0;j<7;j++){
      arc(.4,start+j*Math.PI/14,start+(j+1)*Math.PI/14,.235,j%2?'#fff8df':'#cc3523');
@@ -29,7 +35,7 @@ function drawCourse(ctx,next,scale){
    const color=i===next?'#ffdc37':i<next?'#99ecca':'#fff9e2';
    const g=circuit.gates[i];
    if(g.turn){
-     if(g.clearance)ctx.translate(0,-g.turn*g.clearance);
+     if(g.clearance&&!g.curb)ctx.translate(0,-g.turn*g.clearance);
      drawCorner(ctx,g,color,scale);
      ctx.restore();return;
    }

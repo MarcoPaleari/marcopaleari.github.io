@@ -27,11 +27,32 @@ function makeRoom3D(stage){
    const objects=group(root);
    for(const prop of props){
      const {type}=prop;
-     if(!['stack','book','box','ball'].includes(type))continue;
+     if(!['stack','book','box','ball','bridge'].includes(type))continue;
      const x=X(prop.x),y=Y(prop.y),w=unit*prop.w,h=unit*prop.h;
      const g=group(objects,x,y,0);
      shade(x,y,.18,w*1.6,h*1.6,.6,0,objects);
-     if(type==='ball'){
+     if(type==='bridge'){
+       const z=unit*prop.z,deck=w*.4;
+       for(const [i,color] of [0x345773,0xa54a39].entries()){
+         box(g,0,0,(i+.5)*z/2,deck,h,z/2,color,.15);
+         box(g,0,0,(i+.5)*z/2,deck-.5,h+.04,z/2-.6,0xe9d9af,.1);
+         box(g,0,0,(i+1)*z/2-.21,deck,h+.12,.42,color,.12);
+       }
+       const profile=new T.Shape();
+       profile.moveTo(deck/2,0);
+       profile.lineTo(w/2,0);
+       profile.lineTo(deck/2,z);
+       profile.closePath();
+       const ramp=new T.ExtrudeGeometry(profile,{depth:h,bevelEnabled:false});
+       ramp.rotateX(Math.PI/2);ramp.translate(0,h/2,0);
+       for(const side of [-1,1]){
+         const board=new T.Mesh(ramp,k.wood(0xc19158));
+         board.rotation.z=side<0?Math.PI:0;g.add(board);
+         for(const edge of [-1,1]){
+           k.rod(g,[side*deck/2,edge*(h/2-.16),z+.04],[side*(w/2-.8),edge*(h/2-.16),.25],.14,0xffddb1);
+         }
+       }
+     }else if(type==='ball'){
        g.add(toy3D({type,w,h},k));
      }else if(type==='box'){
        const blue=0x1a6470;
@@ -67,6 +88,7 @@ function makeRoom3D(stage){
          box(g,w*.38,0,d+.1,.56,h,.2,0xdfa64d);
        }
      }
+     if(type!=='bridge')k.occluder(g);
    }
    objects.traverse(o=>{if(o.isMesh){o.castShadow=!o.userData.noShadow&&!o.material.transparent;o.receiveShadow=true}});
    return objects;
@@ -84,6 +106,47 @@ function makeRoom3D(stage){
    cam.up.set(0,0,1);
    const garage=new Map(),templates=new Map(),layouts=new Map();
    let activeLayout;
+   const sightline=new T.Ray(),hit=new T.Vector3(),probe=new T.Vector3(),
+     envelope=new T.Box3(),screen=new T.Vector3(),padding=new T.Vector3();
+   function furniture(shown){
+     for(const object of k.occluders){
+       const {parent,bounds,meshes}=object;
+       if(parent.parent!==root&&parent.parent!==activeLayout)continue;
+       let opacity=1;
+       for(const car of shown){
+         probe.set(car.position.x,-car.position.y,car.position.z+2.4);
+         screen.copy(probe).project(cam);
+         if(Math.abs(screen.x)>1.12||Math.abs(screen.y)>1.12)continue;
+         sightline.origin.copy(probe);
+         const covers=margin=>sightline.intersectBox(
+           envelope.copy(bounds).expandByVector(padding.set(margin,margin,0)),hit);
+         if(covers(4)){opacity=.055;break}
+         if(!covers(11))continue;
+         let near=4,far=11;
+         for(let i=0;i<5;i++){
+           const middle=(near+far)/2;
+           if(covers(middle))far=middle;
+           else near=middle;
+         }
+         const t=(near-4)/7;
+         opacity=Math.min(opacity,.055+.945*t*t*(3-2*t));
+       }
+       if(opacity===object.opacity)continue;
+       object.opacity=opacity;
+       for(const entry of meshes){
+         const {mesh,opaque}=entry;
+         if(opacity===1){mesh.material=opaque;continue}
+         if(!entry.faded){
+           entry.faded=opaque.clone();
+           entry.faded.transparent=true;
+           entry.faded.depthWrite=false;
+           entry.faded.forceSinglePass=true;
+         }
+         entry.faded.opacity=opacity;
+         mesh.material=entry.faded;
+       }
+     }
+   }
    stage.addEventListener('webglcontextrestored',()=>{
      renderer.shadowMap.needsUpdate=true;
    });
@@ -96,16 +159,15 @@ function makeRoom3D(stage){
        body.position.z=-body.geometry.boundingBox.min.z;
        if(id===3){
          body.material=body.material.clone();body.material.transparent=true;
-         body.material.opacity=.29;body.material.depthWrite=false;body.material.forceSinglePass=true;
+         body.material.opacity=.45;body.material.depthWrite=false;body.material.forceSinglePass=true;
+         body.renderOrder=10;
        }else{
          const shadow=new T.Mesh(new T.PlaneGeometry(unit*1.36,unit*.68),new T.MeshBasicMaterial({map:k.contactMap,transparent:true,color:0x160c08,opacity:.93,depthWrite:false}));
          shadow.position.z=.14;car.add(shadow);
        }
        car.add(body);garage.set(key,car);
      }
-     const car=garage.get(key);
-     const x=X(q.x),y=Y(q.y);
-     car.visible=true;car.position.set(x,y,Math.hypot((x-98)/64,(y-142)/84.5)<1?.49:0);car.rotation.z=q.a;
+     return garage.get(key);
    }
    return ({track,p,origin,scale,angle,tilt,w,h,dpr,cars,preview})=>{
      if(!layouts.has(track.props))layouts.set(track.props,buildLayout(track.props));
@@ -122,17 +184,33 @@ function makeRoom3D(stage){
      const r=unit/scale,x=X(p.x),y=Y(p.y),rise=Math.sqrt(1-tilt*tilt)*800;
      cam.left=-origin[0]*r;cam.right=(w-origin[0])*r;cam.top=origin[1]*r;cam.bottom=(origin[1]-h)*r;
      cam.position.set(x+Math.sin(angle)*rise,-y-Math.cos(angle)*rise,tilt*800);
-     cam.lookAt(x,-y,0);cam.updateProjectionMatrix();
+     cam.lookAt(x,-y,0);cam.updateProjectionMatrix();cam.updateMatrixWorld();
+     sightline.direction.set(Math.sin(angle)*rise,-Math.cos(angle)*rise,tilt*800).normalize();
      for(const m of garage.values())m.visible=false;
-     for(const q of cars)car(q,q.id);
-     if(preview)car({...preview,key:cars[0].key},3);
+     const pose=(q,id)=>{
+       const model=car(q,id),length=.68,dx=Math.cos(q.a)*length/2,dy=Math.sin(q.a)*length/2;
+       const z=World.height(q,track.props);
+       const pitch=z>0?Math.atan2(World.height({x:q.x+dx,y:q.y+dy},track.props)-
+         World.height({x:q.x-dx,y:q.y-dy},track.props),length):0;
+       model.visible=true;model.position.set(X(q.x),Y(q.y),surfaceHeight(q,track)*unit);
+       model.rotation.set(0,-pitch,q.a,'ZYX');
+       return model;
+     };
+     const shown=cars.map(q=>pose(q,q.id));
+     if(preview&&cars.length)shown.push(pose({...preview,key:cars[0].key},3));
+     furniture(shown);
      renderer.render(scene,cam);
    };
  }
  buildStudio(stage,{furnish,create}).then(fn=>{
    draw=fn;draw(latest);loading.remove();
  }).catch(e=>{loading.textContent='Impossibile caricare la cameretta 3D. Ricarica la pagina.';console.error(e)});
- return {tracks:[Perimetro,Bedroom,Incrocio],markings,frameFloor:true,tilt:.79,
+ function surfaceHeight(q,track){
+   const z=World.height(q,track.props);
+   const rug=Math.hypot((X(q.x)-98)/64,(Y(q.y)-142)/84.5)<1?.49/unit:0;
+   return Math.max(z,rug);
+ }
+ return {tracks:[Perimetro,Bedroom,Incrocio],markings,surfaceHeight,frameFloor:true,tilt:.79,
    angleForTrack:track=>track===Perimetro ? .07 : -.22,
    startFrame:{width:300/unit,depth:225/unit,depthOffset:54/unit},
    draw(data){latest=data;if(draw)draw(data)}};

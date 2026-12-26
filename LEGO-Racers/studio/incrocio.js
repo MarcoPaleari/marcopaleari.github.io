@@ -1,6 +1,7 @@
 // Both lobes use the same starting grid and furniture as Cameretta.
 const Incrocio=(()=>{
  const base=typeof module==='undefined'?Bedroom:require('./track');
+ const W=typeof module==='undefined'?World:require('../world');
  const {unit,startX,startY}=base;
  const rad=Math.PI/180;
  const x=cm=>(cm-startX)/unit,y=cm=>(cm-startY)/unit;
@@ -43,9 +44,10 @@ const Incrocio=(()=>{
  straight(47);
  const line=commands.join(' ');
  straight(21);
- const gates=[[0,90,1],[2,90,-1],[1,270,-1],[3,270,1]].map(([index,angle,turn])=>({
-   ...base.gates[index],dx:Math.cos(angle*rad),dy:Math.sin(angle*rad),turn
- }));
+ const gates=[[0,90,1],[2,90,-1],[1,270,-1],[3,270,1]].map(([index,angle,turn])=>{
+   const dx=Math.cos(angle*rad),dy=Math.sin(angle*rad);
+   return {...base.gates[index],dx,dy,turn,curb:W.cornerCurb(base.props[index],dx,dy,unit)};
+ });
  gates.push(base.gates.at(-1));
  return {...base,name:'Incrocio',lineAI,arrows,gates,line};
 })();

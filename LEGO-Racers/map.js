@@ -29,7 +29,25 @@ function overview(p,next){
  const k=Math.min((vertical?h:w)/(x1-x0),(vertical?w:h)/(y1-y0));
  c.translate(w/2,h/2);c.rotate(angle);c.scale(k,k);c.translate(-(x0+x1)/2,-(y0+y1)/2);
  c.lineJoin='round';c.strokeStyle='#ffffff12';c.lineWidth=2.2;c.stroke(racingLine);
- for(const o of circuit.props)drawProp(c,o,k);
+ for(const o of circuit.props){
+   if(o.supports){
+     c.fillStyle='#c68c5133';c.fillRect(o.x-o.w/2,o.y-o.h/2,o.w,o.h);
+     c.fillStyle='#d5ad76';
+     for(const {x,y,w,h,radius} of o.supports){
+       if(radius){c.beginPath();c.arc(x,y,radius,0,Math.PI*2);c.fill()}
+       else c.fillRect(x-w/2,y-h/2,w,h);
+     }
+   }else if(o.type==='bridge'){
+     c.fillStyle='#bd8954';c.fillRect(o.x-o.w/2,o.y-o.h/2,o.w,o.h);
+     c.fillStyle='#e7c393';c.fillRect(o.x-o.w*.2,o.y-o.h/2,o.w*.4,o.h);
+     c.strokeStyle='#ffdfb4';c.lineWidth=1/k;
+     for(const sign of [-1,1]){
+       const x=o.x+sign*o.w*.33;
+       c.beginPath();c.moveTo(x+sign*.16,o.y-o.h*.21);c.lineTo(x-sign*.16,o.y);
+       c.lineTo(x+sign*.16,o.y+o.h*.21);c.stroke();
+     }
+   }else drawProp(c,o,k);
+ }
  c.strokeStyle='#f8efd5';c.lineWidth=2/k;c.setLineDash([6/k,5/k]);c.stroke(racingLine);c.setLineDash([]);
  for(const [x,y,a] of circuit.arrows){
    c.save();c.translate(x,y);c.rotate(a);c.fillStyle='#fff3d4';c.beginPath();c.moveTo(.45,0);c.lineTo(-.25,.32);c.lineTo(-.25,-.32);c.fill();c.restore();

@@ -12,13 +12,14 @@ const Grid=(()=>{
      const prev=line.at(-1),node={x,y,a:degrees*rad,g};
      if(prev){
        length+=dist(prev,node);
-       if(next<circuit.gates.length&&R.crosses(prev,node,circuit.gates[next]))next++;
+       const gate=circuit.gates[next];
+       if(gate&&R.crosses(prev,node,gate.curb?{...gate,curb:undefined}:gate))next++;
      }
      line.push({...node,length,next});
    }
    const cars=[0,1,-1].map((lane,id)=>({id,lane,state:{...D.initial(),y:lane*laneSpacing},next:0,finish:null}));
-   if(L)for(const car of cars.slice(1))car.recording=L.recording(circuit,car);
-   return {cars,circuit,line};
+   const road=L&&circuit.unit?L.road(line):undefined;
+   return {cars,circuit,line,road};
  }
  // Restrict projection to the current gate interval, including at the crossroads.
  function locate(line,p,next){
@@ -114,15 +115,22 @@ const Grid=(()=>{
        }
      }
    }
-   for(const car of grid.cars){
-     if(car.finish!==null||!car.recording)continue;
-     const fast=L.steer(grid,car,[],contact);
-     if(fast)car.gear=fast.end.gear;
+   if(grid.road)for(const car of grid.cars){
+     if(!car.id||car.finish!==null)continue;
+     const others=waiting(grid,car).filter(Boolean);
+     const fast=L.steer(grid,car,others,contact,near);
+     if(fast){car.gear=fast.end.gear;car.planned={path:fast,start:{...car.state}}}
+     else car.planned=null;
    }
  }
  function choose(grid,car,others){
-   const fast=L?.steer(grid,car,others,contact,car.gear);
-   if(fast)return fast;
+   if(grid.road){
+     const planned=car.planned;
+     const sameStart=planned&&Object.keys(planned.start).every(key=>planned.start[key]===car.state[key]);
+     if(sameStart&&others.every(other=>contact(planned.path,other)===Infinity))return planned.path;
+     const fast=L.steer(grid,car,others,contact,near,car.gear);
+     if(fast)return fast;
+   }
    const {state:p,gear:g,target,lane}=car,l=D.limits(p,g);
    const side=car.returning?0:lane*(car.holdLane ? laneSpacing : lane>0 ? .42 : .465);
    const x=target.x-side*Math.sin(target.a),y=target.y+side*Math.cos(target.a);
@@ -161,15 +169,19 @@ const Grid=(()=>{
  }
  function stop(path,t,car,circuit){
    const p=path.at(t);
-   let next=car.next,prev=car.state;
+   let next=car.next,prev=car.state,missedCurb=false;
    const n=Math.ceil(path.distance*80*t);
    for(let i=1;i<=n;i++){
      const q=path.at(t*i/n);
-     if(next<circuit.gates.length&&R.crosses(prev,q,circuit.gates[next]))next++;
+     if(next<circuit.gates.length){
+       const event=R.gateEvent(prev,q,circuit.gates[next]);
+       if(event==='missedCurb')missedCurb=true;
+       if(event==='crossed'){next++;missedCurb=false}
+     }
      prev=q;
    }
    return {...path,at:u=>path.at(Math.min(t,u)),end:{...path.end,...p,gear:1},next,
-     hit:true,impact:'car',finished:next===circuit.gates.length,time:t,stopped:true};
+     hit:true,impact:'car',missedCurb,finished:next===circuit.gates.length,time:t,stopped:true};
  }
  // At rest, clear the contact and give the driver a viable first-gear exit.
  // Recovery is separate from movement: it earns no progress through a gate.
@@ -245,14 +257,18 @@ const Grid=(()=>{
    grid.order=rank(grid).filter(c=>c.finish===null).map(c=>c.id);
    grid.cursor=0;
  }
- function step(grid,move){
-   const id=grid.order[grid.cursor],car=grid.cars[id];
+ function waiting(grid,car){
    const paths=[];
    for(const other of grid.cars){
      if(other===car||other.finish!==null)continue;
-     const p=other.state;
+     const p={...other.state};
      paths[other.id]={at:()=>p,end:p,next:other.next,distance:0,waiting:true};
    }
+   return paths;
+ }
+ function step(grid,move){
+   const id=grid.order[grid.cursor],car=grid.cars[id];
+   const paths=waiting(grid,car);
    const path=id===0
      ?R.resolve(D.plan(car.state,car.gear,move.distance,move.offset),grid.circuit,car.next)
      :choose(grid,car,paths.filter(Boolean));

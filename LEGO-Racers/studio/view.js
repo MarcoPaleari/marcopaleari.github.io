@@ -50,14 +50,28 @@ async function buildStudio(canvas,race){
  const loader=new T.TextureLoader();
  const [floor,art]=await Promise.all((race?['floor.png','studio/art.png']:['../floor.png','art.png']).map(f=>loader.loadAsync(f)));
  for(const map of [floor,art]){map.colorSpace=T.SRGBColorSpace;map.anisotropy=4}
- const k={T,root,box,ball,rod,group,wood,mat,tex,floor,art,race};
+ const occluders=[];
+ function occluder(parent,keep=[]){
+   if(!race)return;
+   parent.updateWorldMatrix(true,true);
+   const bounds=new T.Box3(),meshes=[];
+   parent.traverse(o=>{
+     if(!o.isMesh||o.material.transparent||keep.some(s=>s===o||s.getObjectById(o.id)))return;
+     o.geometry.computeBoundingBox();
+     bounds.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));
+     o.userData.fadesForCars=true;
+     meshes.push({mesh:o,opaque:o.material});
+   });
+   if(meshes.length)occluders.push({parent,bounds,meshes,opacity:1});
+ }
+ const k={T,root,box,ball,rod,group,wood,mat,tex,floor,art,race,occluder,occluders};
  buildRoom(k);buildBed(k);buildDesk(k);buildShelf(k);
  root.traverse(o=>{if(o.isMesh){o.castShadow=!o.userData.noShadow&&!o.material.transparent;o.receiveShadow=true}});
  // Batch static copies of matching geometry and material in room coordinates.
  root.updateMatrixWorld(true);
  const batches=new Map(),inv=root.matrixWorld.clone().invert();
  root.traverse(m=>{
-   if(!m.isMesh||m.material.transparent||Array.isArray(m.material)||m.isInstancedMesh)return;
+   if(!m.isMesh||m.material.transparent||m.userData.fadesForCars||Array.isArray(m.material)||m.isInstancedMesh)return;
    const key=m.material.id+'/'+m.geometry.id+'/'+m.castShadow;
    if(!batches.has(key))batches.set(key,[]);batches.get(key).push(m);
  });

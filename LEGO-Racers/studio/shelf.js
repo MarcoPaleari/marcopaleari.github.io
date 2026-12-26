@@ -4,7 +4,8 @@ function buildShelf(k) {
   const white=0xeee9dd, edge=0xf5f0e5, paper=0xe6d7b8;
   box(g,378,93.5,45,2,125,90,white,0.3);
   for(const y of [32.5,154.5]) box(g,362.5,y,45,33,3,90,white,0.45);
-  for(const z of [3,31,59,89.5]) box(g,362.5,93.5,z,33,125,z===89.5?3:2.6,edge,0.4);
+  const base=box(g,362.5,93.5,3,33,125,2.6,edge,0.4);
+  for(const z of [31,59,89.5]) box(g,362.5,93.5,z,33,125,z===89.5?3:2.6,edge,0.4);
   const colors=[0x476974,0xad563c,0x697549,0xd4a451,0x506286,0x925c45,0x8e4950];
   function book(y,z,w,h,c) {
     box(g,360,y,z+h/2,23,w,h,c,0.25);
@@ -76,4 +77,5 @@ function buildShelf(k) {
     rod(g,[i?354-(i-1)*1.1:px,i?py+Math.sin((i-1)*1.8)*1.4:py,i?pz+9-(i-1)*2.3:pz+10],[x,y,z],0.2,0x58683b);
     ball(g,x-0.7,y,z,1.1,1.45,1.1,0x668247);
   }
+  k.occluder(g,[base]);
 }

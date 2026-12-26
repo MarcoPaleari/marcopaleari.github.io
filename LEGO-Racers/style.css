@@ -15,7 +15,7 @@ button:disabled{opacity:.42;cursor:default}
 button[aria-pressed=true],#go{background:linear-gradient(#ffe97d,#ffac07);color:#14181b;border-color:#fff0a5;box-shadow:0 3px 0 #af6109}
 #go{width:auto;padding:0 1.4vw;font-size:clamp(14px,1.6vw,26px)}
 .dial{width:var(--d);height:var(--d);filter:drop-shadow(0 3px 3px #0006)}
-#tip{white-space:nowrap;bottom:calc(max(24px,env(safe-area-inset-bottom)) + clamp(96px,12vw,144px) + 6px);padding:9px 16px;font-size:clamp(12px,1.2vw,16px);border:1px solid #fff7}
+#tip{width:max-content;max-width:calc(100% - 24px);text-align:center;bottom:calc(max(24px,env(safe-area-inset-bottom)) + clamp(96px,12vw,144px) + 6px);padding:9px 16px;font-size:clamp(12px,1.2vw,16px);border:1px solid #fff7}
 @media(max-width:740px) and (orientation:portrait){
 footer{--d:78px;width:96%;height:146px;bottom:max(8px,env(safe-area-inset-bottom));border-radius:26px;justify-content:space-between;padding:0 6px 56px}
 #gears{position:absolute;bottom:9px;left:3%;width:94%;gap:5px}

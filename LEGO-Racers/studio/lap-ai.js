@@ -1,125 +1,174 @@
-// Fast racing lines from the two starting lanes, in gear, chord and steering degrees.
+// A receding-horizon planner. The room's existing guide supplies local road
+// direction and branch order; every candidate is generated from the current car.
 const LapAI=(()=>{
- const lines={
-   Cameretta:[
-     [
-       [1,3.2,0],[2,3.7,5],[3,3.6,35],[4,6.2,27.5],[5,7.2,20],[4,5.7,27.5],
-       [4,5.7,27.5],[4,6.2,27.5],[5,7.2,0]
-     ],
-     [
-       [1,3.2,0],[2,3.7,0],[3,5.2,35],[4,6.2,25],[5,7.2,20],[5,7.2,20],
-       [4,6.2,27.5],[4,6.2,27.5],[5,7.2,20]
-     ],
-   ],
-   Incrocio:[
-     [
-       [1,3.2,0],[2,4.2,5],[2,3.2,45],[3,4.7,35],[4,6.2,20],[3,4.7,-35],
-       [2,3.7,-45],[3,5.2,-20],[4,6.2,-15],[3,5.2,-35],[3,3,-35],[4,6.2,-20],
-       [3,5.2,35],[2,3.2,45],[3,4.7,35]
-     ],
-     [
-       [1,3.2,0],[2,4.2,10],[3,4.7,35],[3,2.5,35],[4,6.2,20],[4,6.2,-15],
-       [3,4.2,-35],[3,4.7,-35],[4,6.2,-15],[5,7.2,-20],[4,3.5,-27.5],[3,2.5,-35],
-       [4,6.2,-15],[4,6.2,25],[3,2,35],[4,6.2,27.5],[5,6.2,10]
-     ],
-   ],
-   Perimetro:[
-     [
-       [1,1.6,0],[2,3.7,-37.5],[2,4.2,45],[3,4.7,35],[4,6.2,-5],[4,6.2,27.5],
-       [4,6.2,27.5],[5,7.2,-5],[5,7.2,5],[4,4.6,27.5],[3,5.2,35],[4,6.2,25],
-       [5,7.2,-12.5]
-     ],
-     [
-       [1,1.6,-5],[2,4.2,-20],[2,4.2,45],[3,3.6,35],[4,6.2,-27.5],[4,6.2,27.5],
-       [3,3,35],[4,6.2,0],[5,7.2,0],[5,7.2,0],[4,3,27.5],[3,5.2,35],
-       [4,6.2,27.5],[5,7.2,-10],[6,7.2,0]
-     ],
-   ],
- };
  const D=typeof module==='undefined'?Drive:require('../engine');
  const R=typeof module==='undefined'?Race:require('../race');
  const rad=Math.PI/180;
- const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
- const error=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)+2*Math.abs(wrap(a.a-b.a));
- function recording(circuit,car){
-   const moves=lines[circuit.name]?.[car.id-1];
-   if(!moves)return;
-   let state={...car.state},next=0,length=0;
-   const samples=[],legs=[];
-   for(const [gear,distance,angle] of moves){
-     const offset=angle*rad;
-     const plan=D.plan(state,gear,distance,offset);
-     const path=R.resolve(plan,circuit,next);
-     if(path.hit)return;
-     legs.push({state,next,gear,distance,offset});
-     const steps=Math.ceil(plan.distance*4);
-     for(let i=0;i<steps;i++){
-       const t=i/steps,p=path.at(t);
-       if(i&&next<circuit.gates.length&&R.crosses(samples.at(-1),p,circuit.gates[next]))next++;
-       samples.push({...p,next,length:length+Math.min(t,path.time)*distance,gear});
-       if(t>=path.time)break;
-     }
-     state=path.end;next=path.next;length+=path.time*distance;
-   }
-   samples.push({...state,next,length,gear:state.gear});
-   if(next===circuit.gates.length)return {legs,samples};
- }
- function steer(grid,car,others,contact,committedGear){
-   const line=car.recording;
-   if(!line)return;
-   const {state,next}=car;
-   const safe=path=>!path.hit&&others.every(other=>contact(path,other)===Infinity);
-   for(const leg of line.legs){
-     if(leg.next!==next||state.gear!==leg.state.gear||error(state,leg.state)>.015||
-       (committedGear&&leg.gear!==committedGear))continue;
-     const plan=D.plan(state,leg.gear,leg.distance,leg.offset);
-     if(plan.distance!==leg.distance||plan.offset!==leg.offset)break;
-     const path=R.resolve(plan,grid.circuit,next);
-     if(safe(path))return path;
-     break;
-   }
+ const turn=Math.PI*2;
+ const wrap=a=>a-turn*Math.round(a/turn);
+ const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+ const width=14,depth=4;
+ const styles=[
+   {inside:.85,wide:0,turnIn:0,exitGear:.12},
+   {inside:.25,wide:1.55,turnIn:1.3,exitGear:.34}
+ ];
 
-   // Find a point ahead on the same gate interval, even at the crossing.
-   if(car.returning)return;
-   const candidates=line.samples.filter(p=>p.next===next);
-   let position,closest=Infinity;
-   for(const p of candidates){
-     const score=error(p,state);
-     if(score<closest){position=p;closest=score}
+ function road(line){
+   const segments=[],bends=[],gates=[];
+   for(let i=1;i<line.length;i++){
+     const a=line[i-1],b=line[i];
+     const dx=b.x-a.x,dy=b.y-a.y,ds=b.length-a.length;
+     if(!ds)continue;
+     if(b.next>a.next)gates[a.next]=b.length;
+     const change=wrap(b.a-a.a);
+     segments.push({a,b,dx,dy,ds,change});
+     if(Math.abs(change)<.04)continue;
+     const previous=bends.at(-1),sign=Math.sign(change);
+     if(previous?.sign===sign&&a.length-previous.end<1){
+       previous.end=b.length;
+       previous.angle+=Math.abs(change);
+     }else bends.push({start:a.length,end:b.length,angle:Math.abs(change),sign});
    }
-   if(!position||closest>5)return;
-   const ahead=line.samples.filter(p=>p.length>position.length+.2&&p.length<=position.length+Math.min(9,state.gear+4.4));
-   if(!ahead.length)return;
-   const options=[],seen=new Set();
-   const firstGear=committedGear??Math.max(1,state.gear-1);
-   const lastGear=committedGear??Math.min(6,state.gear+1);
-   for(let gear=firstGear;gear<=lastGear;gear++){
-     const l=D.limits(state,gear);
-     for(const target of ahead){
-       const aim=wrap(Math.atan2(target.y-state.y,target.x-state.x)-state.a);
-       const turn=wrap(target.a-state.a)/2;
-       const range=Math.hypot(target.x-state.x,target.y-state.y);
-       for(const d of [range,l.low,l.high]){
-         for(const angle of [aim,turn,(aim+turn)/2,aim-.08,aim+.08]){
-           const move=D.plan(state,gear,d,angle);
-           const key=[gear,Math.round(move.distance*30),Math.round(move.offset*100)].join('/');
-           if(seen.has(key))continue;
-           seen.add(key);
-           let score=Infinity;
-           for(const goal of ahead){
-             const cost=error(move.end,goal)+.23*Math.abs(gear-goal.gear)-.68*(goal.length-position.length);
-             if(cost<score)score=cost;
-           }
-           options.push({move,score:score+.01*(move.tireCost+move.fuelCost)});
-         }
+   return {segments,bends,gates};
+ }
+
+ function project(road,p,next,origin,withSide=true){
+   let best=Infinity,position;
+   for(const {a,b,dx,dy,ds,change} of road.segments){
+     if(next!==null&&(a.next>next||b.next<next))continue;
+     if(origin!==undefined&&(b.length<origin-3||a.length>origin+11))continue;
+     const t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/(ds*ds),0,1);
+     const x=p.x-a.x-dx*t,y=p.y-a.y-dy*t;
+     const heading=a.a+change*t;
+     const angle=wrap(p.a-heading),s=a.length+t*ds;
+     const cost=x*x+y*y+.35*angle*angle;
+     if(cost>=best)continue;
+     best=cost;position={s,angle,side:withSide?y*Math.cos(heading)-x*Math.sin(heading):0,error:Math.sqrt(x*x+y*y)};
+   }
+   return position??(origin===undefined?project(road,p,null,undefined,withSide):project(road,p,next,undefined,withSide));
+ }
+
+ function preference(road,style,position,lane){
+   const {s}=position;
+   const startLane=lane*.94*clamp((8-s)/3,0,1);
+   const bend=road.bends.find(b=>b.end+.3>=s&&b.angle>.3);
+   if(!bend||bend.start>s+9)return startLane;
+   const phase=(s-bend.start)/(bend.end-bend.start);
+   if(phase<0)return startLane-bend.sign*style.wide*clamp(1+(s-bend.start)/5,0,1);
+   const apex=.42+style.turnIn*.25;
+   const weight=clamp(1-Math.abs(phase-apex)/.64,0,1);
+   return startLane+bend.sign*(style.inside*weight-style.wide*Math.max(0,1-phase*3));
+ }
+
+ // Coarse samples prune speculative moves. The selected move goes through Race.resolve.
+ function probe(plan,circuit,next,otherPaths,near){
+   const steps=Math.ceil(plan.distance*4);
+   let prev=plan.at(0),time=1;
+   for(let i=1;i<=steps;i++){
+     const t=i/steps,p=plan.at(t);
+     if(R.contact(p,circuit.props)||otherPaths.some(other=>near(p,other.end)))return;
+     if(R.crosses(prev,p,circuit.gates[next])&&++next===circuit.gates.length){
+       time=t;
+       break;
+     }
+     prev=p;
+   }
+   return {next,time,finished:next===circuit.gates.length};
+ }
+
+ function choices(grid,node,style,lane,gear,others,near){
+   const {circuit,road}=grid,{state,next,s}=node;
+   const options=[];
+   const limit=others.length?75:52;
+   const first=gear??Math.max(1,state.gear-1),last=gear??Math.min(6,state.gear+1);
+   for(let g=first;g<=last;g++){
+     const l=D.limits(state,g);
+     const distances=new Set([l.low,l.min,l.max,l.high,(l.min+l.max)/2,l.high-.5]);
+     for(const d of distances){
+       if(d<l.low||d>l.high)continue;
+       const wide=l.angle+Math.min(1,Math.max(0,state.tires-(Math.max(0,l.min-d)*10))/5)*7.5*rad;
+       const offsets=new Set([0,-wide,wide]);
+       for(let i=1;i<=5;i++){
+         offsets.add(-l.angle*i/5);
+         offsets.add(l.angle*i/5);
+       }
+       for(const angle of offsets){
+         const plan=D.plan(state,g,d,angle);
+         const end=plan.end;
+         if(R.contact(end,circuit.props))continue;
+         const rough=project(road,end,next,s,false);
+         const value=rough.s-.35*rough.error-.7*Math.abs(rough.angle)+.5*g;
+         options.push({plan,value});
        }
      }
    }
-   for(const {move} of options.sort((a,b)=>a.score-b.score).slice(0,40)){
-     const path=R.resolve(move,grid.circuit,next);
-     if(safe(path))return path;
+   options.sort((a,b)=>b.value-a.value);
+   const viable=[];
+   for(const {plan} of options){
+     if(viable.length>=limit)break;
+     const result=probe(plan,circuit,next,others,near);
+     if(!result)continue;
+     const p=project(road,plan.end,result.next,s);
+     const gap=Math.abs(p.side-preference(road,style,p,lane));
+     const alignment=Math.abs(p.angle);
+     const gain=p.s-s+8*(result.next-next);
+     const gate=circuit.gates[result.next];
+     const along=gate?(plan.end.x-gate.x)*gate.dx+(plan.end.y-gate.y)*gate.dy:0;
+     const missed=along>0&&p.s>road.gates[result.next]-3&&result.next===next;
+     const gateCost=missed?Math.min(3,along)*2:0;
+     const laneCost=lane&&p.s<8?Math.max(0,.68-lane*p.side)*2.5:0;
+     // Avoid parking directly in the natural continuation of a rival's move.
+     let trafficCost=0;
+     for(const other of others){
+       const q=other.end,dx=plan.end.x-q.x,dy=plan.end.y-q.y;
+       const forward=dx*Math.cos(q.a)+dy*Math.sin(q.a);
+       const lateral=Math.abs(dy*Math.cos(q.a)-dx*Math.sin(q.a));
+       if(forward>0&&forward<D.limits(q,Math.min(6,q.gear+1)).high+1&&
+          Math.cos(plan.end.a-q.a)>.72)trafficCost+=3*Math.max(0,.82-lateral);
+     }
+     const lineCost=trafficCost+laneCost+gateCost+.4*gap+.7*Math.max(0,p.error-1.6)+.68*alignment;
+     const cost=lineCost+.018*plan.fuelCost+.023*plan.tireCost;
+     const total=node.total+.32*gain-cost;
+     const score=result.finished
+       ?1000-(node.level+result.time)*20+total*.1
+       :p.s+8*result.next+total+(.34+style.exitGear)*plan.end.gear-1.6*alignment-.25*gap;
+     viable.push({state:plan.end,next:result.next,s:p.s,total,score,
+       first:node.first??plan,level:node.level+1,finished:result.finished});
+   }
+   return viable;
+ }
+
+ function shortlist(options){
+   const cells=new Set(),best=[];
+   for(const option of options.sort((a,b)=>b.score-a.score)){
+     const {x,y,a,gear}=option.state;
+     const key=[Math.round(x*1.5),Math.round(y*1.5),Math.round(wrap(a)*6),gear,option.next].join('/');
+     if(cells.has(key))continue;
+     cells.add(key);
+     best.push(option);
+     if(best.length===width)break;
+   }
+   return best;
+ }
+
+ function steer(grid,car,others,contact,near,gear){
+   const style=styles[car.id-1],{state,next}=car;
+   const s=project(grid.road,state,next).s;
+   const node={state,next,s,total:0,level:0};
+   const roots=choices(grid,node,style,car.lane,gear,others,near);
+   let beam=shortlist(roots),last=beam;
+   for(let level=1;level<depth&&beam.length&&!beam[0].finished;level++){
+     beam=shortlist(beam.flatMap(option=>option.finished?[option]:choices(grid,option,style,car.lane,null,[],near)));
+     if(beam.length)last=beam;
+   }
+   const seen=new Set();
+   for(const {first} of [...last,...roots]){
+     if(seen.has(first))continue;
+     seen.add(first);
+     const path=R.resolve(first,grid.circuit,next);
+     if(!path.hit&&!path.missedCurb&&others.every(other=>contact(path,other)===Infinity))return path;
    }
  }
- return {recording,steer};
+ return {road,steer};
 })();
 if(typeof module!=='undefined')module.exports=LapAI;

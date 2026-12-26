@@ -2,6 +2,7 @@ function buildBed(k) {
   const { T, root, box, ball, rod, group, wood, mat, tex } = k;
   const bed = group(root);
   bed.name = 'Letto e tessili';
+  const supports = [];
   const oak = wood(0xba864e);
   const darkOak = wood(0x9a683b);
   const weave = tex(1024, 1024, (ctx, w, h) => {
@@ -51,8 +52,10 @@ function buildBed(k) {
   const piping = mat(0xaa8e60);
 
   for (const x of [10, 95]) {
-    rod(bed, [x + (x < 50 ? 1 : -1), 9, 0], [x, 11, 89], 1.65, oak, 2.4);
-    rod(bed, [x + (x < 50 ? 1 : -1), 202, 0], [x, 200, 30], 1.35, oak, 2.5);
+    supports.push(
+      rod(bed, [x + (x < 50 ? 1 : -1), 9, 0], [x, 11, 89], 1.65, oak, 2.4),
+      rod(bed, [x + (x < 50 ? 1 : -1), 202, 0], [x, 200, 30], 1.35, oak, 2.5)
+    );
     box(bed, x, 105, 25, 4.7, 192, 13, oak, 1);
   }
   box(bed, 52.5, 202, 25, 89, 5, 13, oak, 1);
@@ -217,4 +220,5 @@ function buildBed(k) {
   rug.position.set(98, 142, 0.48);
   rug.receiveShadow = true;
   bed.add(rug);
+  k.occluder(bed,[...supports,basket,rug]);
 }

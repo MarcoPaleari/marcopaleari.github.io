@@ -1,6 +1,7 @@
 // A perimeter lap in centimetres, with one movable landmark at each main bend.
 const Perimetro=(()=>{
  const base=typeof module==='undefined'?Bedroom:require('./track');
+ const W=typeof module==='undefined'?World:require('../world');
  const {unit,startX,startY}=base;
  const rad=Math.PI/180;
  const x=cm=>(cm-startX)/unit,y=cm=>(cm-startY)/unit;
@@ -59,14 +60,15 @@ const Perimetro=(()=>{
    ['box',67,296,45,33,225,'Scatola'],
    ['book',80,253,29,22,315,'Quaderno']
  ];
- const gates=landmarks.map(([,cx,cy,w,h,angle,name])=>({
-   x:x(cx),y:y(cy),dx:Math.cos(angle*rad),dy:Math.sin(angle*rad),turn:1,name,
-   clearance:Math.hypot(w,h)/(2*unit)
- }));
+ const obstacles=landmarks.map(([type,cx,cy,w,h])=>({type,x:x(cx),y:y(cy),w:w/unit,h:h/unit}));
+ const gates=landmarks.map(([,cx,cy,,,angle,name],i)=>{
+   const dx=Math.cos(angle*rad),dy=Math.sin(angle*rad);
+   return {x:x(cx),y:y(cy),dx,dy,turn:1,name,curb:W.cornerCurb(obstacles[i],dx,dy,unit)};
+ });
  return {...base,name:'Perimetro',lineAI,line,arrows,
    gates:[...gates,base.gates.at(-1)],
    props:[
-     ...landmarks.map(([type,cx,cy,w,h])=>({type,x:x(cx),y:y(cy),w:w/unit,h:h/unit})),
+     ...obstacles,
      ...base.props.filter(({type})=>!landmarks.some(([landmark])=>type===landmark))
    ]
  };
