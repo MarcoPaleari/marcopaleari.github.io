@@ -1,7 +1,8 @@
-// Room coordinates are centimetres. The driving engine uses 25 cm car lengths.
+// Room coordinates are centimetres. Each driving unit is one car length.
 const Bedroom=(()=>{
- const x=cm=>(cm-200)/25,y=cm=>(cm-157)/25;
- const rect=(type,cx,cy,w,h)=>({type,x:x(cx),y:y(cy),w:w/25,h:h/25});
+ const unit=12.5,startX=200,startY=157;
+ const x=cm=>(cm-startX)/unit,y=cm=>(cm-startY)/unit;
+ const rect=(type,cx,cy,w,h)=>({type,x:x(cx),y:y(cy),w:w/unit,h:h/unit});
  const landmarks=[
    ['stack',291,202,32,24,45,'Pila di libri'],
    ['ball',286,264,23,23,135,'Palla'],
@@ -19,12 +20,14 @@ const Bedroom=(()=>{
  const rad=Math.PI/180;
  const gates=landmarks.map(([,cx,cy,w,h,angle,name])=>({
    x:x(cx),y:y(cy),dx:Math.cos(angle*rad),dy:Math.sin(angle*rad),turn:1,name,
-   clearance:Math.hypot(w,h)/50
+   clearance:Math.hypot(w,h)/(2*unit)
  }));
- gates.push({x:0,y:0,dx:1,dy:0,width:3.1});
- const line='M0 0 H3.96 A1.24 1.24 0 0 1 5.2 1.24 V4.88 A1.24 1.24 0 0 1 3.96 6.12 H-1.64 A1.24 1.24 0 0 1 -2.88 4.88 V1.24 A1.24 1.24 0 0 1 -1.64 0 Z';
+ gates.push({x:0,y:0,dx:1,dy:0,width:77.5/unit});
+ const radius=r/unit;
+ const line=`M0 0 H${x(299)} A${radius} ${radius} 0 0 1 ${x(330)} ${y(188)} V${y(279)} A${radius} ${radius} 0 0 1 ${x(299)} ${y(310)} H${x(159)} A${radius} ${radius} 0 0 1 ${x(128)} ${y(279)} V${y(188)} A${radius} ${radius} 0 0 1 ${x(159)} 0 Z`;
  return {
    name:'Cameretta',
+   unit,startX,startY,
    bounds:[x(0),x(380),y(0),y(352)],
    lineAI:anchors.map(([cx,cy,angle,gear])=>[x(cx),y(cy),angle,gear]),
    line,

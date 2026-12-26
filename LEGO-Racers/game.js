@@ -100,9 +100,16 @@ function fit(){
    const a=heading+l.wide*(i/20-1),x=l.high*Math.cos(a),y=l.high*Math.sin(a)*tilt;
    left=Math.min(x,left);rightmost=Math.max(x,rightmost);up=Math.min(y,up);down=Math.max(y,down);
  }
- autoScale=Math.max(10,Math.min(220,(right-42)/(rightmost-left),(bottom-top-32)/(down-up)));
- autoOrigin=[right/2-autoScale*(left+rightmost)/2,(top+bottom-autoScale*(up+down))/2];
- if(room3D?.frameFloor){
+ const startFrame=state.gear===0&&room3D?.startFrame;
+ if(startFrame){
+   autoScale=Math.max(20,Math.min(right/startFrame.width,(bottom-top)/startFrame.depth));
+   autoOrigin=[right/2,(top+bottom)/2-autoScale*tilt*startFrame.depthOffset];
+ }else{
+   const maxScale=room3D?.startFrame?110:220;
+   autoScale=Math.max(10,Math.min(maxScale,(right-42)/(rightmost-left),(bottom-top-32)/(down-up)));
+   autoOrigin=[right/2-autoScale*(left+rightmost)/2,(top+bottom-autoScale*(up+down))/2];
+ }
+ if(room3D?.frameFloor&&!startFrame){
    const edge=(circuit.bounds[3]-state.y)*tilt/Math.cos(viewAngle);
    const needed=bottom-autoOrigin[1]-autoScale*edge;
    const spare=bottom-16-autoOrigin[1]-autoScale*down;

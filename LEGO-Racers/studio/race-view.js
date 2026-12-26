@@ -1,21 +1,24 @@
 'use strict';
 // Track units are car lengths. Only the renderer works in centimetres.
 function makeRoom3D(stage){
- const unit=25,X=x=>200+x*unit,Y=y=>157+y*unit;
+ const {unit,startX,startY}=Bedroom;
+ const X=x=>startX+x*unit,Y=y=>startY+y*unit;
+ const roomWidth=380,roomDepth=352,pixelsPerCm=3;
  const loading=document.querySelector('#loading');
  let draw,latest;
  const paint=document.createElement('canvas'),ink=paint.getContext('2d');
- paint.width=1140;paint.height=1056;
+ paint.width=roomWidth*pixelsPerCm;paint.height=roomDepth*pixelsPerCm;
  const map=new THREE.CanvasTexture(paint);
  map.colorSpace=THREE.SRGBColorSpace;map.flipY=false;
- let lastMarkings;
+ let lastMarkings,lastCircuit;
  function markings(next,wake){
-   const key=[turn,next,locked,!!wake,finished].join('/');
-   if(key===lastMarkings)return;
-   lastMarkings=key;
+   const key=[turn,next,locked,wake?scale:0,finished].join('/');
+   if(circuit===lastCircuit&&key===lastMarkings)return;
+   lastCircuit=circuit;lastMarkings=key;
    ink.setTransform(1,0,0,1,0,0);ink.clearRect(0,0,paint.width,paint.height);
-   ink.setTransform(75,0,0,75,600,471);
-   chalk(ink);drawCourse(ink,next,75);
+   const density=unit*pixelsPerCm;
+   ink.setTransform(density,0,0,density,startX*pixelsPerCm,startY*pixelsPerCm);
+   chalk(ink);drawCourse(ink,next,density);
    if(wake)wake(ink);
    map.needsUpdate=true;
  }
@@ -65,9 +68,9 @@ function makeRoom3D(stage){
        }
      }
    }
-   const marks=new T.Mesh(new T.PlaneGeometry(380,352),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
-   marks.position.set(190,176,.51);marks.renderOrder=-1;root.add(marks);
-   box(root,190,353,1.5,380,2,3,0xba8856,.5);
+   const marks=new T.Mesh(new T.PlaneGeometry(roomWidth,roomDepth),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
+   marks.position.set(roomWidth/2,roomDepth/2,.51);marks.renderOrder=-1;root.add(marks);
+   box(root,roomWidth/2,roomDepth+1,1.5,roomWidth,2,3,0xba8856,.5);
  }
  function create(k,scene,renderer){
    const {T,root}=k,cam=new T.OrthographicCamera(-1,1,1,-1,.1,1800);
@@ -84,7 +87,7 @@ function makeRoom3D(stage){
          body.material=body.material.clone();body.material.transparent=true;
          body.material.opacity=.29;body.material.depthWrite=false;body.material.forceSinglePass=true;
        }else{
-         const shadow=new T.Mesh(new T.PlaneGeometry(34,17),new T.MeshBasicMaterial({map:k.contactMap,transparent:true,color:0x160c08,opacity:.93,depthWrite:false}));
+         const shadow=new T.Mesh(new T.PlaneGeometry(unit*1.36,unit*.68),new T.MeshBasicMaterial({map:k.contactMap,transparent:true,color:0x160c08,opacity:.93,depthWrite:false}));
          shadow.position.z=.14;car.add(shadow);
        }
        car.add(body);garage.set(key,car);
@@ -111,5 +114,7 @@ function makeRoom3D(stage){
  buildStudio(stage,{furnish,create}).then(fn=>{
    draw=fn;draw(latest);loading.remove();
  }).catch(e=>{loading.textContent='Impossibile caricare la cameretta 3D. Ricarica la pagina.';console.error(e)});
- return {tracks:[Bedroom],markings,frameFloor:true,angle:-.22,tilt:.79,draw(data){latest=data;if(draw)draw(data)}};
+ return {tracks:[Bedroom,Incrocio],markings,frameFloor:true,angle:-.22,tilt:.79,
+   startFrame:{width:300/unit,depth:225/unit,depthOffset:54/unit},
+   draw(data){latest=data;if(draw)draw(data)}};
 }

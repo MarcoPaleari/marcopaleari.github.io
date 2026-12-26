@@ -2,10 +2,14 @@
 <html lang="it">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>LEGO Racers · Gara a tre</title>
+<title>Cameretta · Gara a tre</title>
 <link rel="author" href="T1-CREDITS.md">
 <link rel="icon" href="car.svg">
 <link rel="stylesheet" href="style.css?v=15">
+<style>
+#loading{position:fixed;inset:0;display:grid;place-items:center;z-index:5;background:#2c2420;color:#ffdfac}
+</style>
+<div id="loading" role="status">Cameretta · Preparo la griglia…</div>
 <main>
 <canvas aria-label="Trascina il bersaglio per scegliere la traiettoria"></canvas>
 <header><select id="track" aria-label="Circuito"></select><select id="vehicle" aria-label="Veicolo"></select><span id="turn"></span></header>
@@ -28,6 +32,8 @@
 </footer>
 </main>
 <script src="vendor/three.min.js"></script><script src="vendor/rounded.js"></script>
-<script src="world.js?v=18"></script><script src="shells.js"></script><script src="toys3d.js"></script><script src="scene.js?v=18"></script>
-<script src="engine.js?v=13"></script><script src="model.js?v=12"></script><script src="monoposto.js"></script><script src="t1.js"></script><script src="vehicles.js?v=9"></script><script src="circuit.js?v=18"></script><script src="eight.js?v=18"></script><script src="race.js?v=17"></script><script src="grid.js?v=18"></script><script src="props.js?v=17"></script><script src="room.js"></script><script src="course-view.js?v=18"></script><script src="map.js?v=17"></script><script src="samples.js"></script><script src="audio-config.js?v=12"></script><script src="sound.js?v=15"></script><script src="game.js?v=18"></script>
+<script src="world.js?v=18"></script><script src="shells.js"></script><script src="toys3d.js"></script><script src="studio/bed.js"></script><script src="studio/desk.js"></script><script src="studio/shelf.js"></script>
+<script src="studio/room.js?v=3"></script><script src="studio/view.js?v=3"></script>
+<script src="studio/track.js?v=2"></script><script src="studio/incrocio.js?v=1"></script><script src="studio/race-view.js?v=2"></script>
+<script src="engine.js?v=13"></script><script src="model.js?v=12"></script><script src="monoposto.js"></script><script src="t1.js"></script><script src="vehicles.js?v=9"></script><script src="race.js?v=17"></script><script src="grid.js?v=18"></script><script src="props.js?v=17"></script><script src="room.js"></script><script src="course-view.js?v=19"></script><script src="map.js?v=17"></script><script src="samples.js"></script><script src="audio-config.js?v=12"></script><script src="sound.js?v=15"></script><script src="game.js?v=20"></script>
 </html>
