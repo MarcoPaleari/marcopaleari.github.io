@@ -3,7 +3,7 @@ function buildRoom(k){
  const trim=0xfff0d9,sage=0x9ca78a,ivory=0xefdcc3;
  floor.wrapS=floor.wrapT=T.RepeatWrapping;floor.repeat.set(3.2,2);
  const boards=new T.MeshStandardMaterial({map:floor,bumpMap:floor,bumpScale:.18,roughness:.48});
- box(root,250,176,-1.55,500,352,3,boards);
+ box(root,250,176,-1.5,500,352,3,boards);
  function wall(x,y,w,d,h=235){
    box(root,x,y,43,w,d,86,sage);
    box(root,x,y,(h+86)/2,w,d,h-86,ivory);
@@ -101,12 +101,27 @@ function buildRoom(k){
    [232,34,76.12,146,64,.18],[128,23,59.32,54,49,.24],[53,77,51,39,22,.45]])shade(...args);
  for(const x of [-18.3,18.3])for(const y of [-15.6,15.6])shade(232+x*.971+y*.238,94+y*.971-x*.238,.09,12,10,.8);
  const ramp=group(root,111,250);ramp.rotation.z=-.22;
+ const cover=.23,pages=2,bookHeight=pages+2*cover,edge=14;
+ let upper;
  for(const i of [0,1]){
-   const b=group(ramp,0,0,i*2.35);b.rotation.z=i*.22;
-   box(b,0,0,1.15,27,19,2,0xfbeac8,.15);
-   for(const z of [.12,2.25])box(b,0,0,z,28,20,.23,i?0x296675:0xb96340,.08);
+   const b=group(ramp,0,0,i*bookHeight);b.rotation.z=i*.22;
+   box(b,0,0,bookHeight/2,27,19,pages,0xfbeac8,.15);
+   for(const z of [cover/2,bookHeight-cover/2])box(b,0,0,z,edge*2,20,cover,i?0x296675:0xb96340,.08);
+   upper=b;
  }
- box(ramp,22,0,2.67,27,17,.47,0xbf884b,.12).rotation.y=.18;
+ // Fold a single sheet at the top notebook's edge, in its local frame.
+ const profile=new T.Shape(),end=35.5,thickness=.47;
+ profile.moveTo(edge-5.5,bookHeight);
+ profile.lineTo(edge,bookHeight);
+ profile.lineTo(end,-bookHeight);
+ profile.lineTo(end,-bookHeight+.08);
+ profile.lineTo(end-1.6,-bookHeight+1.6*2*bookHeight/(end-edge)+thickness);
+ profile.lineTo(edge,bookHeight+thickness);
+ profile.lineTo(edge-5.5,bookHeight+thickness);
+ profile.closePath();
+ const sheet=new T.ExtrudeGeometry(profile,{depth:17,bevelEnabled:false});
+ sheet.rotateX(Math.PI/2);sheet.translate(0,8.5,0);
+ upper.add(new T.Mesh(sheet,mat(0xbf884b)));
  for(const [x,y,c] of [[121,272,0x1265b8],[118,276,0xffb915],[126,274,0xd93319]]){
    box(root,x,y,.55,3.2,1.6,1,c,.08);
    for(let a=0;a<4;a++)for(const b of [-.4,.4])rod(root,[x+a*.8-1.2,y+b,1],[x+a*.8-1.2,y+b,1.24],.25,c);
