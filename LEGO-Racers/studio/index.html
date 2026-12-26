@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cameretta · Studio 01</title>
+<style>
+html,body{margin:0;background:#302724;color:ivory;font:15px system-ui;overflow:hidden}
+canvas{display:block;touch-action:none;width:100vw;height:100dvh;cursor:grab}canvas:active{cursor:grabbing}
+button{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));right:18px;border:1px solid #fff9;border-radius:50%;width:46px;height:46px;background:#241d18bd;color:#fff;font-size:26px;cursor:pointer}
+output{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
+body:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 52% 45%,transparent 42%,#3015073d 110%)}
+</style>
+<canvas aria-label="Cameretta tridimensionale. Trascina per spostarti, usa due dita o la rotella per lo zoom."></canvas>
+<output>Preparo la stanza…</output><button aria-label="Ripristina inquadratura" title="Ripristina inquadratura">⌖</button>
+<script src="../vendor/three.min.js"></script><script src="../vendor/rounded.js"></script>
+<script src="../shells.js"></script><script src="bed.js"></script><script src="desk.js"></script><script src="shelf.js"></script>
+<script src="room.js"></script><script src="view.js"></script></html>
