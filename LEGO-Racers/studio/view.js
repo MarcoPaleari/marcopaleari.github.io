@@ -1,6 +1,6 @@
 'use strict';
-const T=THREE,canvas=document.querySelector('canvas'),notice=document.querySelector('output');
-async function start(){
+async function buildStudio(canvas,race){
+ const T=THREE,notice=document.querySelector('output');
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'});
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  renderer.shadowMap.autoUpdate=false;
@@ -48,9 +48,9 @@ async function start(){
    m.position.addScaledVector(v,.5);m.scale.set(r,v.length(),r);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.normalize());return m;
  }
  const loader=new T.TextureLoader();
- const [floor,art]=await Promise.all(['../floor.png','art.png'].map(f=>loader.loadAsync(f)));
+ const [floor,art]=await Promise.all((race?['floor.png','studio/art.png']:['../floor.png','art.png']).map(f=>loader.loadAsync(f)));
  for(const map of [floor,art]){map.colorSpace=T.SRGBColorSpace;map.anisotropy=4}
- const k={T,root,box,ball,rod,group,wood,mat,tex,floor,art};
+ const k={T,root,box,ball,rod,group,wood,mat,tex,floor,art,race};
  buildRoom(k);buildBed(k);buildDesk(k);buildShelf(k);
  root.traverse(o=>{if(o.isMesh){o.castShadow=!o.userData.noShadow&&!o.material.transparent;o.receiveShadow=true}});
  // Batch static copies of matching geometry and material in room coordinates.
@@ -78,6 +78,10 @@ async function start(){
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.14;sun.shadow.bias=-.00015;scene.add(sun,sun.target);
  for(const [x,y,z] of [[129,-22,82],[278,-28,103]]){
    const lamp=new T.PointLight(0xffb05b,1350,75,2);lamp.position.set(x,y,z);scene.add(lamp);
+ }
+ if(race){
+   renderer.shadowMap.needsUpdate=true;
+   return race.create(k,scene,renderer);
  }
  const pointers=new Map(),focus=new T.Vector3();let zoom=1,dirty=false;
  function draw(){dirty=false;renderer.render(scene,camera)}
@@ -120,4 +124,6 @@ async function start(){
  renderer.shadowMap.needsUpdate=true;resize();reset();draw();notice.hidden=true;
  console.info('Studio',renderer.info.render.calls,renderer.info.render.triangles);
 }
-start().catch(e=>{notice.textContent='Scena non disponibile. Controlla che WebGL sia attivo.';console.error(e)});
+if(document.querySelector('output'))buildStudio(document.querySelector('canvas')).catch(e=>{
+ document.querySelector('output').textContent='Scena non disponibile. Controlla che WebGL sia attivo.';console.error(e)
+});

@@ -14,7 +14,7 @@ function buildRoom(k){
  wall(234,-5,164,10,87);box(root,234,-5,220,164,10,30,ivory);
  wall(385,89,10,178);wall(385,306,10,74);wall(496,176,8,352);
  for(const y of [177,270])box(root,381,y,104,15,7,208,trim,.65);
- const door=group(root,384,268);door.rotation.z=-2.98;
+ const door=group(root,384,268);door.rotation.z=k.race?Math.PI/2:-2.98;
  box(door,-42,0,101,84,4,202,trim,.7);
  for(const z of [49,147])for(const x of [-21,-63]){
    box(door,x,-2,z,32,1,80,0xe4ccab,.6);
@@ -97,9 +97,11 @@ function buildRoom(k){
    m.position.set(x,y,z);m.rotation.z=a;root.add(m);
  }
  for(const args of [[49,108,.56,169,306,.75],[53,190,.57,107,49,.55],[131,24,.13,90,90,.74],
-   [232,29,.11,229,118,.57],[229,96,.12,80,74,.38],[361,92,.14,75,208,.72],[111,250,.1,49,32,.65],
+   [232,29,.11,229,118,.57],[229,96,.12,80,74,.38],[361,92,.14,75,208,.72],
    [232,34,76.12,146,64,.18],[128,23,59.32,54,49,.24],[53,77,51,39,22,.45]])shade(...args);
  for(const x of [-18.3,18.3])for(const y of [-15.6,15.6])shade(232+x*.971+y*.238,94+y*.971-x*.238,.09,12,10,.8);
+ if(k.race){k.race.furnish(k,shade,ao);return}
+ shade(111,250,.1,49,32,.65);
  const ramp=group(root,111,250);ramp.rotation.z=-.22;
  const cover=.23,pages=2,bookHeight=pages+2*cover,edge=14;
  let upper;
@@ -127,17 +129,22 @@ function buildRoom(k){
    for(let a=0;a<4;a++)for(const b of [-.4,.4])rod(root,[x+a*.8-1.2,y+b,1],[x+a*.8-1.2,y+b,1.24],.25,c);
  }
  for(const [name,x,y,a,s] of [['monoposto',212,240,-.42,25],['t1',282,187,.36,28]]){
+   const body=studioCar(T,name,s);
+   body.position.set(x,y,-body.geometry.boundingBox.min.z);body.rotation.z=a;root.add(body);
+   shade(x,y,.06,s*1.42,s*.8,.79,a);shade(x,y,.08,s*1.07,s*.55,.84,a);
+ }
+}
+function studioCar(T,name,s,tint=false){
    const raw=atob(CarShells[name]),data=new DataView(Uint8Array.from(raw,c=>c.charCodeAt(0)).buffer);
    const count=raw.length/21,pos=new Float32Array(count*9),colors=new Float32Array(count*9),color=new T.Color();
    for(let i=0;i<count;i++){
      const p=i*21;
      color.setRGB(data.getUint8(p+18)/255,data.getUint8(p+19)/255,data.getUint8(p+20)/255,T.SRGBColorSpace);
+     if(tint&&(name==='monoposto'?color.r>.16&&color.g<.08&&color.b<.08:color.g>.25&&color.r<.05))color.setHex(0x9a37cd);
      for(let j=0;j<9;j++)pos[i*9+j]=data.getInt16(p+2*j,true)*.001*s;
      for(let j=0;j<3;j++)color.toArray(colors,9*i+3*j);
    }
    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('color',new T.BufferAttribute(colors,3));geo.computeBoundingBox();
    const body=new T.Mesh(geo,new T.MeshStandardMaterial({flatShading:true,side:T.DoubleSide,vertexColors:true,roughness:.43}));
-   body.position.set(x,y,-geo.boundingBox.min.z);body.rotation.z=a;root.add(body);
-   shade(x,y,.06,s*1.42,s*.8,.79,a);shade(x,y,.08,s*1.07,s*.55,.84,a);
- }
+   return body;
 }

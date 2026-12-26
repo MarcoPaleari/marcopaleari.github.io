@@ -11,7 +11,7 @@ try{
 }catch(error){console.warn('Vista 3D non disponibile',error)}
 const floor=new Image(),  pi=Math.PI;
 floor.src='floor.png';
-const tracks=[Circuit,Eight];
+const tracks=room3D?.tracks||[Circuit,Eight];
 let circuit=tracks[0],grid,paths,locked=false,moving=null;
 const position=()=>Grid.rank(grid).findIndex(c=>c.id===0)+1;
 const rivalColors=['','#64e9ff','#eb9dff'];
@@ -51,12 +51,12 @@ const buttons=Array.from({length:6},(_,i)=>{
  b.onclick=()=>{select(i+1);Sfx.gear(gear)}; $('#gears').append(b);return b;
 });
 function dial(id,label,value,cost){
- const v=percent(Math.max(0,value-cost));
+ const remaining=Math.max(0,value-cost),v=percent(remaining);
  let html='<circle r="48" fill="#22252a" stroke="#f0eadc" stroke-width="4"/>';
  for(let i=0;i<=20;i++)html+='<path transform="rotate('+(i*12-120)+')" d="M0 -43V-'+(i%5?39:34)+'" stroke="'+(i<5?'#ff5743':'#fff6dc')+'" stroke-width="'+(i%5?1:2.5)+'"/>';
  const needle=(n,color)=>'<path d="M-2 6 L0 -40 L2 6Z" fill="'+color+'" transform="rotate('+(n*2.4-120)+')"/>';
  if(cost>1e-8)html+=needle(value,'#ffffff90');
- html+=needle(v,'#ff553a')+'<circle r="5" fill="#ddd4c1"/>';
+ html+=needle(remaining,'#ff553a')+'<circle r="5" fill="#ddd4c1"/>';
  $(id).innerHTML='<svg viewBox="-51 -51 102 102">'+html+'<g text-anchor="middle" fill="'+(cost>1e-8?'#ffcf43':'white')+'"><text y="20" font-size="16">'+v+'%</text><text y="32" font-size="9">'+label+'</text></g></svg>';
 }
 function update(){
@@ -66,7 +66,7 @@ function update(){
  $('#go').disabled=playing||finished;$('#reset').disabled=playing;
  dial('#fuel','BENZINA',state.fuel,plan.fuelCost);
  dial('#tires','GOMME',state.tires,plan.tireCost);
- vehiclePicker.disabled=locked||playing||turn>1;picker.disabled=$('#map').disabled=playing;
+ vehiclePicker.disabled=locked||playing||turn>1;picker.disabled=tracks.length===1||playing;$('#map').disabled=playing;
  const costs=[];
  if(plan.fuelCost>1e-8)costs.push('Turbo −'+percent(plan.fuelCost)+'%');
  if(plan.tireCost>1e-8)costs.push('Gomme −'+percent(plan.tireCost)+'%');
@@ -83,7 +83,9 @@ function restart(){
  clearGesture();
  Sfx.reset();locked=false;moving=null;pose=null;next=0;finished=false;notice='';$('#result').hidden=true;grid=Grid.start(circuit);Grid.prepare(grid);paths=[];state=grid.cars[0].state;turn=1;track=[];manual=false;select(1);
 }
-const tilt=.68;let viewAngle=innerHeight>innerWidth ? -1.2 : -.48;
+const tilt=room3D?.tilt??.68;
+const cameraAngle=()=>room3D?.angle??(innerHeight>innerWidth?-1.2:-.48);
+let viewAngle=cameraAngle();
 let recoveryPhase=0,progress=0,manual=false,scroll=[0,0],autoOrigin,autoScale,pose;
 function fit(){
  const l=Drive.limits(state,gear),w=innerWidth;
@@ -100,6 +102,12 @@ function fit(){
  }
  autoScale=Math.max(10,Math.min(220,(right-42)/(rightmost-left),(bottom-top-32)/(down-up)));
  autoOrigin=[right/2-autoScale*(left+rightmost)/2,(top+bottom-autoScale*(up+down))/2];
+ if(room3D?.frameFloor){
+   const edge=(circuit.bounds[3]-state.y)*tilt/Math.cos(viewAngle);
+   const needed=bottom-autoOrigin[1]-autoScale*edge;
+   const spare=bottom-16-autoOrigin[1]-autoScale*down;
+   autoOrigin[1]+=Math.max(0,Math.min(needed,spare));
+ }
  if(!manual){scale=autoScale;origin=autoOrigin.slice()}
  else origin=[w/2+scroll[0],(top+bottom)/2+scroll[1]];
 }
@@ -181,7 +189,7 @@ function drawCars(p){
    ctx.beginPath();ctx.moveTo(-6,-7);ctx.lineTo(6,-7);ctx.lineTo(0,0);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
  }
 }
-function drawWake(){
+function drawWake(ctx){
  for(const car of grid.cars.slice(1)){
    if(car.finish!==null&&!(locked&&grid.cars[0].tow===car.id))continue;
    const q=locked?car.start:car.state,active=grid.cars[0].tow===car.id;
@@ -196,11 +204,7 @@ function drawWake(){
    ctx.restore();
  }
 }
-function render(){
- const w=innerWidth,h=innerHeight,dpr=Math.min(devicePixelRatio,2);
- if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
- canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}
- const p=pose||state;
+function drawFloor(p,w,h,dpr){
  if(room3D){
    if(ground.width!==canvas.width||ground.height!==canvas.height){ground.width=canvas.width;ground.height=canvas.height}
    ctx=ground.getContext('2d');
@@ -217,7 +221,7 @@ function render(){
  }
  if(circuit===Circuit)playRug(ctx);
  chalk(ctx);drawCourse(ctx,next,scale);
- if(!playing&&!finished)drawWake();
+ if(!playing&&!finished)drawWake(ctx);
  ctx.strokeStyle='#49231366';ctx.lineWidth=.05;
  for(const side of [-.18,.18]){
  ctx.beginPath();
@@ -232,6 +236,17 @@ function render(){
  const light=ctx.createRadialGradient(w*.45,h*.37,0,w*.45,h*.37,Math.max(w,h)*.73);
  light.addColorStop(0,'#fff7c91a');light.addColorStop(1,'#37140497');
  ctx.fillStyle=light;ctx.fillRect(0,0,w,h);
+}
+function render(){
+ const w=innerWidth,h=innerHeight,dpr=Math.min(devicePixelRatio,2);
+ if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
+ canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}
+ const p=pose||state;
+ if(room3D?.markings){
+   room3D.markings(next,playing||finished?null:drawWake);
+ }else{
+   drawFloor(p,w,h,dpr);
+ }
 
  if(room3D){
    ctx=hud;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
@@ -451,7 +466,7 @@ $('#go').onclick=()=>{
 };
 function resizeView(){
  clearGesture();
- const angle=innerHeight>innerWidth?-1.2:-.48;
+ const angle=cameraAngle();
  if(angle!==viewAngle){manual=false;viewAngle=angle}
  if(mapDialog.open)overview(state,next);
  if(!playing){fit();render()}

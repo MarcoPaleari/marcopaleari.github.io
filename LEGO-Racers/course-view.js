@@ -29,6 +29,7 @@ function drawCourse(ctx,next,scale){
    const color=i===next?'#ffdc37':i<next?'#99ecca':'#fff9e2';
    const g=circuit.gates[i];
    if(g.turn){
+     if(g.clearance)ctx.translate(0,-g.turn*g.clearance);
      drawCorner(ctx,g,color,scale);
      ctx.restore();return;
    }
