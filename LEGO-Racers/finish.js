@@ -123,6 +123,10 @@ const Finish=(()=>{
    function stop(id,t){
      const car=grid.cars[id],path=paths[id];
      if(path.finished)t=Math.max(0,Math.min(t,path.time-1e-8));
+     if(path.flightStart!==undefined){
+       paths[id]=G.stop(path,t,car,grid.circuit,grid.laps);
+       return;
+     }
      const plan=D.plan(car.state,path.gear,path.distance,path.offset);
      const prefix=R.resolve(plan,grid.circuit,car.next,{...lapOf(grid,car),until:t});
      paths[id]={...prefix,end:{...prefix.end,gear:1},hit:true,impact:'car',
@@ -140,8 +144,12 @@ const Finish=(()=>{
      if(!events.length)break;
      const time=Math.min(...events.map(event=>event.time));
      const stops=new Map();
-     for(const {a,b,safe} of events.filter(event=>event.time<=time+1e-7)){
-       for(const id of [a,b])if(moving(paths[id],safe))stops.set(id,Math.min(stops.get(id)??1,safe));
+     for(const event of events.filter(event=>event.time<=time+1e-7)){
+       const {a,b,safe}=event;
+       const launching=[a,b].filter(id=>paths[id].flightStart<=event.time);
+       for(const id of launching.length?launching:[a,b]){
+         if(moving(paths[id],safe))stops.set(id,Math.min(stops.get(id)??1,safe));
+       }
      }
      for(const [id,safe] of stops)stop(id,safe);
      from=time;
@@ -171,7 +179,7 @@ const Finish=(()=>{
      let safe=true,prev=path.end;
      for(let i=1;i<=16;i++){
        const q=recoveryAt(i/16);
-       if(R.contact(q,grid.circuit.props)||ids.some(other=>other!==id&&!paths[other].finished&&
+       if(R.contact(q,grid.circuit)||ids.some(other=>other!==id&&!paths[other].finished&&
            G.near(q,paths[other].end))||grid.circuit.gates.some(g=>R.crosses(prev,q,g)||R.crosses(q,prev,g))){
          safe=false;break;
        }

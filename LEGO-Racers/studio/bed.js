@@ -2,6 +2,7 @@ function buildBed(k) {
   const { T, root, box, ball, rod, group, wood, mat, tex } = k;
   const bed = group(root);
   bed.name = 'Letto e tessili';
+  bed.userData.raisedFurniture = true;
   const supports = [];
   const oak = wood(0xba864e);
   const darkOak = wood(0x9a683b);
@@ -88,11 +89,12 @@ function buildBed(k) {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     bed.add(mesh);
+    return mesh;
   }
 
   function pillow(name, cx, cy, cz, width, height, pitch, thickness, material) {
     for (const side of [1, -1]) {
-      surface(name, 34, 26, (u, v) => {
+      const mesh = surface(name, 34, 26, (u, v) => {
         const a = 2 * u - 1, b = 2 * v - 1;
         const puff = thickness * Math.pow(Math.max(0, (1 - a * a) * (1 - b * b)), 0.38);
         const ridge = 0.32 * Math.sin(22 * a + 13 * b) * (1 - puff / thickness);
@@ -102,6 +104,7 @@ function buildBed(k) {
           cy + length * Math.cos(pitch) + depth * Math.sin(pitch),
           cz - length * Math.sin(pitch) + depth * Math.cos(pitch)];
       }, material);
+      if(k.race)k.variant(mesh, (o,elevated)=>{o.visible=!elevated});
     }
   }
   pillow('Guanciale a righe', 53, 26, 63, 76, 46, 1.0, 6.7, quilt);
@@ -119,7 +122,7 @@ function buildBed(k) {
       48 + roll + 0.75 * Math.cos(x * 29 + v * 14) + 2.1 * (1 - x * x)
         - 16 * spread - 14 * foot + 7 * spread * foot + scallop * 0.85];
   }
-  surface('Piumone a righe con pieghe', 90, 110, blanket, quilt);
+  const duvet = surface('Piumone a righe con pieghe', 90, 110, blanket, quilt);
   const hem = [];
   for (let i = 0; i < 220; i++) {
     const t = (i % 55) / 55;
@@ -129,6 +132,19 @@ function buildBed(k) {
   const hemMesh = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(hem, true), 222, 0.48, 5, true), piping);
   hemMesh.castShadow = true;
   bed.add(hemMesh);
+  if(k.race){
+    const neatlySpread = surface('Piumone disteso', 76, 80, (u,v)=>{
+      const x=6+102*u,y=12+198*v;
+      const side=Math.max(0,Math.abs(x-57)-48)/3;
+      const foot=Math.max(0,y-207)/3;
+      return [x,y,52-8*side**2-10*foot**2+.32*side*Math.sin(y*.6)];
+    }, quilt);
+    const rolledThrow = box(bed,17,110,56,17,65,11,sage,4.8);
+    for(const o of [duvet,hemMesh,neatlySpread,rolledThrow]){
+      k.variant(o,(m,elevated)=>{m.visible=(m===neatlySpread||m===rolledThrow)===elevated});
+    }
+    supports.push(neatlySpread);
+  }
 
   const fox = group(bed, 53, 76, 49.5);
   fox.name = 'Volpina di peluche';
@@ -159,6 +175,10 @@ function buildBed(k) {
     ball(fox, s * 3.68, 7.2, 2.82, 2.4, 2.65, 2.2, paw);
   }
   ball(fox, 0, 6.55, 16.15, 1.27, 0.85, 0.8, black);
+  if(k.race)k.variant(fox,(o,elevated)=>{
+    o.position.set(elevated?20:53,elevated?164:76,elevated?52:49.5);
+    o.scale.setScalar(elevated?.68:1);
+  });
 
   const basket = group(bed, 50, 187, 0);
   basket.name = 'Cesto sottoletto';

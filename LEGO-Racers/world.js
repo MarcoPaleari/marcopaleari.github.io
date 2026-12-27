@@ -22,7 +22,19 @@ const World=(()=>{
  function legs(o){
    return [-1,1].flatMap(j=>[-1,1].map(i=>({x:o.x+i*o.w*.42,y:o.y+j*o.h*.42,w:.17,h:.17})));
  }
- function height(p,props){
+ function surfaceHeight(p,surfaces){
+   let z=0;
+   for(const s of surfaces){
+     const x=p.x-s.x,y=p.y-s.y;
+     if(Math.abs(x)>s.w/2+1e-9||Math.abs(y)>s.h/2+1e-9)continue;
+     const u=s.axis==='y'?y/s.h+.5:x/s.w+.5;
+     const h=Array.isArray(s.z)?s.z[0]+(s.z[1]-s.z[0])*clamp(u,0,1):s.z;
+     z=Math.max(z,h);
+   }
+   return z;
+ }
+ function height(p,props,surfaces){
+   if(surfaces)return surfaceHeight(p,surfaces);
    let z=0;
    for(const o of props){
      if(o.type!=='bridge'||!(o.w>0&&o.h>0)||Math.abs(p.y-o.y)>o.h/2)continue;
@@ -47,8 +59,42 @@ const World=(()=>{
    const dx=x-o.x,dy=y-o.y,d=Math.hypot(dx,dy);
    if(d<radius+r)return {x:d?dx/d:1,y:d?dy/d:0};
  }
- function contact(p,props){
+ function jumpOpening(p,jump){
+   return jump&&Math.sin(p.a)>.7&&p.y<=jump.y+1e-8&&
+     Math.abs(p.x-jump.x)+carReach(p.a,0,1)<=jump.width/2;
+ }
+ function edgeContact(p,surfaces,jump){
+   const ax=carAxle*Math.cos(p.a),ay=carAxle*Math.sin(p.a);
+   for(const s of surfaces){
+     if(Math.abs(p.x-s.x)>s.w/2+.51||Math.abs(p.y-s.y)>s.h/2+.51)continue;
+     for(const horizontal of [false,true]){
+       const center=horizontal?s.y:s.x,out=horizontal?s.h/2:s.w/2;
+       const along=horizontal?s.x:s.y,half=horizontal?s.w/2:s.h/2;
+       const normalCoord=horizontal?p.y:p.x,alongCoord=horizontal?p.x:p.y;
+       const normalAxle=horizontal?ay:ax,alongAxle=horizontal?ax:ay;
+       for(const edge of [center-out,center+out]){
+         if(Math.abs(normalCoord-edge)>.51)continue;
+         if(horizontal&&jump&&Math.abs(edge-jump.y)<1e-8&&jumpOpening(p,jump))continue;
+         for(const shift of [1,0,-1]){
+           const side=alongCoord+shift*alongAxle;
+           const near=clamp(side,along-half+1e-5,along+half-1e-5);
+           if(Math.hypot(side-near,normalCoord+shift*normalAxle-edge)>=carRadius)continue;
+           // A common edge is drivable where the adjacent surfaces meet at the same height.
+           const low=horizontal?{x:near,y:edge-1e-5}:{x:edge-1e-5,y:near};
+           const high=horizontal?{x:near,y:edge+1e-5}:{x:edge+1e-5,y:near};
+           if(Math.abs(surfaceHeight(low,surfaces)-surfaceHeight(high,surfaces))<.001)continue;
+           const sign=normalCoord<edge?-1:1;
+           return horizontal?{x:0,y:sign}:{x:sign,y:0};
+         }
+       }
+     }
+   }
+ }
+ function contact(p,props,surfaces,jump){
+   const edge=surfaces&&edgeContact(p,surfaces,jump);
+   if(edge)return edge;
    for(const o of props){
+     if(surfaces&&o.driveSurface)continue;
      if(!(o.w>0&&o.h>0)||Math.abs(p.x-o.x)>o.w/2+.6||Math.abs(p.y-o.y)>o.h/2+.6)continue;
      const supports=o.supports??((o.type==='table'||o.type==='chair')?legs(o):null);
      for(const shift of [carAxle,0,-carAxle]){
@@ -71,6 +117,6 @@ const World=(()=>{
      }
    }
  }
- return {legs,height,contact,furnish,carReach,cornerCurb};
+ return {legs,height,contact,furnish,carReach,cornerCurb,jumpOpening};
 })();
 if(typeof module!=='undefined')module.exports=World;

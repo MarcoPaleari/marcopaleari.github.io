@@ -63,6 +63,7 @@ function buildDesk(k) {
   }
 
   const desk = group(root);
+  desk.userData.raisedFurniture = true;
   pedestal(desk, 182.6, 32, 8, 65.5, 9.5, 72.9);
   pedestal(desk, 282.4, 32, 8, 65.5, 9.5, 72.9);
   box(desk, 232.5, 10.1, 48, 69, 3.7, 45, edge, .32);
@@ -72,6 +73,7 @@ function buildDesk(k) {
   box(desk, 232.5, 37, 72.75, 135.5, 60.5, .9, edge, .35);
 
   const bedside = group(root);
+  bedside.userData.raisedFurniture = true;
   pedestal(bedside, 129, 44.6, 7.6, 47.8, 8.4, 56.9);
   box(bedside, 129, 28, 57.8, 48, 44, 2.8, honey, .65);
 
@@ -120,6 +122,7 @@ function buildDesk(k) {
   clock.add(clockDisplay);
   for (let i = 0; i < 5; i++) box(clock, 6.9, 6.49, 2.1 + .68 * i, 4.8, .19, .13, darkBrass);
   for (const x of [2.5, 4.1, 6.2]) box(clock, x, -.9, 8.21, 1.25, 1.9, .3, darkBrass, .1);
+  if(k.race)k.variant(clock,(o,elevated)=>{o.position.y=elevated?14:34});
 
   const globe = group(desk, 187.4, 25.8, 76);
   lathe(globe, 0, 0, 0, [[0, 0], [8.6, 0], [9, .42], [9, 1.15], [8.35, 1.65],
@@ -168,6 +171,7 @@ function buildDesk(k) {
   }
   tube(globe, arc, .7, darkBrass);
   for (const p of [arc[0], arc[16]]) ball(globe, ...p, 1.05, 1.05, 1.05, brass);
+  if(k.race)k.variant(globe,(o,elevated)=>{o.position.y=elevated?15.6:25.8});
 
   const bookColors = [0x563429, 0x784c35, 0x566a62];
   bookColors.forEach((color, i) => {
@@ -178,6 +182,7 @@ function buildDesk(k) {
     box(book, 0, 6.72, 1.5, 23.8, .96, 2.85, mat(color), .2);
     for (const x of [-9, -7.9, 7.9, 9]) box(book, x, 7.25, 1.5, .15, .12, 2.35, darkBrass);
     if (i === 2) box(book, 0, 0, 3.05, 20, 10.1, .05, mat(0x67776d), .08);
+    if(k.race)k.variant(book,(o,elevated)=>{o.position.y=(elevated?13:22.2)+i*.55});
   });
 
   const pencilCup = group(desk, 252, 22.5, 76);
@@ -230,8 +235,14 @@ function buildDesk(k) {
     pageStack.add(page);
   }
   tube(sketchbook, [[0, -10.8, 1.35], [0, 0, 1.23], [0, 10.8, 1.35]], .12, mat(0xaa8e68));
+  if(k.race){
+    k.variant(sketchbook,(o,elevated)=>{o.position.set(elevated?269:243,elevated?18:52.3,76.1)});
+    k.variant(pencilCup,(o,elevated)=>{o.position.y=elevated?13:22.5});
+    k.variant(rock,(o,elevated)=>{o.position.set(elevated?236:269,elevated?12:31,78.9)});
+  }
 
   const chair = group(root, 232, 94, 0);
+  chair.userData.raisedFurniture = true;
   const legs = [];
   chair.rotation.z = -.24;
   ball(chair, 0, -.5, 43.1, 22.4, 19.7, 2.8, chairWood);
@@ -264,5 +275,6 @@ function buildDesk(k) {
   }
   k.occluder(desk,feet);
   k.occluder(bedside,feet);
+  if(k.race)k.variant(chair,(o,elevated)=>{o.position.set(elevated?228:232,elevated?88:94,0)});
   k.occluder(chair,legs);
 }

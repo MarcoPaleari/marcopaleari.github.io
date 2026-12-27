@@ -95,11 +95,17 @@ function buildRoom(k){
  function shade(x,y,z,w,h,opacity,a=0,parent=root){
    const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:ao,color:0x240e06,transparent:true,opacity,depthWrite:false}));
    m.position.set(x,y,z);m.rotation.z=a;parent.add(m);
+   return m;
  }
  for(const args of [[49,108,.56,169,306,.75],[53,190,.57,107,49,.55],[131,24,.13,90,90,.74],
-   [232,29,.11,229,118,.57],[229,96,.12,80,74,.38],[361,92,.14,75,208,.72],
+   [232,29,.11,229,118,.57],[361,92,.14,75,208,.72],
    [232,34,76.12,146,64,.18],[128,23,59.32,54,49,.24],[53,77,51,39,22,.45]])shade(...args);
- for(const x of [-18.3,18.3])for(const y of [-15.6,15.6])shade(232+x*.971+y*.238,94+y*.971-x*.238,.09,12,10,.8);
+ const chairShadow=group(root);
+ shade(229,96,.12,80,74,.38,0,chairShadow);
+ for(const x of [-18.3,18.3])for(const y of [-15.6,15.6]){
+   shade(232+x*.971+y*.238,94+y*.971-x*.238,.09,12,10,.8,0,chairShadow);
+ }
+ if(k.race)k.variant(chairShadow,(o,elevated)=>{o.position.set(elevated?-4:0,elevated?-6:0,0)});
  if(k.race){k.race.furnish(k,shade,ao);return}
  shade(111,250,.1,49,32,.65);
  const ramp=group(root,111,250);ramp.rotation.z=-.22;

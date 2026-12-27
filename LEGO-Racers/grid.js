@@ -9,11 +9,12 @@ const Grid=(()=>{
    let length=0,next=0;
    const line=[];
    for(const [x,y,degrees,g] of circuit.lineAI){
-     const prev=line.at(-1),node={x,y,a:degrees*rad,g};
+     const prev=line.at(-1),node=R.ground({x,y,a:degrees*rad,g},circuit);
      if(prev){
        length+=dist(prev,node);
        const gate=circuit.gates[next];
-       if(gate&&R.crosses(prev,node,gate.curb?{...gate,curb:undefined}:gate))next++;
+       if(gate&&R.crosses(prev,node,gate.curb||circuit.surfaces
+         ?{...gate,curb:undefined,requiresJump:false,minZ:undefined,maxZ:undefined}:gate))next++;
      }
      line.push({...node,length,next});
    }
@@ -21,7 +22,7 @@ const Grid=(()=>{
    const rival=selected==='t1'?'monoposto':'t1';
    const cars=[0,1,-1].map((lane,id)=>{
      const vehicle=vehicleKey===undefined||id!==1?selected:rival;
-     return {id,lane,state:{...D.initial(vehicle),y:lane*laneSpacing},lap:1,next:0,finish:null};
+     return {id,lane,state:R.ground({...D.initial(vehicle),y:lane*laneSpacing},circuit),lap:1,next:0,finish:null};
    });
    const road=L&&circuit.unit?L.road(line):undefined;
    // Extend the guide across the line so the bots can aim into the next lap.
@@ -56,6 +57,7 @@ const Grid=(()=>{
    });
  }
  function near(a,b,margin=0){
+   if(Math.abs((a.z??0)-(b.z??0))>.4)return false;
    if(Math.abs(a.x-b.x)>1.1+margin||Math.abs(a.y-b.y)>1.1+margin)return false;
    const ax=.27*Math.cos(a.a),ay=.27*Math.sin(a.a),bx=.27*Math.cos(b.a),by=.27*Math.sin(b.a);
    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
@@ -80,6 +82,7 @@ const Grid=(()=>{
      car.tow=grid.cars.find(other=>{
        if(other===car||other.finish!==null)return false;
        const q=other.state,dx=q.x-p.x,dy=q.y-p.y;
+       if(Math.abs((p.z??0)-(q.z??0))>.4)return false;
        const forward=dx*Math.cos(p.a)+dy*Math.sin(p.a);
        return forward>1&&forward<=3&&Math.abs(dy*Math.cos(p.a)-dx*Math.sin(p.a))<.5&&Math.cos(p.a-q.a)>.94;
      })?.id;
@@ -188,6 +191,8 @@ const Grid=(()=>{
    return best;
  }
  function stop(path,t,car,circuit,laps){
+   // If the flight would intersect another car, stop on the desk before takeoff.
+   if(path.flightStart!==undefined)t=Math.min(t,Math.max(0,path.flightStart-.001));
    const p=path.at(t);
    let lap=car.lap,next=car.next,prev=car.state,missedCurb=false;
    const n=Math.ceil(path.distance*80*t);
@@ -203,7 +208,7 @@ const Grid=(()=>{
      }
      prev=q;
    }
-   return {...path,at:u=>path.at(Math.min(t,u)),end:{...path.end,...p,gear:1},lap,next,
+   return {...path,flightStart:undefined,at:u=>path.at(Math.min(t,u)),end:{...path.end,...p,gear:1},lap,next,
      hit:true,impact:'car',missedCurb,finished:next===circuit.gates.length,time:t,stopped:true};
  }
  // At rest, clear the contact and give the driver a viable first-gear exit.
@@ -214,7 +219,7 @@ const Grid=(()=>{
      const others=paths.filter(o=>o!==path&&!o.finished).map(o=>o.end);
      const start=path.end;
      if(!others.some(q=>near(start,q,.24)))return;
-     const clear=(q,margin=0)=>!R.contact(q,circuit.props)&&!others.some(o=>near(q,o,margin));
+     const clear=(q,margin=0)=>!R.contact(q,circuit)&&!others.some(o=>near(R.ground(q,circuit),o,margin));
      const closest=others.sort((a,b)=>dist(start,a)-dist(start,b))[0];
      const away=Math.atan2(start.y-closest.y,start.x-closest.x);
      let best=null,score=Infinity;
@@ -225,7 +230,7 @@ const Grid=(()=>{
          for(const turn of [0,.4,-.4,.85,-.85,1.35,-1.35,1.8,-1.8]){
            const cost=length+Math.abs(turn)*.48+Math.abs(side)*.1;
            if(cost>=score)continue;
-           const at=t=>({...start,x:start.x+x*t,y:start.y+y*t,a:start.a+turn*t});
+           const at=t=>R.ground({...start,x:start.x+x*t,y:start.y+y*t,a:start.a+turn*t},circuit);
            const q=at(1);
            if(!clear(q,.15)||circuit.gates.some(g=>R.crosses(start,q,g)||R.crosses(q,start,g)))continue;
            let safe=true;
@@ -256,12 +261,12 @@ const Grid=(()=>{
        const p=path.at(t);
        if(t<=time)return p;
        const f=Math.min(1,(t-time)/Math.min(.18,1-time)),d=amount*f*(2-f);
-       return {...p,x:p.x+d*Math.cos(angle),y:p.y+d*Math.sin(angle)};
+       return R.ground({...p,x:p.x+d*Math.cos(angle),y:p.y+d*Math.sin(angle)},circuit);
      };
      let prev=path.at(time),safe=true;
      for(let i=1;i<=steps;i++){
        const t=time+(1-time)*i/steps,p=path.at(t),q=at(t);
-       if(R.contact(q,circuit.props)||crosses(p,q)||crosses(prev,q)||
+       if(R.contact(q,circuit)||Math.abs((p.z??0)-(q.z??0))>.4||crosses(p,q)||crosses(prev,q)||
           paths.some((other,j)=>j!==id&&near(q,other.at(t)))){
          safe=false;break;
        }
@@ -314,7 +319,8 @@ const Grid=(()=>{
    paths[id]=path;
    if(victim!==undefined){
      paths[id]=stop(path,first,car,grid.circuit,grid.laps);
-     push(paths,victim,first,paths[id].end.a,grid.circuit);
+     if(path.flightStart===undefined||near(paths[id].end,paths[victim].end,.35))
+       push(paths,victim,first,paths[id].end.a,grid.circuit);
      separate(paths,grid.circuit);
    }
    return paths;
@@ -346,6 +352,6 @@ const Grid=(()=>{
    });
    grid.cursor=grid.order.length;
  }
- return {start,prepare,commit,step,settle,settleAll,choose,waiting,rank,near,separate,push,predictCollision};
+ return {start,prepare,commit,step,settle,settleAll,choose,waiting,rank,near,separate,push,predictCollision,stop};
 })();
 if(typeof module!=='undefined')module.exports=Grid;

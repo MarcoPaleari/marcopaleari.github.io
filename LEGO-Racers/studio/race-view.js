@@ -1,8 +1,8 @@
 'use strict';
 // Track units are car lengths. Only the renderer works in centimetres.
 function makeRoom3D(stage){
- const {unit,startX,startY}=Bedroom;
- const X=x=>startX+x*unit,Y=y=>startY+y*unit;
+ const {unit}=Bedroom;
+ const X=(x,track)=>track.startX+x*unit,Y=(y,track)=>track.startY+y*unit;
  const roomWidth=380,roomDepth=352,pixelsPerCm=3;
  const loading=document.querySelector('#loading');
  let draw,latest,buildLayout;
@@ -10,6 +10,10 @@ function makeRoom3D(stage){
  paint.width=roomWidth*pixelsPerCm;paint.height=roomDepth*pixelsPerCm;
  const map=new THREE.CanvasTexture(paint);
  map.colorSpace=THREE.SRGBColorSpace;map.flipY=false;
+ const floorPaint=document.createElement('canvas'),floorInk=floorPaint.getContext('2d');
+ floorPaint.width=paint.width;floorPaint.height=paint.height;
+ const floorMap=new THREE.CanvasTexture(floorPaint);
+ floorMap.colorSpace=THREE.SRGBColorSpace;floorMap.flipY=false;
  let lastMarkings,lastCircuit;
  function markings(next,wake){
    const key=[turn,next,locked,wake?scale:0,finished].join('/');
@@ -17,18 +21,39 @@ function makeRoom3D(stage){
    lastCircuit=circuit;lastMarkings=key;
    ink.setTransform(1,0,0,1,0,0);ink.clearRect(0,0,paint.width,paint.height);
    const density=unit*pixelsPerCm;
-   ink.setTransform(density,0,0,density,startX*pixelsPerCm,startY*pixelsPerCm);
+   ink.setTransform(density,0,0,density,circuit.startX*pixelsPerCm,circuit.startY*pixelsPerCm);
    chalk(ink);drawCourse(ink,next,density);
+   if(circuit.jump){
+     const {x,y,width,run}=circuit.jump;
+     ink.fillStyle='#ffce55';ink.strokeStyle='#49371c';ink.lineWidth=.045;
+     for(const side of [-1,0,1]){
+       const cx=x+side*width*.31;
+       ink.beginPath();ink.moveTo(cx-.16,y-.53);ink.lineTo(cx+.16,y-.53);
+       ink.lineTo(cx+.16,y-.89);ink.lineTo(cx+.29,y-.89);ink.lineTo(cx,y-.28);
+       ink.lineTo(cx-.29,y-.89);ink.lineTo(cx-.16,y-.89);ink.closePath();ink.fill();ink.stroke();
+     }
+     ink.strokeStyle='#fff5db';ink.lineWidth=.085;ink.setLineDash([.16,.11]);
+     ink.beginPath();ink.moveTo(x-width*.46,y+run);ink.lineTo(x+width*.46,y+run);ink.stroke();
+     ink.setLineDash([]);
+   }
    if(wake)wake(ink);
    map.needsUpdate=true;
+   floorInk.setTransform(1,0,0,1,0,0);
+   floorInk.clearRect(0,0,paint.width,paint.height);
+   floorInk.drawImage(paint,0,0);
+   floorInk.setTransform(density,0,0,density,circuit.startX*pixelsPerCm,circuit.startY*pixelsPerCm);
+   for(const s of circuit.surfaces||[]){
+     floorInk.clearRect(s.x-s.w/2-.23,s.y-s.h/2-.13,s.w+.46,s.h+.26);
+   }
+   floorMap.needsUpdate=true;
  }
- function layout(k,shade,props){
+ function layout(k,shade,track){
    const {T,root,group,box,tex}=k;
    const objects=group(root);
-   for(const prop of props){
+   for(const prop of track.props){
      const {type}=prop;
      if(!['stack','book','box','ball','bridge'].includes(type))continue;
-     const x=X(prop.x),y=Y(prop.y),w=unit*prop.w,h=unit*prop.h;
+     const x=X(prop.x,track),y=Y(prop.y,track),w=unit*prop.w,h=unit*prop.h;
      const g=group(objects,x,y,0);
      shade(x,y,.18,w*1.6,h*1.6,.6,0,objects);
      if(type==='bridge'){
@@ -90,14 +115,81 @@ function makeRoom3D(stage){
      }
      if(type!=='bridge')k.occluder(g);
    }
+   for(const s of track.surfaces||[]){
+     const [lo,hi]=Array.isArray(s.z)?s.z:[s.z,s.z];
+     const x=X(s.x,track),y=Y(s.y,track),w=s.w*unit,h=s.h*unit;
+     const zx=s.axis==='x',zy=s.axis==='y';
+     const horizontal=zx?w:h,angle=Math.atan2((hi-lo)*unit,horizontal);
+     const length=Math.hypot(horizontal,(hi-lo)*unit),z=(hi+lo)/2*unit;
+     const W=zx?length:w,H=zy?length:h;
+     if(['book1','book2','ramp'].includes(s.kind)){
+       const g=group(objects,x,y,z);
+       if(zx)g.rotation.y=-angle;
+       if(zy)g.rotation.x=angle;
+       if(s.kind==='ramp'){
+         const deck=k.wood(0xc28651);
+         box(g,0,0,-1.15,W,H,2.3,deck,.12);
+         for(const edge of [-1,1])box(g,edge*(w/2-.65),0,.14,1.3,H,.32,0xad6e42,.13);
+         for(const cross of [-.26,.17]){
+           const yy=cross*h,sill=z+yy*Math.tan(angle)-2.5;
+           for(const side of [-1,1]){
+             k.rod(objects,[x+side*w*.39,y+yy+4,0],[x+side*w*.39,y+yy,sill],1.45,deck);
+           }
+           box(objects,x,y+yy,sill,w-2,3.8,2.4,deck,.26);
+         }
+       }else{
+         const atlas=s.kind==='book1',cover=atlas?0x2d6877:0x9c432f;
+         const spine=atlas?0x214956:0x743c30;
+         box(g,0,0,-2.36,W,H,.5,cover,.18);
+         box(g,0,0,-1.32,W-.48,H-.68,1.87,0xecdcb7,.12);
+         box(g,0,0,-.25,W,H,.5,cover,.17);
+         box(g,-W/2+.37,0,-1.33,.75,H,2.62,spine,.31);
+         for(const zz of [-.65,-1.02,-1.4,-1.76,-2.12]){
+           box(g,.22,H/2-.32,zz,W-.9,.058,.035,0x937e61);
+           box(g,W/2-.23,0,zz,.058,H-.7,.035,0xaf9b76);
+         }
+         const coverArt=tex(384,384,(c,w,h)=>{
+           c.fillStyle=atlas?'#326d79':'#9e4735';c.fillRect(0,0,w,h);
+           c.strokeStyle='#e3ba71';c.lineWidth=2;
+           c.strokeRect(17,17,w-34,h-34);c.strokeRect(25,25,w-50,h-50);
+           c.save();c.translate(w/2,h*.61);
+           if(atlas){
+             for(const r of [45,63,76]){c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.stroke()}
+             for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
+               c.save();c.rotate(a);c.beginPath();c.moveTo(0,-90);
+               c.lineTo(13,-34);c.lineTo(0,-15);c.lineTo(-13,-34);c.closePath();c.stroke();c.restore();
+             }
+           }else{
+             for(const [x,y,a,b] of [[-60,47,-21,-31],[2,50,45,-62],[-25,36,13,-70]]){
+               c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x-25,b+38,a,b);
+               c.quadraticCurveTo(a+31,b+29,x,y);c.stroke();
+             }
+           }
+           c.restore();
+           c.fillStyle='#ffe2a3';c.textAlign='center';c.font='bold 36px Georgia';
+           c.fillText(atlas?'ATLANTE':'ERBARIO',w/2,h*.27);
+           c.font='18px Georgia';c.fillText(atlas?'CARTE E ROTTE':'FOGLIE E FIORI',w/2,h*.88);
+         });
+         const lid=new T.Mesh(new T.PlaneGeometry(W-.6,H-.6),new T.MeshStandardMaterial({map:coverArt,roughness:.91}));
+         lid.position.z=.035;g.add(lid);
+       }
+     }
+     const marks=new T.Mesh(new T.PlaneGeometry(W,H),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
+     const uv=marks.geometry.attributes.uv;
+     for(let i=0;i<uv.count;i++)uv.setXY(i,(x+(uv.getX(i)-.5)*w)/roomWidth,(y+(uv.getY(i)-.5)*h)/roomDepth);
+     if(zx)marks.rotation.y=-angle;
+     if(zy)marks.rotation.x=angle;
+     marks.position.set(x,y,z+.13);marks.renderOrder=1;marks.userData.noShadow=true;
+     objects.add(marks);
+   }
    objects.traverse(o=>{if(o.isMesh){o.castShadow=!o.userData.noShadow&&!o.material.transparent;o.receiveShadow=true}});
    return objects;
  }
  function furnish(k,shade,ao){
    const {T,root,box}=k;
    k.contactMap=ao;
-   buildLayout=props=>layout(k,shade,props);
-   const marks=new T.Mesh(new T.PlaneGeometry(roomWidth,roomDepth),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
+   buildLayout=track=>layout(k,shade,track);
+   const marks=new T.Mesh(new T.PlaneGeometry(roomWidth,roomDepth),new T.MeshBasicMaterial({map:floorMap,transparent:true,depthWrite:false}));
    marks.position.set(roomWidth/2,roomDepth/2,.51);marks.renderOrder=-1;root.add(marks);
    box(root,roomWidth/2,roomDepth+1,1.5,roomWidth,2,3,0xba8856,.5);
  }
@@ -108,12 +200,13 @@ function makeRoom3D(stage){
    let activeLayout;
    const sightline=new T.Ray(),hit=new T.Vector3(),probe=new T.Vector3(),
      envelope=new T.Box3(),screen=new T.Vector3(),padding=new T.Vector3();
-   function furniture(shown){
+   function furniture(shown,track){
      for(const object of k.occluders){
        const {parent,bounds,meshes}=object;
-       if(parent.parent!==root&&parent.parent!==activeLayout)continue;
+       if(!parent.visible||(parent.parent!==root&&parent.parent!==activeLayout))continue;
        let opacity=1;
        for(const car of shown){
+         if(track.surfaces&&car.position.z>15&&parent.userData.raisedFurniture)continue;
          probe.set(car.position.x,-car.position.y,car.position.z+2.4);
          screen.copy(probe).project(cam);
          if(Math.abs(screen.x)>1.12||Math.abs(screen.y)>1.12)continue;
@@ -170,35 +263,39 @@ function makeRoom3D(stage){
      return garage.get(key);
    }
    return ({track,p,origin,scale,angle,tilt,w,h,dpr,cars,preview})=>{
-     if(!layouts.has(track.props))layouts.set(track.props,buildLayout(track.props));
-     const layout=layouts.get(track.props);
+     if(!layouts.has(track))layouts.set(track,buildLayout(track));
+     const layout=layouts.get(track);
      if(layout!==activeLayout){
        if(activeLayout)activeLayout.visible=false;
        activeLayout=layout;layout.visible=true;
+       k.setElevated(Boolean(track.surfaces));
        renderer.shadowMap.needsUpdate=true;
      }
      const ratio=Math.min(dpr,Math.sqrt(1900000/(w*h)));
      if(stage.width!==Math.floor(w*ratio)||stage.height!==Math.floor(h*ratio)){
        renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);
      }
-     const r=unit/scale,x=X(p.x),y=Y(p.y),rise=Math.sqrt(1-tilt*tilt)*800;
+     const r=unit/scale,x=X(p.x,track),y=Y(p.y,track),rise=Math.sqrt(1-tilt*tilt)*800;
      cam.left=-origin[0]*r;cam.right=(w-origin[0])*r;cam.top=origin[1]*r;cam.bottom=(origin[1]-h)*r;
-     cam.position.set(x+Math.sin(angle)*rise,-y-Math.cos(angle)*rise,tilt*800);
-     cam.lookAt(x,-y,0);cam.updateProjectionMatrix();cam.updateMatrixWorld();
+     const focus=track.surfaces?surfaceHeight(p,track)*unit:0;
+     cam.position.set(x+Math.sin(angle)*rise,-y-Math.cos(angle)*rise,focus+tilt*800);
+     cam.lookAt(x,-y,focus);cam.updateProjectionMatrix();cam.updateMatrixWorld();
      sightline.direction.set(Math.sin(angle)*rise,-Math.cos(angle)*rise,tilt*800).normalize();
      for(const m of garage.values())m.visible=false;
      const pose=(q,id)=>{
        const model=car(q,id),length=.68,dx=Math.cos(q.a)*length/2,dy=Math.sin(q.a)*length/2;
-       const z=World.height(q,track.props);
-       const pitch=z>0?Math.atan2(World.height({x:q.x+dx,y:q.y+dy},track.props)-
-         World.height({x:q.x-dx,y:q.y-dy},track.props),length):0;
-       model.visible=true;model.position.set(X(q.x),Y(q.y),surfaceHeight(q,track)*unit);
+       const z=World.height(q,track.props,track.surfaces);
+       const flight=track.surfaces&&q.z>z+.03;
+       const height=(x,y)=>World.height({x,y},track.props,track.surfaces);
+       const pitch=q.pitch??(z>0&&!flight?Math.atan2(height(q.x+dx,q.y+dy)-height(q.x-dx,q.y-dy),length):0);
+       model.visible=true;model.position.set(X(q.x,track),Y(q.y,track),surfaceHeight(q,track)*unit);
        model.rotation.set(0,-pitch,q.a,'ZYX');
+       if(id!==3)model.children[0].visible=!flight;
        return model;
      };
      const shown=cars.map(q=>pose(q,q.id));
      if(preview&&cars.length)shown.push(pose({...preview,key:cars[0].key},3));
-     furniture(shown);
+     furniture(shown,track);
      renderer.render(scene,cam);
    };
  }
@@ -206,12 +303,13 @@ function makeRoom3D(stage){
    draw=fn;draw(latest);loading.remove();
  }).catch(e=>{loading.textContent='Impossibile caricare la cameretta 3D. Ricarica la pagina.';console.error(e)});
  function surfaceHeight(q,track){
-   const z=World.height(q,track.props);
-   const rug=Math.hypot((X(q.x)-98)/64,(Y(q.y)-142)/84.5)<1?.49/unit:0;
+   const z=track.surfaces&&q.z!=null?q.z:World.height(q,track.props,track.surfaces);
+   const rug=Math.hypot((X(q.x,track)-98)/64,(Y(q.y,track)-142)/84.5)<1?.49/unit:0;
    return Math.max(z,rug);
  }
- return {tracks:[Perimetro,Bedroom,Incrocio],markings,surfaceHeight,frameFloor:true,tilt:.79,
+ return {tracks:[Volo,Perimetro,Bedroom,Incrocio],markings,surfaceHeight,frameFloor:true,tilt:.79,
    angleForTrack:track=>track===Perimetro ? .07 : -.22,
+   startFrameForTrack:track=>track===Volo?{width:310/unit,depth:304/unit,depthOffset:128/unit,offsetX:-18/unit,minScale:12,reserve:24}:null,
    startFrame:{width:300/unit,depth:225/unit,depthOffset:54/unit},
    draw(data){latest=data;if(draw)draw(data)}};
 }

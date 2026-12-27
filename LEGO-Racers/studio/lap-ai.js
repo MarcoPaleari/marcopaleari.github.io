@@ -3,6 +3,7 @@
 const LapAI=(()=>{
  const D=typeof module==='undefined'?Drive:require('../engine');
  const R=typeof module==='undefined'?Race:require('../race');
+ const W=typeof module==='undefined'?World:require('../world');
  const turn=Math.PI*2;
  const wrap=a=>a-turn*Math.round(a/turn);
  const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
@@ -58,11 +59,22 @@ const LapAI=(()=>{
 
  // Coarse samples prune speculative moves. The selected move goes through Race.resolve.
  function probe(plan,circuit,lap,next,laps,otherPaths,near){
-   const steps=Math.ceil(plan.distance*4);
-   let prev=plan.at(0),time=1;
+   const terrain=circuit.surfaces;
+   const position=t=>{
+     const p=plan.at(t);
+     return terrain?{...p,z:W.height(p,circuit.props,terrain)}:p;
+   };
+   const steps=Math.ceil(plan.distance*(terrain?7:4));
+   let prev=position(0),time=1;
    for(let i=1;i<=steps;i++){
-     const t=i/steps,p=plan.at(t);
-     if(R.contact(p,circuit.props)||otherPaths.some(other=>near(p,other.end)))return;
+     const t=i/steps,p=position(t);
+     const jump=circuit.jump;
+     if(jump&&prev.z>0&&prev.y<=jump.y&&p.y>=jump.y){
+       const path=R.resolve(plan,circuit,next,{lap,laps});
+       if(path.hit||path.missedCurb||otherPaths.some(other=>near(path.end,other.end)))return;
+       return {lap:path.lap,next:path.next,time:path.time,finished:path.finished,end:path.end};
+     }
+     if(R.contact(p,terrain?circuit:circuit.props)||otherPaths.some(other=>near(p,other.end)))return;
      if(R.crosses(prev,p,circuit.gates[next])&&++next===circuit.gates.length){
        if(lap===laps){time=t;break}
        lap++;next=0;
@@ -96,7 +108,7 @@ const LapAI=(()=>{
        for(const angle of offsets){
          const plan=D.plan(state,g,d,angle);
          const end=plan.end;
-         if(R.contact(end,circuit.props))continue;
+         if(!circuit.surfaces&&R.contact(end,circuit.props))continue;
          const beyondFinish=approachingNextLap&&(end.x-finish.x)*finish.dx+(end.y-finish.y)*finish.dy>=0;
          const rough=beyondFinish?project(road,end,0,undefined,false):project(road,end,next,s,false);
          const value=rough.s+(beyondFinish?road.length:0)-.35*rough.error-.7*Math.abs(rough.angle)+.5*g;
@@ -111,37 +123,44 @@ const LapAI=(()=>{
      const result=probe(plan,circuit,lap,next,laps,others,near);
      if(!result)continue;
      const crossedLaps=result.lap-lap;
-     const p=project(road,plan.end,result.next,crossedLaps?undefined:s);
+     const end=result.end??plan.end;
+     const p=project(road,end,result.next,result.end||crossedLaps?undefined:s);
      const startLane=result.lap===1?lane:0;
      const gap=Math.abs(p.side-preference(road,style.apex,p,startLane));
      const alignment=Math.abs(p.angle);
      const gain=p.s-s+8*(result.next-next)+crossedLaps*lapScore;
      const gate=circuit.gates[result.next];
-     const along=gate?(plan.end.x-gate.x)*gate.dx+(plan.end.y-gate.y)*gate.dy:0;
+     const along=gate?(end.x-gate.x)*gate.dx+(end.y-gate.y)*gate.dy:0;
      const missed=along>0&&p.s>road.gates[result.next]-3&&result.next===next&&!crossedLaps;
      const gateCost=missed?Math.min(3,along)*2:0;
      const laneCost=startLane&&p.s<8?Math.max(0,.68-startLane*p.side)*2.5:0;
      // Avoid parking directly in the natural continuation of a rival's move.
      let trafficCost=0;
      for(const other of others){
-       const q=other.end,dx=plan.end.x-q.x,dy=plan.end.y-q.y;
+       const q=other.end,dx=end.x-q.x,dy=end.y-q.y;
        const forward=dx*Math.cos(q.a)+dy*Math.sin(q.a);
        const lateral=Math.abs(dy*Math.cos(q.a)-dx*Math.sin(q.a));
        if(node.blockedBy===other&&forward<=0&&forward>-2)
          trafficCost+=4*caution.trafficPenalty*Math.max(0,caution.trafficMargin-lateral);
        if(forward>0&&forward<D.limits(q,q.gear+1).high+1&&
-          Math.cos(plan.end.a-q.a)>.72)trafficCost+=caution.trafficPenalty*Math.max(0,caution.trafficMargin-lateral);
+          Math.cos(end.a-q.a)>.72)trafficCost+=caution.trafficPenalty*Math.max(0,caution.trafficMargin-lateral);
      }
-     const lineCost=trafficCost+laneCost+gateCost+.4*gap+.7*Math.max(0,p.error-1.6)+.68*alignment;
+     // Keep a little margin on a narrow connector. A late move away from
+     // its centre can leave too much speed to line up on the next turn.
+     const narrow=circuit.surfaces&&gate&&gate.width<=2;
+     const clearanceCost=narrow?2.4*Math.max(0,p.error-.3):.7*Math.max(0,p.error-1.6);
+     const lineCost=trafficCost+laneCost+gateCost+.4*gap+clearanceCost+.68*alignment;
      const change=Math.abs(plan.offset-previousOffset);
      const reversal=plan.offset*previousOffset<0?Math.min(Math.abs(plan.offset),Math.abs(previousOffset)):0;
      const steeringCost=cleanliness.smoothness*change+cleanliness.corrections*reversal;
-     const cost=lineCost+steeringCost+.018*plan.fuelCost+.023*plan.tireCost;
+     const elevated=circuit.surfaces&&W.height(end,circuit.props,circuit.surfaces)>0;
+     const paceCost=elevated?1.6*Math.max(0,end.gear-2):0;
+     const cost=lineCost+steeringCost+paceCost+.018*plan.fuelCost+.023*plan.tireCost;
      const total=node.total+.32*gain-cost;
      const score=(result.lap-1)*lapScore+(result.finished
        ?1000-(node.level+result.time)*20+total*.1
-       :p.s+8*result.next+total+(.34+style.exitGear)*plan.end.gear-1.6*alignment-.25*gap);
-     viable.push({state:plan.end,lap:result.lap,next:result.next,s:p.s,total,score,
+       :p.s+8*result.next+total+(.34+style.exitGear)*end.gear-1.6*alignment-.25*gap);
+     viable.push({state:end,lap:result.lap,next:result.next,s:p.s,total,score,
        first:node.first??plan,previousOffset:plan.offset,level:node.level+1,finished:result.finished});
    }
    return viable;

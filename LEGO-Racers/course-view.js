@@ -63,7 +63,7 @@ function drawGuide(p,next){
  const g=circuit.gates[next];if(!g)return;
  const x=g.x-p.x,y=g.y-p.y;
  const u=origin[0]+scale*(x*Math.cos(viewAngle)-y*Math.sin(viewAngle));
- const v=origin[1]+scale*tilt*(x*Math.sin(viewAngle)+y*Math.cos(viewAngle));
+ const v=origin[1]+scale*(tilt*(x*Math.sin(viewAngle)+y*Math.cos(viewAngle))-heightShift(g,p));
  const left=26,right=innerWidth-82,top=$('header').getBoundingClientRect().bottom+28;
  const bottom=$('#tip').getBoundingClientRect().top-26;
  const ox=Math.max(left,Math.min(right,origin[0])),oy=Math.max(top,Math.min(bottom,origin[1]));

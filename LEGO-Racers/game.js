@@ -24,7 +24,7 @@ const trackTop=()=>(photoPanel.hidden?$('header'):photoPanel).getBoundingClientR
 const gateCount=()=>circuit.gates.length-1;
 function checkpointLabel(i){
  const g=circuit.gates[i];
- return g.turn?'Curva '+(i+1)+' · '+g.name+' a '+(g.turn>0?'destra':'sinistra'):'Passaggio '+(i+1)+'/'+gateCount();
+ return g.turn?'Curva '+(i+1)+' · '+g.name+' a '+(g.turn>0?'destra':'sinistra'):circuit.surfaces&&g.name?g.name:'Passaggio '+(i+1)+'/'+gateCount();
 }
 const picker=$('#track');
 for(const [i,trackData] of tracks.entries())picker.add(new Option(trackData.name,i));
@@ -129,19 +129,35 @@ function fit(){
    left=-1.52;up=-1.12;down=1.12;
  }
  for(let i=0;i<=40;i++){
-   const a=heading+l.wide*(i/20-1),x=l.high*Math.cos(a),y=l.high*Math.sin(a)*tilt;
+   const offset=l.wide*(i/20-1),a=heading+offset,x=l.high*Math.cos(a);
+   const q={x:state.x+l.high*Math.cos(state.a+offset),y:state.y+l.high*Math.sin(state.a+offset)};
+   const y=l.high*Math.sin(a)*tilt-heightShift(q,state);
    left=Math.min(x,left);rightmost=Math.max(x,rightmost);up=Math.min(y,up);down=Math.max(y,down);
  }
- const startFrame=state.gear===0&&room3D?.startFrame;
+ const jump=circuit.jump;
+ if(jump&&surfaceHeight(state)>1&&state.y<jump.y&&jump.y-state.y<l.high){
+   const reach=jump.width*.34;
+   for(const dx of [-reach,0,reach]){
+     const x=jump.x+dx,y=jump.y;
+     const a=Math.atan2(y-state.y,x-state.x)-state.a;
+     if(Math.hypot(x-state.x,y-state.y)>l.high||Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))>l.wide)continue;
+     const q={x,y:y+jump.run},lx=q.x-state.x,ly=q.y-state.y;
+     const across=lx*Math.cos(viewAngle)-ly*Math.sin(viewAngle);
+     const depth=tilt*(lx*Math.sin(viewAngle)+ly*Math.cos(viewAngle))-heightShift(q,state);
+     left=Math.min(across-.45,left);rightmost=Math.max(across+.45,rightmost);down=Math.max(depth+.45,down);up=Math.min(depth-.45,up);
+   }
+ }
+ const startFrame=state.gear===0&&(room3D?.startFrameForTrack?.(circuit)??room3D?.startFrame);
  if(startFrame){
-   autoScale=Math.max(20,Math.min(right/startFrame.width,(bottom-top)/startFrame.depth));
-   autoOrigin=[right/2,(top+bottom)/2-autoScale*tilt*startFrame.depthOffset];
+   const available=w-(startFrame.reserve??66);
+   autoScale=Math.max(startFrame.minScale??20,Math.min(available/startFrame.width,(bottom-top)/startFrame.depth));
+   autoOrigin=[available/2-autoScale*(startFrame.offsetX||0),(top+bottom)/2-autoScale*tilt*startFrame.depthOffset];
  }else{
    const maxScale=room3D?.startFrame?110:220;
    autoScale=Math.max(10,Math.min(maxScale,(right-42)/(rightmost-left),(bottom-top-32)/(down-up)));
    autoOrigin=[right/2-autoScale*(left+rightmost)/2,(top+bottom-autoScale*(up+down))/2];
  }
- if(room3D?.frameFloor&&!startFrame){
+ if(room3D?.frameFloor&&!startFrame&&!circuit.surfaces){
    const edge=(circuit.bounds[3]-state.y)*tilt/Math.cos(viewAngle);
    const needed=bottom-autoOrigin[1]-autoScale*edge;
    const spare=bottom-16-autoOrigin[1]-autoScale*down;
@@ -158,13 +174,18 @@ function remember(){
 function surfaceHeight(q){
  return room3D?(room3D.surfaceHeight?.(q,circuit)??World.height(q,circuit.props)):0;
 }
-function projectSurface(dx,dy){
- const z=surfaceHeight({x:state.x+dx,y:state.y+dy});
+const verticalScale=()=>Math.sqrt(1-tilt*tilt);
+function heightShift(q,p){
+ return circuit.surfaces?(surfaceHeight(q)-surfaceHeight(p))*verticalScale():0;
+}
+function projectPoint(q,p=state){
+ const dx=q.x-p.x,dy=q.y-p.y;
+ const z=circuit.surfaces?heightShift(q,p):surfaceHeight(q)*verticalScale();
  return [origin[0]+scale*(dx*Math.cos(viewAngle)-dy*Math.sin(viewAngle)),
-   origin[1]+scale*(tilt*(dx*Math.sin(viewAngle)+dy*Math.cos(viewAngle))-z*Math.sqrt(1-tilt*tilt))];
+   origin[1]+scale*(tilt*(dx*Math.sin(viewAngle)+dy*Math.cos(viewAngle))-z)];
 }
 function targetPoint(d,a){
- return projectSurface(d*Math.cos(state.a+a),d*Math.sin(state.a+a));
+ return projectPoint({x:state.x+d*Math.cos(state.a+a),y:state.y+d*Math.sin(state.a+a)});
 }
 function sector(a,b,from,to,color,edge){
  if(b<=a||to<=from)return;
@@ -183,9 +204,13 @@ function vehicle(x,y,angle,alpha,spec=activeVehicle(),tint=false){
  ctx.restore();
 }
 function animated(path){
- return recoveryPhase>0&&path.recoveryAt?path.recoveryAt(recoveryPhase):path.at(progress);
+ if(recoveryPhase>0&&path.recoveryAt)return path.recoveryAt(recoveryPhase);
+ const q=path.at(progress);
+ if(path.flightStart==null||progress<=path.flightStart||progress>=1)return q;
+ const before=path.at(Math.max(path.flightStart,progress-.005)),after=path.at(Math.min(1,progress+.005));
+ return {...q,pitch:Math.atan2(after.z-before.z,Math.hypot(after.x-before.x,after.y-before.y))};
 }
-function drawCars(p){
+function drawCars(p,preview){
  if(room3D){
    const cars=[{...p,key:state.vehicle,id:0}];
    for(const c of grid.cars.slice(1)){
@@ -193,16 +218,14 @@ function drawCars(p){
      cars.push({...playing?animated(paths[c.id]):c.state,key:c.state.vehicle,id:c.id});
    }
    room3D.draw({track:circuit,p,scale,origin,angle:viewAngle,tilt,w:innerWidth,h:innerHeight,
-     dpr:devicePixelRatio||1,cars,preview:playing||finished||photo?.waiting?null:plan.end});
+     dpr:devicePixelRatio||1,cars,preview:preview?.end});
  }
 
  const cars=[{x:origin[0],y:origin[1],a:p.a,spec:activeVehicle(),id:0}];
  for(const car of grid.cars.slice(1)){
    if(car.finish!==null&&!finished)continue;
    const q=playing?animated(paths[car.id]):car.state;
-   const dx=q.x-p.x,dy=q.y-p.y;
-   const x=origin[0]+scale*(dx*Math.cos(viewAngle)-dy*Math.sin(viewAngle));
-   const y=origin[1]+scale*(tilt*(dx*Math.sin(viewAngle)+dy*Math.cos(viewAngle))-surfaceHeight(q)*Math.sqrt(1-tilt*tilt));
+   const [x,y]=projectPoint(q,p);
    if(x<-scale||x>innerWidth+scale||y<-scale||y>innerHeight+scale)continue;
    const spec=Vehicles[car.state.vehicle];
    cars.push({x,y,a:q.a,spec,id:car.id});
@@ -285,7 +308,8 @@ function aimCollision(){
     collisionPreview.cursor!==grid.cursor||collisionPreview.locked!==locked){
    const car=grid.cars[0];
    const hit=photo?Finish.predictCollision(grid,car,plan,photo.declared):Grid.predictCollision(grid,car,plan);
-   collisionPreview={grid,plan,cursor:grid.cursor,locked,hit};
+   const route=circuit.surfaces?Race.resolve(plan,circuit,next,{lap:car.lap,laps:grid.laps}):plan;
+   collisionPreview={grid,plan,cursor:grid.cursor,locked,hit,route};
  }
  return collisionPreview.hit;
 }
@@ -303,10 +327,12 @@ function render(){
  if(room3D){
    ctx=hud;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
  }
+ let preview;
  if(!playing&&!finished&&!photo?.waiting){
  ctx.save();
  const l=Drive.limits(state,gear),f=freeLimits(),a=f.wide,b=l.wide;
  const collision=aimCollision();
+ preview=collisionPreview.route;
  const draftStart=f.high-l.draftBonus;
  sector(f.low,draftStart,-a,a,'#ffe13966','#fff3a8');
  if(l.draftBonus){
@@ -322,11 +348,11 @@ function render(){
    for(const sign of [-1,1])sector(f.low,f.high,sign>0?a:-b,sign>0?b:-a,'#f3521b42','#ffdfb6');
  }
  ctx.beginPath();
- for(let j=0;j<=40;j++){const pos=plan.at(j/40);ctx.lineTo(...projectSurface(pos.x-state.x,pos.y-state.y))}
+ for(let j=0;j<=40;j++)ctx.lineTo(...projectPoint(preview.at(j/40)));
  for(const [color,width] of [[collision?'#510c15':'#45230b',8],[collision?'#f52a3e':'#ffdf31',5]]){
  ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke()}
  ctx.restore();
- const [x,y]=targetPoint(plan.distance,plan.offset);
+ const [x,y]=circuit.surfaces?projectPoint(preview.end):targetPoint(plan.distance,plan.offset);
  if(!room3D)vehicle(x,y,heading+2*plan.offset,.36);
  ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(tilt*Math.sin(heading+2*plan.offset),Math.cos(heading+2*plan.offset)));
  ctx.beginPath();ctx.arc(0,0,17,0,2*pi);
@@ -340,7 +366,7 @@ function render(){
  ctx.beginPath();ctx.moveTo(-4,-9);ctx.lineTo(6,0);ctx.lineTo(-4,9);ctx.lineWidth=5;ctx.stroke();ctx.restore();
  }
  if(photo&&!playing&&!finished)drawDeclarations();
- drawCars(p);
+ drawCars(p,preview);
  if(!finished)drawGuide(p,next);
 }
 function polar([x,y]){
@@ -351,9 +377,25 @@ function polar([x,y]){
    const at=v=>({x:state.x+(u*Math.cos(viewAngle)+v*Math.sin(viewAngle))/scale,
      y:state.y+(v*Math.cos(viewAngle)-u*Math.sin(viewAngle))/scale});
    const bridge=room3D.surfaceHeight&&circuit.props.find(o=>o.type==='bridge');
+   if(circuit.surfaces){
+     const plane=base-surfaceHeight(state)*rise;
+     let highest=-Infinity;
+     v=plane;
+     for(const s of circuit.surfaces){
+       const slope=Array.isArray(s.z)?(s.z[1]-s.z[0])/(s.axis==='x'?s.w:s.h):0;
+       const first=Array.isArray(s.z)?s.z[0]:s.z;
+       const q=at(plane),axis=s.axis==='x'?'x':'y',size=axis==='x'?'w':'h';
+       const gradient=(axis==='x'?Math.sin(viewAngle):Math.cos(viewAngle))/scale;
+       const z=(first+slope*(q[axis]-s[axis]+s[size]/2))/(1-slope*gradient*rise);
+       const candidate=at(plane+z*rise);
+       if(z<=highest||Math.abs(candidate.x-s.x)>s.w/2||Math.abs(candidate.y-s.y)>s.h/2)continue;
+       v=plane+z*rise;highest=z;
+     }
+   }else{
    // Start at the raised deck so a visible ramp edge resolves to the ramp before the floor behind it.
    if(bridge)v+=(bridge.z??1)*rise;
    for(let i=0;i<(bridge?10:6);i++)v=base+surfaceHeight(at(v))*rise;
+   }
  }
  const a=Math.atan2(v,u)-heading;
  return [Math.hypot(u,v)/scale,Math.atan2(Math.sin(a),Math.cos(a))];
@@ -418,7 +460,9 @@ canvas.onpointerdown=e=>{
  if(pointers.size>=2){releaseLimit();plan=previous;update();render();action='pan';return}
  previous=plan;Sfx.unlock();
  const [d,a]=polar(point),l=Drive.limits(state,gear);
- const near=Math.hypot(d*Math.cos(a)-plan.distance*Math.cos(plan.offset),d*Math.sin(a)-plan.distance*Math.sin(plan.offset))*scale<24;
+ const arrow=circuit.surfaces&&collisionPreview?.route?projectPoint(collisionPreview.route.end):null;
+ const near=arrow?Math.hypot(point[0]-arrow[0],point[1]-arrow[1])<24:
+   Math.hypot(d*Math.cos(a)-plan.distance*Math.cos(plan.offset),d*Math.sin(a)-plan.distance*Math.sin(plan.offset))*scale<24;
  action=e.button===0&&(near||(d>=l.low&&d<=l.high&&Math.abs(a)<=l.wide))?'aim':'pan';
  if(action==='aim'&&!near)aim(point);
 };
@@ -493,7 +537,7 @@ function drawDeclarations(){
    if(!move||(!id&&!photo.waiting))continue;
    ctx.save();ctx.beginPath();
    for(let j=0;j<=32;j++){
-     const q=move.at(j/32);ctx.lineTo(...projectSurface(q.x-state.x,q.y-state.y));
+     ctx.lineTo(...projectPoint(move.at(j/32)));
    }
    ctx.lineWidth=7;ctx.strokeStyle='#20262e';ctx.stroke();
    ctx.lineWidth=3;ctx.strokeStyle=rivalColors[id];ctx.setLineDash([6,4]);ctx.stroke();
@@ -525,7 +569,7 @@ function photoCamera(){
  scale=Math.max(2,scale);
  const center=[(left+right)/2,(top+bottom)/2];
  return q=>[width/2+(q.x*Math.cos(viewAngle)-q.y*Math.sin(viewAngle)-center[0])*scale,
-   (screenTop+screenBottom)/2+(tilt*(q.x*Math.sin(viewAngle)+q.y*Math.cos(viewAngle))-center[1])*scale];
+   (screenTop+screenBottom)/2+(tilt*(q.x*Math.sin(viewAngle)+q.y*Math.cos(viewAngle))-(circuit.surfaces?surfaceHeight(q)*verticalScale():0)-center[1])*scale];
 }
 function movePhoto(){
  paths=Finish.resolve(grid,photo.declared);
@@ -627,7 +671,7 @@ $('#go').onclick=()=>{
  const delta=plan.at(follow);
  scale=startScale+(targetScale-startScale)*follow;
  const dx=pose.x-delta.x,dy=pose.y-delta.y;
- const lag=[dx*Math.cos(viewAngle)-dy*Math.sin(viewAngle),tilt*(dx*Math.sin(viewAngle)+dy*Math.cos(viewAngle))];
+ const lag=[dx*Math.cos(viewAngle)-dy*Math.sin(viewAngle),tilt*(dx*Math.sin(viewAngle)+dy*Math.cos(viewAngle))-heightShift(pose,delta)];
  const pad=Math.min(scale*.55,innerWidth*.22,innerHeight*.15);
  origin=from.map((v,i)=>Math.max(pad,Math.min((i?$('#tip').getBoundingClientRect().top:innerWidth)-pad,v+(target[i]-v)*follow+lag[i]*scale)));
  render();

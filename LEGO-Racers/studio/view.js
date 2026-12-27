@@ -50,7 +50,23 @@ async function buildStudio(canvas,race){
  const loader=new T.TextureLoader();
  const [floor,art]=await Promise.all((race?['floor.png','studio/art.png']:['../floor.png','art.png']).map(f=>loader.loadAsync(f)));
  for(const map of [floor,art]){map.colorSpace=T.SRGBColorSpace;map.anisotropy=4}
- const occluders=[];
+ const occluders=[],variants=[];
+ function variant(object,update){
+   object.userData.trackVariant=true;
+   variants.push(elevated=>update(object,elevated));
+   update(object,false);
+ }
+ function setElevated(elevated){
+   for(const update of variants)update(elevated);
+   for(const o of occluders){
+     o.parent.updateWorldMatrix(true,true);
+     o.bounds.makeEmpty();
+     for(const {mesh} of o.meshes){
+       if(!mesh.visible)continue;
+       o.bounds.union(mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld));
+     }
+   }
+ }
  function occluder(parent,keep=[]){
    if(!race)return;
    parent.updateWorldMatrix(true,true);
@@ -64,7 +80,7 @@ async function buildStudio(canvas,race){
    });
    if(meshes.length)occluders.push({parent,bounds,meshes,opacity:1});
  }
- const k={T,root,box,ball,rod,group,wood,mat,tex,floor,art,race,occluder,occluders};
+ const k={T,root,box,ball,rod,group,wood,mat,tex,floor,art,race,occluder,occluders,variant,setElevated};
  buildRoom(k);buildBed(k);buildDesk(k);buildShelf(k);
  root.traverse(o=>{if(o.isMesh){o.castShadow=!o.userData.noShadow&&!o.material.transparent;o.receiveShadow=true}});
  // Batch static copies of matching geometry and material in room coordinates.
@@ -72,6 +88,7 @@ async function buildStudio(canvas,race){
  const batches=new Map(),inv=root.matrixWorld.clone().invert();
  root.traverse(m=>{
    if(!m.isMesh||m.material.transparent||m.userData.fadesForCars||Array.isArray(m.material)||m.isInstancedMesh)return;
+   for(let p=m;p&&p!==root;p=p.parent)if(p.userData.trackVariant)return;
    const key=m.material.id+'/'+m.geometry.id+'/'+m.castShadow;
    if(!batches.has(key))batches.set(key,[]);batches.get(key).push(m);
  });
