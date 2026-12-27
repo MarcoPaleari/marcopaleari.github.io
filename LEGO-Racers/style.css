@@ -72,3 +72,36 @@ button[aria-pressed=true],#go{background-color:#ffbf26}
 #go{white-space:nowrap;font-size:clamp(12px,1.32vw,18px)}
 #gears button[aria-pressed=true]:disabled{opacity:1}
 @media(max-height:520px){#go{font-size:3.2vh}}
+#laps{font:inherit;background:#23252a;color:#fff4d2;border:none;cursor:pointer;min-height:32px}
+#turn{white-space:nowrap;letter-spacing:0}
+#photo{position:absolute;top:calc(max(14px,env(safe-area-inset-top)) + 58px);left:3%;max-width:calc(94% - 52px);padding:8px 12px;border:1px solid #fff3dc;border-radius:12px;background:#191c22;box-shadow:0 6px 12px #29140166}
+#photoTitle{font-size:12px;letter-spacing:1px;color:#ffd441}
+#declarations{display:flex;gap:8px;list-style:none;padding:0;margin:6px 0 0;font-size:13px;font-variant-numeric:tabular-nums}
+#declarations li{display:flex;align-items:center;gap:8px;min-height:26px;padding:3px 8px;border:1px solid #ffffff24;border-radius:6px}
+#declarations li[aria-current]{border-color:#ffd441}
+#declarations b{min-width:2.1em}
+#standings{padding-left:2em;margin:8px 0 16px;text-align:left;font-size:14px}
+#standings li{padding:5px 0;border-bottom:1px solid #ffffff30}
+#standings span{float:right;font-weight:400;font-variant-numeric:tabular-nums}
+@media(max-width:740px){
+ #declarations{display:grid;gap:3px;font-size:12px;margin-top:3px}
+ #declarations li{min-height:21px;padding:2px 6px}
+}
+@media(max-width:630px){
+ header{grid-template-columns:minmax(0,1fr) max-content;gap:0 4px;left:2%;width:calc(95% - 168px);height:78px;text-align:left}
+ #track{grid-row:1;grid-column:1/-1}
+ #vehicle{grid-row:2;grid-column:1}
+ #laps{grid-row:2;grid-column:2;min-height:27px}
+ #track,#vehicle,#laps{max-width:none;min-width:0}
+ #turn{grid-column:1/-1;grid-row:3;max-width:none;text-align:left}
+ #photo{top:calc(max(14px,env(safe-area-inset-top)) + 84px)}
+}
+@media(max-height:520px) and (orientation:landscape){
+ #photo{top:48px;padding:5px 8px}
+ #photoTitle,#declarations{font-size:11px}
+ #declarations{display:flex;gap:4px;margin-top:2px}
+ #declarations li{min-height:20px;gap:4px;padding:1px 5px}
+}
+@media(max-width:630px) and (max-height:520px) and (orientation:landscape){
+ #photo{top:92px}
+}

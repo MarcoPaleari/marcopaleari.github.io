@@ -5,7 +5,7 @@ const Grid=(()=>{
  const rad=Math.PI/180,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
  const laneSpacing=.94;
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
- function start(circuit){
+ function start(circuit,laps=1){
    let length=0,next=0;
    const line=[];
    for(const [x,y,degrees,g] of circuit.lineAI){
@@ -17,9 +17,13 @@ const Grid=(()=>{
      }
      line.push({...node,length,next});
    }
-   const cars=[0,1,-1].map((lane,id)=>({id,lane,state:{...D.initial(),y:lane*laneSpacing},next:0,finish:null}));
+   const cars=[0,1,-1].map((lane,id)=>({id,lane,state:{...D.initial(),y:lane*laneSpacing},lap:1,next:0,finish:null}));
    const road=L&&circuit.unit?L.road(line):undefined;
-   return {cars,circuit,line,road};
+   // Extend the guide across the line so the bots can aim into the next lap.
+   const end=line.at(-1),continuation=laps>1
+     ?line.concat(line.slice(1).map(node=>({...node,length:end.length+dist(end,line[1])+node.length-line[1].length})))
+     :line;
+   return {cars,circuit,line,continuation,road,laps};
  }
  // Restrict projection to the current gate interval, including at the crossroads.
  function locate(line,p,next){
@@ -37,11 +41,13 @@ const Grid=(()=>{
  function rank(grid){
    const scores=grid.cars.map(c=>locate(grid.line,c.state,c.next).s);
    return [...grid.cars].sort((a,b)=>{
+     if(a.finish===null&&b.finish!==null)return 1;
+     if(a.finish!==null&&b.finish===null)return -1;
      if(a.finish!==null&&b.finish!==null){
        const gap=a.finish-b.finish;
        return Math.abs(gap)<1e-6?a.id-b.id:gap;
      }
-     return b.next-a.next||scores[b.id]-scores[a.id]||a.id-b.id;
+     return b.lap-a.lap||b.next-a.next||scores[b.id]-scores[a.id]||a.id-b.id;
    });
  }
  function near(a,b,margin=0){
@@ -75,14 +81,15 @@ const Grid=(()=>{
      p.draft=car.tow!==undefined;
      if(!car.id)continue;
      const {index,s}=locate(grid.line,p,car.next);
+     const line=car.lap<grid.laps?grid.continuation:grid.line;
      let k=index;
-     while(k<grid.line.length-1&&grid.line[k].length-s<Math.max(.5,p.gear-1.6))k++;
+     while(k<line.length-1&&line[k].length-s<Math.max(.5,p.gear-1.6))k++;
      const gate=grid.circuit.gates[car.next];
      const along=(p.x-gate.x)*gate.dx+(p.y-gate.y)*gate.dy;
      // A missed gate needs an approach from behind, even at the figure-eight junction.
      if(along>=0&&grid.line[index].next>car.next)car.returning=true;
      if(along<-2)car.returning=false;
-     const target=car.returning?{x:gate.x-3*gate.dx,y:gate.y-3*gate.dy,a:Math.atan2(gate.dy,gate.dx),g:1}:grid.line[k];
+     const target=car.returning?{x:gate.x-3*gate.dx,y:gate.y-3*gate.dy,a:Math.atan2(gate.dy,gate.dx),g:1}:line[k];
      const angle=Math.abs(wrap(Math.atan2(target.y-p.y,target.x-p.x)-p.a));
      car.gear=Math.max(1,p.gear-1,Math.min(angle>1?1:target.g,p.gear+1));
      car.target=target;
@@ -91,9 +98,9 @@ const Grid=(()=>{
      // on the straight, without committing to a speed we cannot shed in time.
      if(!car.returning&&angle<.55&&Math.abs(wrap(target.a-p.a))<.38){
        let j=k;
-       while(j+1<grid.line.length&&Math.abs(wrap(grid.line[j+1].a-target.a))<.08)j++;
-       const bend=grid.line[j],remaining=bend.length-s;
-       const finish=j===grid.line.length-1;
+       while(j+1<line.length&&Math.abs(wrap(line[j+1].a-target.a))<.08)j++;
+       const bend=line[j],remaining=bend.length-s;
+       const finish=j===line.length-1;
        // Find a legal gear envelope for the shortest run to the apex.
        // The last gear must allow a downshift into the bend.
        for(let n=1;n<=14;n++){
@@ -160,27 +167,30 @@ const Grid=(()=>{
      const key=move.distance+'/'+move.offset;
      if(seen.has(key))continue;
      seen.add(key);
-     const path=R.resolve(move,grid.circuit,car.next);
+     const path=R.resolve(move,grid.circuit,car.next,{lap:car.lap,laps:grid.laps});
      const conflict=Math.min(...others.map(o=>contact(path,o)));
      const value=score+(path.hit?20:0)+(conflict<Infinity?40-24*conflict:0);
      if(value<cost){best=path;cost=value}
    }
    return best;
  }
- function stop(path,t,car,circuit){
+ function stop(path,t,car,circuit,laps){
    const p=path.at(t);
-   let next=car.next,prev=car.state,missedCurb=false;
+   let lap=car.lap,next=car.next,prev=car.state,missedCurb=false;
    const n=Math.ceil(path.distance*80*t);
    for(let i=1;i<=n;i++){
      const q=path.at(t*i/n);
      if(next<circuit.gates.length){
        const event=R.gateEvent(prev,q,circuit.gates[next]);
        if(event==='missedCurb')missedCurb=true;
-       if(event==='crossed'){next++;missedCurb=false}
+       if(event==='crossed'){
+         next++;missedCurb=false;
+         if(next===circuit.gates.length&&lap<laps){lap++;next=0}
+       }
      }
      prev=q;
    }
-   return {...path,at:u=>path.at(Math.min(t,u)),end:{...path.end,...p,gear:1},next,
+   return {...path,at:u=>path.at(Math.min(t,u)),end:{...path.end,...p,gear:1},lap,next,
      hit:true,impact:'car',missedCurb,finished:next===circuit.gates.length,time:t,stopped:true};
  }
  // At rest, clear the contact and give the driver a viable first-gear exit.
@@ -262,7 +272,7 @@ const Grid=(()=>{
    for(const other of grid.cars){
      if(other===car||other.finish!==null)continue;
      const p={...other.state};
-     paths[other.id]={at:()=>p,end:p,next:other.next,distance:0,waiting:true};
+     paths[other.id]={at:()=>p,end:p,lap:other.lap,next:other.next,distance:0,waiting:true};
    }
    return paths;
  }
@@ -270,7 +280,7 @@ const Grid=(()=>{
    const id=grid.order[grid.cursor],car=grid.cars[id];
    const paths=waiting(grid,car);
    const path=id===0
-     ?R.resolve(D.plan(car.state,car.gear,move.distance,move.offset),grid.circuit,car.next)
+     ?R.resolve(D.plan(car.state,car.gear,move.distance,move.offset),grid.circuit,car.next,{lap:car.lap,laps:grid.laps})
      :choose(grid,car,paths.filter(Boolean));
    let first=Infinity,victim;
    paths.forEach((other,i)=>{
@@ -279,7 +289,7 @@ const Grid=(()=>{
    });
    paths[id]=path;
    if(victim!==undefined){
-     paths[id]=stop(path,first,car,grid.circuit);
+     paths[id]=stop(path,first,car,grid.circuit,grid.laps);
      push(paths,victim,first,paths[id].end.a,grid.circuit);
      separate(paths,grid.circuit);
    }
@@ -293,16 +303,25 @@ const Grid=(()=>{
        if(path.push)Object.assign(car.state,path.end);
        return;
      }
-     if(car.next!==path.next)car.returning=false;
-     car.state=path.end;car.next=path.next;
-     if(grid.road&&car.id){
-       car.lastOffset=path.hit?0:path.offset;
-       car.lastDistance=path.hit?null:path.distance;
-     }
-     if(path.finished)car.finish=turn-1+(grid.cursor+path.time)/grid.order.length;
+     apply(grid,car,path,turn-1+(grid.cursor+path.time)/grid.order.length);
    });
    grid.cursor++;
  }
- return {start,prepare,commit,step,settle,rank,near,separate,push};
+ function apply(grid,car,path,time){
+   if(car.next!==path.next||car.lap!==path.lap)car.returning=false;
+   car.state=path.end;car.next=path.next;car.lap=path.lap;
+   if(grid.road&&car.id){
+     car.lastOffset=path.hit?0:path.offset;
+     car.lastDistance=path.hit?null:path.distance;
+   }
+   if(path.finished)car.finish=time;
+ }
+ function settleAll(grid,paths,turn){
+   paths.forEach((path,id)=>{
+     if(path&&!path.waiting)apply(grid,grid.cars[id],path,turn-1+path.time);
+   });
+   grid.cursor=grid.order.length;
+ }
+ return {start,prepare,commit,step,settle,settleAll,choose,waiting,rank,near,separate,push};
 })();
 if(typeof module!=='undefined')module.exports=Grid;

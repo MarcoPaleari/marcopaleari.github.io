@@ -26,7 +26,7 @@ const LapAI=(()=>{
        previous.angle+=Math.abs(change);
      }else bends.push({start:a.length,end:b.length,angle:Math.abs(change),sign});
    }
-   return {segments,bends,gates};
+   return {segments,bends,gates,length:line.at(-1).length};
  }
 
  function project(road,p,next,origin,withSide=true){
@@ -58,23 +58,27 @@ const LapAI=(()=>{
  }
 
  // Coarse samples prune speculative moves. The selected move goes through Race.resolve.
- function probe(plan,circuit,next,otherPaths,near){
+ function probe(plan,circuit,lap,next,laps,otherPaths,near){
    const steps=Math.ceil(plan.distance*4);
    let prev=plan.at(0),time=1;
    for(let i=1;i<=steps;i++){
      const t=i/steps,p=plan.at(t);
      if(R.contact(p,circuit.props)||otherPaths.some(other=>near(p,other.end)))return;
      if(R.crosses(prev,p,circuit.gates[next])&&++next===circuit.gates.length){
-       time=t;
-       break;
+       if(lap===laps){time=t;break}
+       lap++;next=0;
      }
      prev=p;
    }
-   return {next,time,finished:next===circuit.gates.length};
+   return {lap,next,time,finished:next===circuit.gates.length};
  }
 
  function choices(grid,node,style,lane,gear,others,near){
-   const {circuit,road}=grid,{state,next,s,previousOffset}=node;
+   const {circuit,road,laps}=grid,{state,lap,next,s,previousOffset}=node;
+   const gateCount=circuit.gates.length;
+   const lapScore=road.length+8*gateCount;
+   const finish=circuit.gates.at(-1);
+   const approachingNextLap=lap<laps&&next===gateCount-1;
    const {cleanliness,caution}=style;
    const options=[];
    const limit=others.length?75:52;
@@ -94,8 +98,9 @@ const LapAI=(()=>{
          const plan=D.plan(state,g,d,angle);
          const end=plan.end;
          if(R.contact(end,circuit.props))continue;
-         const rough=project(road,end,next,s,false);
-         const value=rough.s-.35*rough.error-.7*Math.abs(rough.angle)+.5*g;
+         const beyondFinish=approachingNextLap&&(end.x-finish.x)*finish.dx+(end.y-finish.y)*finish.dy>=0;
+         const rough=beyondFinish?project(road,end,0,undefined,false):project(road,end,next,s,false);
+         const value=rough.s+(beyondFinish?road.length:0)-.35*rough.error-.7*Math.abs(rough.angle)+.5*g;
          options.push({plan,value});
        }
      }
@@ -104,17 +109,19 @@ const LapAI=(()=>{
    const viable=[];
    for(const {plan} of options){
      if(viable.length>=limit)break;
-     const result=probe(plan,circuit,next,others,near);
+     const result=probe(plan,circuit,lap,next,laps,others,near);
      if(!result)continue;
-     const p=project(road,plan.end,result.next,s);
-     const gap=Math.abs(p.side-preference(road,style.apex,p,lane));
+     const crossedLaps=result.lap-lap;
+     const p=project(road,plan.end,result.next,crossedLaps?undefined:s);
+     const startLane=result.lap===1?lane:0;
+     const gap=Math.abs(p.side-preference(road,style.apex,p,startLane));
      const alignment=Math.abs(p.angle);
-     const gain=p.s-s+8*(result.next-next);
+     const gain=p.s-s+8*(result.next-next)+crossedLaps*lapScore;
      const gate=circuit.gates[result.next];
      const along=gate?(plan.end.x-gate.x)*gate.dx+(plan.end.y-gate.y)*gate.dy:0;
-     const missed=along>0&&p.s>road.gates[result.next]-3&&result.next===next;
+     const missed=along>0&&p.s>road.gates[result.next]-3&&result.next===next&&!crossedLaps;
      const gateCost=missed?Math.min(3,along)*2:0;
-     const laneCost=lane&&p.s<8?Math.max(0,.68-lane*p.side)*2.5:0;
+     const laneCost=startLane&&p.s<8?Math.max(0,.68-startLane*p.side)*2.5:0;
      // Avoid parking directly in the natural continuation of a rival's move.
      let trafficCost=0;
      for(const other of others){
@@ -132,10 +139,10 @@ const LapAI=(()=>{
      const steeringCost=cleanliness.smoothness*change+cleanliness.corrections*reversal;
      const cost=lineCost+steeringCost+.018*plan.fuelCost+.023*plan.tireCost;
      const total=node.total+.32*gain-cost;
-     const score=result.finished
+     const score=(result.lap-1)*lapScore+(result.finished
        ?1000-(node.level+result.time)*20+total*.1
-       :p.s+8*result.next+total+(.34+style.exitGear)*plan.end.gear-1.6*alignment-.25*gap;
-     viable.push({state:plan.end,next:result.next,s:p.s,total,score,
+       :p.s+8*result.next+total+(.34+style.exitGear)*plan.end.gear-1.6*alignment-.25*gap);
+     viable.push({state:plan.end,lap:result.lap,next:result.next,s:p.s,total,score,
        first:node.first??plan,previousOffset:plan.offset,level:node.level+1,finished:result.finished});
    }
    return viable;
@@ -145,7 +152,7 @@ const LapAI=(()=>{
    const cells=new Set(),best=[];
    for(const option of options.sort((a,b)=>b.score-a.score)){
      const {x,y,a,gear}=option.state;
-     const key=[Math.round(x*1.5),Math.round(y*1.5),Math.round(wrap(a)*6),gear,option.next].join('/');
+     const key=[Math.round(x*1.5),Math.round(y*1.5),Math.round(wrap(a)*6),gear,option.lap,option.next].join('/');
      if(cells.has(key))continue;
      cells.add(key);
      best.push(option);
@@ -155,7 +162,7 @@ const LapAI=(()=>{
  }
 
  function steer(grid,car,others,contact,near,gear){
-   const style=drivers[car.id],{state,next}=car;
+   const style=drivers[car.id],{state,lap,next}=car;
    const s=project(grid.road,state,next).s;
    // A previous crawl behind another first-gear car calls for finding open
    // space instead of ending in the same queue again.
@@ -166,7 +173,7 @@ const LapAI=(()=>{
        const lateral=dy*Math.cos(state.a)-dx*Math.sin(state.a);
        return q.gear===1&&forward>0&&forward<1.8&&Math.abs(lateral)<.8&&Math.cos(q.a-state.a)>.72;
      }):undefined;
-   const node={state,next,s,total:0,level:0,previousOffset:car.lastOffset??0,blockedBy};
+   const node={state,lap,next,s,total:0,level:0,previousOffset:car.lastOffset??0,blockedBy};
    const roots=choices(grid,node,style,car.lane,gear,others,near);
    let beam=shortlist(roots),last=beam;
    for(let level=1;level<depth&&beam.length&&!beam[0].finished;level++){
@@ -177,7 +184,7 @@ const LapAI=(()=>{
    for(const {first} of [...last,...roots]){
      if(seen.has(first))continue;
      seen.add(first);
-     const path=R.resolve(first,grid.circuit,next);
+     const path=R.resolve(first,grid.circuit,next,{lap,laps:grid.laps});
      if(!path.hit&&!path.missedCurb&&others.every(other=>contact(path,other)===Infinity))return path;
    }
  }

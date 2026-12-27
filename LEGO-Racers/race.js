@@ -19,22 +19,49 @@ const Race=(()=>{
  }
  function crosses(a,b,g){return gateEvent(a,b,g)==='crossed'}
  function contact(p,props){return W.contact(p,props)}
- function resolve(plan,circuit,next){
+ function resolve(plan,circuit,next,{lap=1,laps=1,until=1}={}){
    const steps=Math.ceil(plan.distance*80);
    const start=plan.at(0);
-   let prev=start,stop=1,hit=false,end=plan.end,impact=null,missedCurb=false;
+   let prev=start,stop=until,hit=false,end={...plan.end,...plan.at(until)},impact=null,missedCurb=false,finished=false;
+   function advance(from,to,lo,hi){
+     const gate=circuit.gates[next];
+     const event=gateEvent(from,to,gate);
+     if(event==='missedCurb')missedCurb=true;
+     if(event!=='crossed')return;
+     missedCurb=false;
+     next++;
+     // Keep the crossing time independent of the sampling interval.
+     for(let j=0;j<20;j++){
+       const mid=(lo+hi)/2,q=plan.at(mid);
+       if((q.x-gate.x)*gate.dx+(q.y-gate.y)*gate.dy>=0)hi=mid;
+       else lo=mid;
+     }
+     if(next===circuit.gates.length){
+       if(lap===laps){
+         finished=true;stop=hi;end={...end,...plan.at(stop)};
+         return;
+       }
+       lap++;next=0;
+     }
+     if(hi<to.time)advance(plan.at(hi),to,hi,to.time);
+   }
    for(let i=1;i<=steps;i++){
-     const p=plan.at(i/steps); let n=contact(p,circuit.props);
+     const time=Math.min(i/steps,until),before=(i-1)/steps;
+     if(time<=before)break;
+     const p=plan.at(time); let n=contact(p,circuit.props);
      if(n){
-       stop=(i-1)/steps;hit=true;
        // Refine the contact so the step size does not decide the penalty.
-       let upper=i/steps;
+       stop=before;
+       let upper=time;
        for(let j=0;j<14;j++){
          const mid=(upper+stop)/2;
          if(contact(plan.at(mid),circuit.props))upper=mid;
          else stop=mid;
        }
-       prev=plan.at(stop);
+       const safe=plan.at(stop);
+       advance(prev,{...safe,time:stop},before,stop);
+       if(finished)break;
+       hit=true;prev=safe;
        n=contact(plan.at(upper),circuit.props);
        const vx=Math.cos(prev.a),vy=Math.sin(prev.a),dot=vx*n.x+vy*n.y;
 
@@ -58,23 +85,8 @@ const Race=(()=>{
        if(contact(end,circuit.props))end={...end,...prev,a:prev.a+Math.PI};
        break;
      }
-     const event=gateEvent(prev,p,circuit.gates[next]);
-     if(event==='missedCurb')missedCurb=true;
-     if(event==='crossed'){
-       missedCurb=false;
-       next++;
-       if(next===circuit.gates.length){
-         // Compare same-turn finishes using the actual crossing, not the sample index.
-         const gate=circuit.gates[next-1];
-         let lo=(i-1)/steps,hi=i/steps;
-         for(let j=0;j<20;j++){
-           const mid=(lo+hi)/2,q=plan.at(mid);
-           if((q.x-gate.x)*gate.dx+(q.y-gate.y)*gate.dy>=0)hi=mid;
-           else lo=mid;
-         }
-         stop=hi;end={...end,...plan.at(stop)};break;
-       }
-     }
+     advance(prev,{...p,time},before,time);
+     if(finished)break;
      prev=p;
    }
    const at=t=>{
@@ -84,7 +96,7 @@ const Race=(()=>{
      return {x:prev.x+(end.x-prev.x)*f,y:prev.y+(end.y-prev.y)*f,
        a:prev.a+Math.atan2(Math.sin(end.a-prev.a),Math.cos(end.a-prev.a))*f};
    };
-   return {...plan,end,at,next,hit,impact,missedCurb,time:stop,finished:next===circuit.gates.length};
+   return {...plan,gear:plan.end.gear,end,at,next,lap,hit,impact,missedCurb,time:stop,finished};
  }
  return {resolve,crosses,gateEvent,contact};
 })();

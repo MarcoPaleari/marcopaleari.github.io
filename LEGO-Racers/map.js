@@ -68,5 +68,5 @@ function overview(p,next){
  }
  c.translate(p.x,p.y);c.rotate(p.a);c.scale(1/k,1/k);c.lineWidth=2;c.strokeStyle='#fff';c.fillStyle='#fa3929';
  c.beginPath();c.moveTo(12,0);c.lineTo(-8,-8);c.lineTo(-5,0);c.lineTo(-8,8);c.closePath();c.fill();c.stroke();
- document.querySelector('#mapNext').textContent=next<gateCount()?checkpointLabel(next):next===gateCount()?'Traguardo':'Giro completato';
+ document.querySelector('#mapNext').textContent=next<gateCount()?checkpointLabel(next):next===gateCount()?(grid.cars[0].lap===grid.laps?'Traguardo':'Fine giro'):'Gara conclusa';
 }
