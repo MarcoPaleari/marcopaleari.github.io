@@ -295,6 +295,10 @@ const Grid=(()=>{
      }
      if(car.next!==path.next)car.returning=false;
      car.state=path.end;car.next=path.next;
+     if(grid.road&&car.id){
+       car.lastOffset=path.hit?0:path.offset;
+       car.lastDistance=path.hit?null:path.distance;
+     }
      if(path.finished)car.finish=turn-1+(grid.cursor+path.time)/grid.order.length;
    });
    grid.cursor++;

@@ -8,10 +8,7 @@ const LapAI=(()=>{
  const wrap=a=>a-turn*Math.round(a/turn);
  const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
  const width=14,depth=4;
- const styles=[
-   {inside:.85,wide:0,turnIn:0,exitGear:.12},
-   {inside:.25,wide:1.55,turnIn:1.3,exitGear:.34}
- ];
+ const drivers=typeof module==='undefined'?RoomDrivers:require('./drivers');
 
  function road(line){
    const segments=[],bends=[],gates=[];
@@ -48,16 +45,16 @@ const LapAI=(()=>{
    return position??(origin===undefined?project(road,p,null,undefined,withSide):project(road,p,next,undefined,withSide));
  }
 
- function preference(road,style,position,lane){
+ function preference(road,apexStyle,position,lane){
    const {s}=position;
    const startLane=lane*.94*clamp((8-s)/3,0,1);
    const bend=road.bends.find(b=>b.end+.3>=s&&b.angle>.3);
    if(!bend||bend.start>s+9)return startLane;
    const phase=(s-bend.start)/(bend.end-bend.start);
-   if(phase<0)return startLane-bend.sign*style.wide*clamp(1+(s-bend.start)/5,0,1);
-   const apex=.42+style.turnIn*.25;
+   if(phase<0)return startLane-bend.sign*apexStyle.wide*clamp(1+(s-bend.start)/5,0,1);
+   const apex=.42+apexStyle.turnIn*.25;
    const weight=clamp(1-Math.abs(phase-apex)/.64,0,1);
-   return startLane+bend.sign*(style.inside*weight-style.wide*Math.max(0,1-phase*3));
+   return startLane+bend.sign*(apexStyle.inside*weight-apexStyle.wide*Math.max(0,1-phase*3));
  }
 
  // Coarse samples prune speculative moves. The selected move goes through Race.resolve.
@@ -77,7 +74,8 @@ const LapAI=(()=>{
  }
 
  function choices(grid,node,style,lane,gear,others,near){
-   const {circuit,road}=grid,{state,next,s}=node;
+   const {circuit,road}=grid,{state,next,s,previousOffset}=node;
+   const {cleanliness,caution}=style;
    const options=[];
    const limit=others.length?75:52;
    const first=gear??Math.max(1,state.gear-1),last=gear??Math.min(6,state.gear+1);
@@ -109,7 +107,7 @@ const LapAI=(()=>{
      const result=probe(plan,circuit,next,others,near);
      if(!result)continue;
      const p=project(road,plan.end,result.next,s);
-     const gap=Math.abs(p.side-preference(road,style,p,lane));
+     const gap=Math.abs(p.side-preference(road,style.apex,p,lane));
      const alignment=Math.abs(p.angle);
      const gain=p.s-s+8*(result.next-next);
      const gate=circuit.gates[result.next];
@@ -123,17 +121,22 @@ const LapAI=(()=>{
        const q=other.end,dx=plan.end.x-q.x,dy=plan.end.y-q.y;
        const forward=dx*Math.cos(q.a)+dy*Math.sin(q.a);
        const lateral=Math.abs(dy*Math.cos(q.a)-dx*Math.sin(q.a));
+       if(node.blockedBy===other&&forward<=0&&forward>-2)
+         trafficCost+=4*caution.trafficPenalty*Math.max(0,caution.trafficMargin-lateral);
        if(forward>0&&forward<D.limits(q,Math.min(6,q.gear+1)).high+1&&
-          Math.cos(plan.end.a-q.a)>.72)trafficCost+=3*Math.max(0,.82-lateral);
+          Math.cos(plan.end.a-q.a)>.72)trafficCost+=caution.trafficPenalty*Math.max(0,caution.trafficMargin-lateral);
      }
      const lineCost=trafficCost+laneCost+gateCost+.4*gap+.7*Math.max(0,p.error-1.6)+.68*alignment;
-     const cost=lineCost+.018*plan.fuelCost+.023*plan.tireCost;
+     const change=Math.abs(plan.offset-previousOffset);
+     const reversal=plan.offset*previousOffset<0?Math.min(Math.abs(plan.offset),Math.abs(previousOffset)):0;
+     const steeringCost=cleanliness.smoothness*change+cleanliness.corrections*reversal;
+     const cost=lineCost+steeringCost+.018*plan.fuelCost+.023*plan.tireCost;
      const total=node.total+.32*gain-cost;
      const score=result.finished
        ?1000-(node.level+result.time)*20+total*.1
        :p.s+8*result.next+total+(.34+style.exitGear)*plan.end.gear-1.6*alignment-.25*gap;
      viable.push({state:plan.end,next:result.next,s:p.s,total,score,
-       first:node.first??plan,level:node.level+1,finished:result.finished});
+       first:node.first??plan,previousOffset:plan.offset,level:node.level+1,finished:result.finished});
    }
    return viable;
  }
@@ -152,9 +155,18 @@ const LapAI=(()=>{
  }
 
  function steer(grid,car,others,contact,near,gear){
-   const style=styles[car.id-1],{state,next}=car;
+   const style=drivers[car.id],{state,next}=car;
    const s=project(grid.road,state,next).s;
-   const node={state,next,s,total:0,level:0};
+   // A previous crawl behind another first-gear car calls for finding open
+   // space instead of ending in the same queue again.
+   const blockedBy=state.gear===1&&car.lastDistance>0&&car.lastDistance<=.65
+     ?others.find(other=>{
+       const q=other.end,dx=q.x-state.x,dy=q.y-state.y;
+       const forward=dx*Math.cos(state.a)+dy*Math.sin(state.a);
+       const lateral=dy*Math.cos(state.a)-dx*Math.sin(state.a);
+       return q.gear===1&&forward>0&&forward<1.8&&Math.abs(lateral)<.8&&Math.cos(q.a-state.a)>.72;
+     }):undefined;
+   const node={state,next,s,total:0,level:0,previousOffset:car.lastOffset??0,blockedBy};
    const roots=choices(grid,node,style,car.lane,gear,others,near);
    let beam=shortlist(roots),last=beam;
    for(let level=1;level<depth&&beam.length&&!beam[0].finished;level++){
