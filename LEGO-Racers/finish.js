@@ -31,7 +31,7 @@ const Finish=(()=>{
    return grid.cars.some(car=>{
      const {lap,laps}=lapOf(grid,car),p=car.state;
      if(car.finish!==null||lap!==laps)return false;
-     const first=Math.max(1,p.gear-1),last=Math.min(6,p.gear+1);
+     const first=Math.max(1,p.gear-1),last=Math.min(D.gearCount(p),p.gear+1);
      const remaining=grid.circuit.gates.slice(car.next).reverse();
      for(let g=first;g<=last;g++){
        const limits=D.limits(p,g);
@@ -48,7 +48,7 @@ const Finish=(()=>{
    }
    const others=declared.filter(Boolean).map(physical);
    const p=car.state,gate=grid.circuit.gates.at(-1),target=car.target;
-   const first=Math.max(1,p.gear-1),last=Math.min(6,p.gear+1);
+   const first=Math.max(1,p.gear-1),last=Math.min(D.gearCount(p),p.gear+1);
    let best,bestTier=Infinity,bestCost=Infinity;
    function consider(path){
      const candidate=physical(path);

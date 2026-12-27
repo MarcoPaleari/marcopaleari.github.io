@@ -3,7 +3,6 @@
 const LapAI=(()=>{
  const D=typeof module==='undefined'?Drive:require('../engine');
  const R=typeof module==='undefined'?Race:require('../race');
- const rad=Math.PI/180;
  const turn=Math.PI*2;
  const wrap=a=>a-turn*Math.round(a/turn);
  const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
@@ -82,13 +81,13 @@ const LapAI=(()=>{
    const {cleanliness,caution}=style;
    const options=[];
    const limit=others.length?75:52;
-   const first=gear??Math.max(1,state.gear-1),last=gear??Math.min(6,state.gear+1);
+   const first=gear??Math.max(1,state.gear-1),last=gear??Math.min(D.gearCount(state),state.gear+1);
    for(let g=first;g<=last;g++){
      const l=D.limits(state,g);
-     const distances=new Set([l.low,l.min,l.max,l.high,(l.min+l.max)/2,l.high-.5]);
+     const distances=new Set([l.low,l.min,l.max,l.high,(l.min+l.max)/2,(l.max+l.high)/2]);
      for(const d of distances){
        if(d<l.low||d>l.high)continue;
-       const wide=l.angle+Math.min(1,Math.max(0,state.tires-(Math.max(0,l.min-d)*10))/5)*7.5*rad;
+       const wide=d<l.min?D.plan(state,g,d,l.wide).offset:l.wide;
        const offsets=new Set([0,-wide,wide]);
        for(let i=1;i<=5;i++){
          offsets.add(-l.angle*i/5);
@@ -130,7 +129,7 @@ const LapAI=(()=>{
        const lateral=Math.abs(dy*Math.cos(q.a)-dx*Math.sin(q.a));
        if(node.blockedBy===other&&forward<=0&&forward>-2)
          trafficCost+=4*caution.trafficPenalty*Math.max(0,caution.trafficMargin-lateral);
-       if(forward>0&&forward<D.limits(q,Math.min(6,q.gear+1)).high+1&&
+       if(forward>0&&forward<D.limits(q,q.gear+1).high+1&&
           Math.cos(plan.end.a-q.a)>.72)trafficCost+=caution.trafficPenalty*Math.max(0,caution.trafficMargin-lateral);
      }
      const lineCost=trafficCost+laneCost+gateCost+.4*gap+.7*Math.max(0,p.error-1.6)+.68*alignment;

@@ -5,7 +5,7 @@ const Grid=(()=>{
  const rad=Math.PI/180,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
  const laneSpacing=.94;
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
- function start(circuit,laps=1){
+ function start(circuit,laps=1,vehicleKey){
    let length=0,next=0;
    const line=[];
    for(const [x,y,degrees,g] of circuit.lineAI){
@@ -17,7 +17,12 @@ const Grid=(()=>{
      }
      line.push({...node,length,next});
    }
-   const cars=[0,1,-1].map((lane,id)=>({id,lane,state:{...D.initial(),y:lane*laneSpacing},lap:1,next:0,finish:null}));
+   const selected=D.initial(vehicleKey??'monoposto').vehicle;
+   const rival=selected==='t1'?'monoposto':'t1';
+   const cars=[0,1,-1].map((lane,id)=>{
+     const vehicle=vehicleKey===undefined||id!==1?selected:rival;
+     return {id,lane,state:{...D.initial(vehicle),y:lane*laneSpacing},lap:1,next:0,finish:null};
+   });
    const road=L&&circuit.unit?L.road(line):undefined;
    // Extend the guide across the line so the bots can aim into the next lap.
    const end=line.at(-1),continuation=laps>1
@@ -83,7 +88,8 @@ const Grid=(()=>{
      const {index,s}=locate(grid.line,p,car.next);
      const line=car.lap<grid.laps?grid.continuation:grid.line;
      let k=index;
-     while(k<line.length-1&&line[k].length-s<Math.max(.5,p.gear-1.6))k++;
+     const lookahead=p.gear?D.limits(p,p.gear).min-1.6:0;
+     while(k<line.length-1&&line[k].length-s<Math.max(.5,lookahead))k++;
      const gate=grid.circuit.gates[car.next];
      const along=(p.x-gate.x)*gate.dx+(p.y-gate.y)*gate.dy;
      // A missed gate needs an approach from behind, even at the figure-eight junction.
@@ -91,7 +97,8 @@ const Grid=(()=>{
      if(along<-2)car.returning=false;
      const target=car.returning?{x:gate.x-3*gate.dx,y:gate.y-3*gate.dy,a:Math.atan2(gate.dy,gate.dx),g:1}:line[k];
      const angle=Math.abs(wrap(Math.atan2(target.y-p.y,target.x-p.x)-p.a));
-     car.gear=Math.max(1,p.gear-1,Math.min(angle>1?1:target.g,p.gear+1));
+     const gearCount=D.gearCount(p);
+     car.gear=Math.max(1,p.gear-1,Math.min(angle>1?1:target.g,p.gear+1,gearCount));
      car.target=target;
      car.holdLane=false;
      // Count down the gears needed before the next bend. Spend spare fuel
@@ -104,16 +111,22 @@ const Grid=(()=>{
        // Find a legal gear envelope for the shortest run to the apex.
        // The last gear must allow a downshift into the bend.
        for(let n=1;n<=14;n++){
-         const gears=Array.from({length:n},(_,i)=>Math.min(6,p.gear+1+i,finish?6:n+1-i));
+         const gears=Array.from({length:n},(_,i)=>Math.min(gearCount,p.gear+1+i,finish?gearCount:n+1-i));
          const g=gears[0];
          if(g<p.gear-1)continue;
-         const sum=gears.reduce((a,b)=>a+b,0);
-         const slip=p.draft ? .5 : 0;
-         const extra=Math.min(n,p.fuel/10,4.6);
-         if(remaining>sum+1.2*n+slip+extra)continue;
+         let reserve=p,reach=0,followingMin=0;
+         for(const [i,gear] of gears.entries()){
+           const l=D.limits(reserve,gear);
+           // Within the projected sequence the current draft applies to the first move.
+           const move=D.plan(reserve,gear,l.high,0);
+           reach+=move.distance;
+           if(i)followingMin+=l.min;
+           reserve=move.end;
+         }
+         if(remaining>reach)continue;
          const limits=D.limits(p,g);
          // Use the available turbo now while leaving room for the planned downshifts.
-         const travel=finish?limits.high:Math.max(limits.low,Math.min(limits.high,remaining-(sum-g)));
+         const travel=finish?limits.high:Math.max(limits.low,Math.min(limits.high,remaining-followingMin));
          car.gear=g;
          car.holdLane=n>2;
          const delta=travel-remaining;
@@ -219,7 +232,7 @@ const Grid=(()=>{
            for(let j=1;j<12;j++)if(!clear(at(j/12))){safe=false;break}
            if(!safe)continue;
            const exit=[0,.6,-.6].findIndex(a=>{
-             const move=D.plan(q,1,1,a);
+             const move=D.plan(q,1,D.limits(q,1).min,a);
              for(let j=1;j<=16;j++)if(!clear(move.at(j/16)))return false;
              return true;
            });
@@ -263,7 +276,7 @@ const Grid=(()=>{
  // The order and draft are sampled only once, before revealing any gear.
  function commit(grid,gear){
    const player=grid.cars[0];
-   player.gear=D.plan(player.state,gear,gear,0).end.gear;
+   player.gear=D.plan(player.state,gear,D.limits(player.state,gear).min,0).end.gear;
    grid.order=rank(grid).filter(c=>c.finish===null).map(c=>c.id);
    grid.cursor=0;
  }
