@@ -29,9 +29,9 @@ const Race=(()=>{
    return Array.isArray(course)?W.contact(p,course):W.contact(p,course.props,course.surfaces,course.jump);
  }
  function flightPose(flight,elapsed){
-   const {x,y,z,a,speed,duration,settle}=flight;
+   const {x,y,z,a,speed,duration,settle,landingZ=0}=flight;
    const distance=speed*elapsed,u=Math.min(1,elapsed/duration);
-   const pose={x:x+distance*Math.cos(a),y:y+distance*Math.sin(a),z:z*(1-u*u),a};
+   const pose={x:x+distance*Math.cos(a),y:y+distance*Math.sin(a),z:landingZ+(z-landingZ)*(1-u*u),a};
    if(elapsed<duration+settle)pose.flight={...flight,elapsed};
    return pose;
  }
@@ -95,22 +95,24 @@ const Race=(()=>{
          else lo=mid;
        }
        const launch={...drivingAt(lo),y:jump.y};
-       const duration=Math.sqrt(2*launch.z/jump.gravity);
-       const candidate={...launch,speed,duration,elapsed:0,settle:jump.settle};
+       const landingZ=jump.landingZ??0;
+       const dropCm=(launch.z-landingZ)*circuit.unit;
+       const duration=dropCm*.01,settle=dropCm*.002;
+       const candidate={...launch,landingZ,speed,duration,elapsed:0,settle};
        const [left,right,top,bottom]=circuit.bounds;
        const safeAt=elapsed=>{
          const q=flightPose(candidate,elapsed);
          return q.x>left&&q.x<right&&q.y>top&&q.y<bottom&&
-           W.height(q,circuit.props,circuit.surfaces)===0&&!contact(q,circuit);
+           W.height(q,circuit.props,circuit.surfaces)===landingZ&&!contact(q,circuit);
        };
-       if(W.jumpOpening(launch,jump)&&safeAt(duration)&&safeAt(duration+jump.settle)){
+       if(dropCm>0&&W.jumpOpening(launch,jump)&&safeAt(duration)&&safeAt(duration+settle)){
          advance(prev,{...launch,time:lo,launching:true},before,lo);
          if(finished)break;
          flight=candidate;
          flightStart=flightOrigin=lo;
          touchdown=lo+duration;
-         controlResume=touchdown+jump.settle;
-         controlOrigin=flightPose(flight,duration+jump.settle);
+         controlResume=touchdown+settle;
+         controlOrigin=flightPose(flight,duration+settle);
          prev=launch;
          p=trajectoryAt(time);
        }

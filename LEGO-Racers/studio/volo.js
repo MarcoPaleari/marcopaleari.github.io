@@ -17,8 +17,7 @@ const Volo=(()=>{
    surface('book2',140,164,25,50,[59.2,76],'x'),
    surface('ramp',32,78,207,272,[52,0],'y')
  ];
- // Distance is measured in car lengths and time in driving turns.
- const jump={x:x(273),y:y(68),width:z(33),gravity:2*z(76)/.75**2,settle:.15};
+ const jump={x:x(273),y:y(68),width:z(33)};
  const gate=(name,cx,cy,dx,dy,width,height={})=>({
    name,x:x(cx),y:y(cy),dx,dy,width:z(width),...height
  });

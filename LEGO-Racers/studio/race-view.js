@@ -1,11 +1,11 @@
 'use strict';
 // Visual attitude only. Use simulation time so a turn boundary freezes the skid.
-function landingPose({elapsed,duration,settle,speed,a,z}){
+function landingPose({elapsed,duration,settle,speed,a,z,landingZ=0}){
  const strength=Math.min(1,.32+speed*.115);
  if(elapsed<duration){
    const u=elapsed/duration;
    // Keep the nose clear of the parquet just before contact.
-   const pitch=-Math.min(.29*u,Math.max(0,z*(1-u*u)*1.8));
+   const pitch=-Math.min(.29*u,Math.max(0,(z-landingZ)*(1-u*u)*1.8));
    return {pitch,yaw:0,roll:0,lift:0,compression:0};
  }
  const t=Math.min(1,(elapsed-duration)/settle);
