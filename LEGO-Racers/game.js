@@ -136,16 +136,20 @@ function fit(){
    left=Math.min(x,left);rightmost=Math.max(x,rightmost);up=Math.min(y,up);down=Math.max(y,down);
  }
  const jump=circuit.jump;
- if(jump&&surfaceHeight(state)>1&&state.y<jump.y&&jump.y-state.y<l.high){
-   const reach=jump.width*.34;
-   for(const dx of [-reach,0,reach]){
-     const x=jump.x+dx,y=jump.y;
-     const a=Math.atan2(y-state.y,x-state.x)-state.a;
-     if(Math.hypot(x-state.x,y-state.y)>l.high||Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))>l.wide)continue;
-     const q={x,y:y+jump.run},lx=q.x-state.x,ly=q.y-state.y;
-     const across=lx*Math.cos(viewAngle)-ly*Math.sin(viewAngle);
-     const depth=tilt*(lx*Math.sin(viewAngle)+ly*Math.cos(viewAngle))-heightShift(q,state);
-     left=Math.min(across-.45,left);rightmost=Math.max(across+.45,rightmost);down=Math.max(depth+.45,down);up=Math.min(depth-.45,up);
+ if(jump&&planarAim&&state.y<=jump.y&&Math.hypot(Math.max(0,Math.abs(state.x-jump.x)-jump.width/2),jump.y-state.y)<l.high){
+   // Fit actual reachable touch-downs before aiming so the camera stays put during a drag.
+   for(const distance of new Set([l.min,l.max,l.high])){
+     for(let i=0;i<=12;i++){
+       const candidate=Drive.plan(state,gear,distance,l.wide*(i/6-1));
+       if(Math.max(candidate.end.y,candidate.at(.5).y)<jump.y)continue;
+       const path=Race.resolve(candidate,circuit,next,{lap:grid.cars[0].lap,laps:grid.laps});
+       if(path.flightStart==null)continue;
+       const q=path.end,lx=q.x-state.x,ly=q.y-state.y;
+       const across=lx*Math.cos(viewAngle)-ly*Math.sin(viewAngle);
+       const depth=tilt*(lx*Math.sin(viewAngle)+ly*Math.cos(viewAngle))-heightShift(q,state);
+       left=Math.min(across-.45,left);rightmost=Math.max(across+.45,rightmost);
+       down=Math.max(depth+.45,down);up=Math.min(depth-.45,up);
+     }
    }
  }
  const startFrame=state.gear===0&&(room3D?.startFrameForTrack?.(circuit)??room3D?.startFrame);

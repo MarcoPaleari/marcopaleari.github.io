@@ -69,21 +69,29 @@ const Race=(()=>{
          else lo=mid;
        }
        const launch={...drivingAt(lo),y:jump.y};
-       const landing=ground({x:launch.x,y:jump.y+jump.run,a:Math.PI/2},circuit);
-       if(W.jumpOpening(launch,jump)&&!contact(landing,circuit)){
+       // Drive.plan takes one turn and traces a circular arc at constant
+       // speed. Its distance is the chord, so recover the arc length.
+       const speed=plan.offset===0?plan.distance:plan.distance*plan.offset/Math.sin(plan.offset);
+       const fallTime=Math.sqrt(2*launch.z/jump.gravity);
+       const run=speed*fallTime;
+       const dx=run*Math.cos(launch.a),dy=run*Math.sin(launch.a);
+       const landing=ground({x:launch.x+dx,y:launch.y+dy,a:launch.a},circuit);
+       const [left,right,top,bottom]=circuit.bounds;
+       const onParquet=landing.z===0&&landing.x>left&&landing.x<right&&landing.y>top&&landing.y<bottom;
+       if(W.jumpOpening(launch,jump)&&onParquet&&!contact(landing,circuit)){
          advance(prev,{...launch,time:lo,launching:true},before,lo);
          if(finished)break;
-         flightStart=lo*plan.distance/(lo*plan.distance+jump.run);
+         flightStart=lo/(lo+fallTime);
          trajectoryAt=t=>{
            if(t<=flightStart)return drivingAt(flightStart===0?0:t*lo/flightStart);
            const u=(t-flightStart)/(1-flightStart);
-           return {x:launch.x,y:jump.y+jump.run*u,a:launch.a+(Math.PI/2-launch.a)*u,
+           return {x:launch.x+dx*u,y:launch.y+dy*u,a:launch.a,
              z:launch.z+(landing.z-launch.z)*u*u};
          };
          stop=1;
          end={...end,...landing};
          prev=launch;
-         const samples=Math.ceil(jump.run*80);
+         const samples=Math.max(1,Math.ceil(run*80));
          for(let j=1;j<=samples&&!finished;j++){
            const t=flightStart+(1-flightStart)*j/samples;
            const q=trajectoryAt(t);

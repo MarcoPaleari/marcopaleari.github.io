@@ -24,7 +24,7 @@ function makeRoom3D(stage){
    ink.setTransform(density,0,0,density,circuit.startX*pixelsPerCm,circuit.startY*pixelsPerCm);
    chalk(ink);drawCourse(ink,next,density);
    if(circuit.jump){
-     const {x,y,width,run}=circuit.jump;
+     const {x,y,width}=circuit.jump;
      ink.fillStyle='#ffce55';ink.strokeStyle='#49371c';ink.lineWidth=.045;
      for(const side of [-1,0,1]){
        const cx=x+side*width*.31;
@@ -32,9 +32,6 @@ function makeRoom3D(stage){
        ink.lineTo(cx+.16,y-.89);ink.lineTo(cx+.29,y-.89);ink.lineTo(cx,y-.28);
        ink.lineTo(cx-.29,y-.89);ink.lineTo(cx-.16,y-.89);ink.closePath();ink.fill();ink.stroke();
      }
-     ink.strokeStyle='#fff5db';ink.lineWidth=.085;ink.setLineDash([.16,.11]);
-     ink.beginPath();ink.moveTo(x-width*.46,y+run);ink.lineTo(x+width*.46,y+run);ink.stroke();
-     ink.setLineDash([]);
    }
    if(wake)wake(ink);
    map.needsUpdate=true;
@@ -243,6 +240,16 @@ function makeRoom3D(stage){
    stage.addEventListener('webglcontextrestored',()=>{
      renderer.shadowMap.needsUpdate=true;
    });
+   function grade(q,z,surfaces){
+     for(const s of surfaces){
+       if(!Array.isArray(s.z)||Math.abs(q.x-s.x)>s.w/2||Math.abs(q.y-s.y)>s.h/2)continue;
+       const axis=s.axis==='y'?'y':'x',span=axis==='y'?s.h:s.w;
+       const slope=(s.z[1]-s.z[0])/span;
+       if(Math.abs(s.z[0]+slope*(q[axis]-s[axis]+span/2)-z)>1e-8)continue;
+       return Math.atan(slope*(axis==='y'?Math.sin(q.a):Math.cos(q.a)));
+     }
+     return 0;
+   }
    function car(q,id){
      const key=q.key+id;
      if(!garage.has(key)){
@@ -287,7 +294,9 @@ function makeRoom3D(stage){
        const z=World.height(q,track.props,track.surfaces);
        const flight=track.surfaces&&q.z>z+.03;
        const height=(x,y)=>World.height({x,y},track.props,track.surfaces);
-       const pitch=q.pitch??(z>0&&!flight?Math.atan2(height(q.x+dx,q.y+dy)-height(q.x-dx,q.y-dy),length):0);
+       const pitch=q.pitch??(track.surfaces
+         ?flight?0:grade(q,z,track.surfaces)
+         :z>0?Math.atan2(height(q.x+dx,q.y+dy)-height(q.x-dx,q.y-dy),length):0);
        model.visible=true;model.position.set(X(q.x,track),Y(q.y,track),surfaceHeight(q,track)*unit);
        model.rotation.set(0,-pitch,q.a,'ZYX');
        if(id!==3)model.children[0].visible=!flight;

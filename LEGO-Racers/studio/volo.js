@@ -17,13 +17,14 @@ const Volo=(()=>{
    surface('book2',140,164,25,50,[59.2,76],'x'),
    surface('ramp',32,78,207,272,[52,0],'y')
  ];
- const jump={x:x(273),y:y(68),width:z(33),run:z(88)};
+ // Distance is measured in car lengths and time in driving turns.
+ const jump={x:x(273),y:y(68),width:z(33),gravity:4.5};
  const gate=(name,cx,cy,dx,dy,width,height={})=>({
    name,x:x(cx),y:y(cy),dx,dy,width:z(width),...height
  });
  const gates=[
    gate('Salto dalla scrivania',273,68,0,1,33,{minZ:z(75),requiresJump:true}),
-   gate('Atterraggio sul parquet',273,168,0,1,39,{maxZ:z(2)}),
+   gate('Parquet',240,250,0,1,260,{maxZ:z(2)}),
    gate('Ingresso della rampa',55,268,0,-1,38,{maxZ:z(6)}),
    gate('Rampa ai piedi del letto',55,235,0,-1,46,{minZ:z(24)}),
    gate('Letto',54,189,0,-1,81,{minZ:z(51)}),
@@ -75,7 +76,7 @@ const Volo=(()=>{
  anchor(0);commands.push('M0 0');
  straight(40,1);
  bend(26,90);
- // Keep the flight as one guide segment between takeoff and touchdown.
+ // Draw a representative flight segment. Each driving arc determines its own landing.
  cy+=88;anchor(1);commands.push(`L${x(cx)} ${y(cy)}`);arrow();
  straight(117,3);
  bend(41,90);

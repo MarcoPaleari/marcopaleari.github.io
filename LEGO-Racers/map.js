@@ -55,13 +55,6 @@ function overview(p,next){
    c.strokeRect(s.x-s.w/2,s.y-s.h/2,s.w,s.h);
  }
  c.strokeStyle='#f8efd5';c.lineWidth=2/k;c.setLineDash([6/k,5/k]);c.stroke(racingLine);c.setLineDash([]);
- if(circuit.jump){
-   const {x,y,width,run}=circuit.jump;
-   c.strokeStyle='#86e4f9';c.lineWidth=3/k;c.setLineDash([3/k,4/k]);
-   c.beginPath();c.moveTo(x,y);c.lineTo(x,y+run);c.stroke();c.setLineDash([]);
-   c.fillStyle='#86e4f9';c.beginPath();c.moveTo(x,y+run+.25);
-   c.lineTo(x-width*.19,y+run-.15);c.lineTo(x+width*.19,y+run-.15);c.closePath();c.fill();
- }
  for(const [x,y,a] of circuit.arrows){
    c.save();c.translate(x,y);c.rotate(a);c.fillStyle='#fff3d4';c.beginPath();c.moveTo(.45,0);c.lineTo(-.25,.32);c.lineTo(-.25,-.32);c.fill();c.restore();
  }
