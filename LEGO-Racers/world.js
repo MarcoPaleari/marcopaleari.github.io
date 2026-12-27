@@ -74,10 +74,14 @@ const World=(()=>{
        const normalAxle=horizontal?ay:ax,alongAxle=horizontal?ax:ay;
        for(const edge of [center-out,center+out]){
          if(Math.abs(normalCoord-edge)>.51)continue;
-         if(horizontal&&jump&&Math.abs(edge-jump.y)<1e-8&&jumpOpening(p,jump))continue;
+         const opening=horizontal&&jump&&Math.abs(edge-jump.y)<1e-8&&p.y<=edge+1e-8;
          for(const shift of [1,0,-1]){
            const side=alongCoord+shift*alongAxle;
-           const near=clamp(side,along-half+1e-5,along+half-1e-5);
+           let near=clamp(side,along-half+1e-5,along+half-1e-5);
+           // The aperture is open to each part of the footprint as it
+           // reaches the edge. Takeoff is validated on the centre crossing.
+           if(opening&&Math.abs(near-jump.x)<jump.width/2)
+             near=jump.x+(near<jump.x?-1:1)*jump.width/2;
            if(Math.hypot(side-near,normalCoord+shift*normalAxle-edge)>=carRadius)continue;
            // A common edge is drivable where the adjacent surfaces meet at the same height.
            const low=horizontal?{x:near,y:edge-1e-5}:{x:edge-1e-5,y:near};

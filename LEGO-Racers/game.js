@@ -121,6 +121,7 @@ let viewAngle=cameraAngle();
 let recoveryPhase=0,progress=0,manual=false,scroll=[0,0],autoOrigin,autoScale,pose;
 function fit(){
  const l=Drive.limits(state,gear),w=innerWidth;
+ const planarAim=aimOnDesk();
  const top=trackTop(),bottom=$('#tip').getBoundingClientRect().top-10;
  const right=w-66;
  heading=state.a+viewAngle;
@@ -131,7 +132,7 @@ function fit(){
  for(let i=0;i<=40;i++){
    const offset=l.wide*(i/20-1),a=heading+offset,x=l.high*Math.cos(a);
    const q={x:state.x+l.high*Math.cos(state.a+offset),y:state.y+l.high*Math.sin(state.a+offset)};
-   const y=l.high*Math.sin(a)*tilt-heightShift(q,state);
+   const y=l.high*Math.sin(a)*tilt-(planarAim?0:heightShift(q,state));
    left=Math.min(x,left);rightmost=Math.max(x,rightmost);up=Math.min(y,up);down=Math.max(y,down);
  }
  const jump=circuit.jump;
@@ -184,8 +185,18 @@ function projectPoint(q,p=state){
  return [origin[0]+scale*(dx*Math.cos(viewAngle)-dy*Math.sin(viewAngle)),
    origin[1]+scale*(tilt*(dx*Math.sin(viewAngle)+dy*Math.cos(viewAngle))-z)];
 }
+function aimOnDesk(){
+ // Keep dragging in the plane of the desk past the takeoff edge.
+ const desk=circuit.surfaces?.find(s=>s.kind==='desk');
+ return desk&&Math.abs(state.x-desk.x)<=desk.w/2&&Math.abs(state.y-desk.y)<=desk.h/2&&surfaceHeight(state)>=desk.z-.01;
+}
 function targetPoint(d,a){
- return projectPoint({x:state.x+d*Math.cos(state.a+a),y:state.y+d*Math.sin(state.a+a)});
+ const q={x:state.x+d*Math.cos(state.a+a),y:state.y+d*Math.sin(state.a+a)};
+ if(aimOnDesk())q.z=surfaceHeight(state);
+ return projectPoint(q);
+}
+function aimHandle(preview){
+ return circuit.surfaces&&!aimOnDesk()?projectPoint(preview.end):targetPoint(plan.distance,plan.offset);
 }
 function sector(a,b,from,to,color,edge){
  if(b<=a||to<=from)return;
@@ -347,12 +358,19 @@ function render(){
    sector(l.low,f.low,-a,a,'#f3521b42','#ffdfb6');
    for(const sign of [-1,1])sector(f.low,f.high,sign>0?a:-b,sign>0?b:-a,'#f3521b42','#ffdfb6');
  }
- ctx.beginPath();
- for(let j=0;j<=40;j++)ctx.lineTo(...projectPoint(preview.at(j/40)));
- for(const [color,width] of [[collision?'#510c15':'#45230b',8],[collision?'#f52a3e':'#ffdf31',5]]){
- ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke()}
+ const launch=preview.flightStart;
+ const drawRoute=(from,to,air=false)=>{
+   ctx.beginPath();
+   for(let j=0;j<=40;j++)ctx.lineTo(...projectPoint(preview.at(from+(to-from)*j/40)));
+   ctx.setLineDash(air?[7,7]:[]);
+   for(const [color,width] of [[collision?'#510c15':'#45230b',8],[collision?'#f52a3e':air?'#9aeaf9':'#ffdf31',5]]){
+     ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke();
+   }
+ };
+ drawRoute(0,launch??1);
+ if(launch!=null)drawRoute(launch,1,true);
  ctx.restore();
- const [x,y]=circuit.surfaces?projectPoint(preview.end):targetPoint(plan.distance,plan.offset);
+ const [x,y]=aimHandle(preview);
  if(!room3D)vehicle(x,y,heading+2*plan.offset,.36);
  ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(tilt*Math.sin(heading+2*plan.offset),Math.cos(heading+2*plan.offset)));
  ctx.beginPath();ctx.arc(0,0,17,0,2*pi);
@@ -372,7 +390,7 @@ function render(){
 function polar([x,y]){
  const u=x-origin[0],base=(y-origin[1])/tilt;
  let v=base;
- if(room3D){
+ if(room3D&&!aimOnDesk()){
    const rise=scale*Math.sqrt(1-tilt*tilt)/tilt;
    const at=v=>({x:state.x+(u*Math.cos(viewAngle)+v*Math.sin(viewAngle))/scale,
      y:state.y+(v*Math.cos(viewAngle)-u*Math.sin(viewAngle))/scale});
@@ -460,7 +478,7 @@ canvas.onpointerdown=e=>{
  if(pointers.size>=2){releaseLimit();plan=previous;update();render();action='pan';return}
  previous=plan;Sfx.unlock();
  const [d,a]=polar(point),l=Drive.limits(state,gear);
- const arrow=circuit.surfaces&&collisionPreview?.route?projectPoint(collisionPreview.route.end):null;
+ const arrow=circuit.surfaces&&collisionPreview?.route?aimHandle(collisionPreview.route):null;
  const near=arrow?Math.hypot(point[0]-arrow[0],point[1]-arrow[1])<24:
    Math.hypot(d*Math.cos(a)-plan.distance*Math.cos(plan.offset),d*Math.sin(a)-plan.distance*Math.sin(plan.offset))*scale<24;
  action=e.button===0&&(near||(d>=l.low&&d<=l.high&&Math.abs(a)<=l.wide))?'aim':'pan';
