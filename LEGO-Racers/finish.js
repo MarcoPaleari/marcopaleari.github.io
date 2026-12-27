@@ -117,7 +117,7 @@ const Finish=(()=>{
    }
  }
 
- function resolve(grid,declared){
+ function resolveContacts(grid,declared){
    const paths=declared.map(physical);
    const ids=Object.keys(paths).map(Number);
    function stop(id,t){
@@ -146,7 +146,23 @@ const Finish=(()=>{
      for(const [id,safe] of stops)stop(id,safe);
      from=time;
    }
+   return paths;
+ }
 
+ function predictCollision(grid,car,plan,declared){
+   const path=R.resolve(plan,grid.circuit,car.next,lapOf(grid,car));
+   if(path.hit)return true;
+   const known=[];
+   declared.forEach((other,id)=>{
+     if(other&&id!==car.id&&grid.cars[id].finish===null)known[id]=other;
+   });
+   known[car.id]=path;
+   return resolveContacts(grid,known)[car.id].hit;
+ }
+
+ function resolve(grid,declared){
+   const paths=resolveContacts(grid,declared);
+   const ids=Object.keys(paths).map(Number);
    G.separate(paths,grid.circuit);
    for(const id of ids){
      const path=paths[id];
@@ -165,6 +181,6 @@ const Finish=(()=>{
    }
    return paths;
  }
- return {possible,declare,resolve};
+ return {possible,declare,resolve,predictCollision};
 })();
 if(typeof module!=='undefined')module.exports=Finish;

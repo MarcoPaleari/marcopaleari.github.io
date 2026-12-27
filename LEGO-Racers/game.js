@@ -279,6 +279,16 @@ function drawFloor(p,w,h,dpr){
  light.addColorStop(0,'#fff7c91a');light.addColorStop(1,'#37140497');
  ctx.fillStyle=light;ctx.fillRect(0,0,w,h);
 }
+let collisionPreview;
+function aimCollision(){
+ if(collisionPreview?.grid!==grid||collisionPreview.plan!==plan||
+    collisionPreview.cursor!==grid.cursor||collisionPreview.locked!==locked){
+   const car=grid.cars[0];
+   const hit=photo?Finish.predictCollision(grid,car,plan,photo.declared):Grid.predictCollision(grid,car,plan);
+   collisionPreview={grid,plan,cursor:grid.cursor,locked,hit};
+ }
+ return collisionPreview.hit;
+}
 function render(){
  const w=innerWidth,h=innerHeight,dpr=Math.min(devicePixelRatio,2);
  if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
@@ -296,6 +306,7 @@ function render(){
  if(!playing&&!finished&&!photo?.waiting){
  ctx.save();
  const l=Drive.limits(state,gear),f=freeLimits(),a=f.wide,b=l.wide;
+ const collision=aimCollision();
  const draftStart=f.high-l.draftBonus;
  sector(f.low,draftStart,-a,a,'#ffe13966','#fff3a8');
  if(l.draftBonus){
@@ -312,19 +323,20 @@ function render(){
  }
  ctx.beginPath();
  for(let j=0;j<=40;j++){const pos=plan.at(j/40);ctx.lineTo(...projectSurface(pos.x-state.x,pos.y-state.y))}
- for(const [color,width] of [['#45230b',8],['#ffdf31',5]]){
+ for(const [color,width] of [[collision?'#510c15':'#45230b',8],[collision?'#f52a3e':'#ffdf31',5]]){
  ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke()}
  ctx.restore();
  const [x,y]=targetPoint(plan.distance,plan.offset);
  if(!room3D)vehicle(x,y,heading+2*plan.offset,.36);
  ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(tilt*Math.sin(heading+2*plan.offset),Math.cos(heading+2*plan.offset)));
- ctx.beginPath();ctx.arc(0,0,17,0,2*pi);ctx.fillStyle='#ffcf21';ctx.fill();
- if(l.draftBonus&&plan.distance>draftStart){ctx.fillStyle='#57ffcd';ctx.fill()}
+ ctx.beginPath();ctx.arc(0,0,17,0,2*pi);
+ ctx.fillStyle=collision?'#db1529':l.draftBonus&&plan.distance>draftStart?'#57ffcd':'#ffcf21';ctx.fill();
  if(boundary||plan.fuelCost>1e-8||plan.tireCost>1e-8){
-   ctx.fillStyle=boundary?'#ffffff':plan.fuelCost>1e-8?'#58dbff':'#ff9643';ctx.fill();
+   if(!collision){ctx.fillStyle=boundary?'#ffffff':plan.fuelCost>1e-8?'#58dbff':'#ff9643';ctx.fill()}
    ctx.lineWidth=6;ctx.strokeStyle='#fff7e2';ctx.stroke();
  }
  ctx.lineWidth=3;ctx.strokeStyle='#241d18';ctx.stroke();
+ if(collision)ctx.strokeStyle='#fff';
  ctx.beginPath();ctx.moveTo(-4,-9);ctx.lineTo(6,0);ctx.lineTo(-4,9);ctx.lineWidth=5;ctx.stroke();ctx.restore();
  }
  if(photo&&!playing&&!finished)drawDeclarations();
@@ -573,8 +585,11 @@ function continueTurn(){
    progress=Math.min(1,t/.85);recoveryPhase=Math.max(0,(t-.85)/.15);
    pose=animated(paths[0]);render();
    if(t<1)return requestAnimationFrame(frame);
-   if(paths[0].push)notice='Spinta ricevuta';
    Grid.settle(grid,paths,turn);pose=null;playing=false;moving=null;
+   if(paths[0].push){
+     notice='Spinta ricevuta';
+     plan=Drive.plan(state,gear,plan.distance,plan.offset);
+   }
    continueTurn();
  }
  requestAnimationFrame(frame);

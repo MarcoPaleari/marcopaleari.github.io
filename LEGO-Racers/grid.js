@@ -289,17 +289,28 @@ const Grid=(()=>{
    }
    return paths;
  }
- function step(grid,move){
-   const id=grid.order[grid.cursor],car=grid.cars[id];
-   const paths=waiting(grid,car);
-   const path=id===0
-     ?R.resolve(D.plan(car.state,car.gear,move.distance,move.offset),grid.circuit,car.next,{lap:car.lap,laps:grid.laps})
-     :choose(grid,car,paths.filter(Boolean));
+ function firstContact(path,paths){
    let first=Infinity,victim;
    paths.forEach((other,i)=>{
      const t=contact(path,other);
      if(t<first){first=t;victim=i}
    });
+   return {first,victim};
+ }
+ function resolveMove(grid,car,plan){
+   return R.resolve(plan,grid.circuit,car.next,{lap:car.lap,laps:grid.laps});
+ }
+ function predictCollision(grid,car,plan){
+   const path=resolveMove(grid,car,plan);
+   return path.hit||firstContact(path,waiting(grid,car)).victim!==undefined;
+ }
+ function step(grid,move){
+   const id=grid.order[grid.cursor],car=grid.cars[id];
+   const paths=waiting(grid,car);
+   const path=id===0
+     ?resolveMove(grid,car,D.plan(car.state,car.gear,move.distance,move.offset))
+     :choose(grid,car,paths.filter(Boolean));
+   const {first,victim}=firstContact(path,paths);
    paths[id]=path;
    if(victim!==undefined){
      paths[id]=stop(path,first,car,grid.circuit,grid.laps);
@@ -335,6 +346,6 @@ const Grid=(()=>{
    });
    grid.cursor=grid.order.length;
  }
- return {start,prepare,commit,step,settle,settleAll,choose,waiting,rank,near,separate,push};
+ return {start,prepare,commit,step,settle,settleAll,choose,waiting,rank,near,separate,push,predictCollision};
 })();
 if(typeof module!=='undefined')module.exports=Grid;
