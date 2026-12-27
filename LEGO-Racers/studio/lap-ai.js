@@ -58,8 +58,14 @@ const LapAI=(()=>{
  }
 
  // Coarse samples prune speculative moves. The selected move goes through Race.resolve.
- function probe(plan,circuit,lap,next,laps,otherPaths,near){
+ function probe(plan,state,circuit,lap,next,laps,otherPaths,near){
    const terrain=circuit.surfaces;
+   function resolve(){
+     const path=R.resolve(plan,circuit,next,{lap,laps});
+     if(path.hit||path.missedCurb||otherPaths.some(other=>near(path.end,other.end)))return;
+     return {lap:path.lap,next:path.next,time:path.time,finished:path.finished,end:path.end,path};
+   }
+   if(state.flight)return resolve();
    const position=t=>{
      const p=plan.at(t);
      return terrain?{...p,z:W.height(p,circuit.props,terrain)}:p;
@@ -69,11 +75,7 @@ const LapAI=(()=>{
    for(let i=1;i<=steps;i++){
      const t=i/steps,p=position(t);
      const jump=circuit.jump;
-     if(jump&&prev.z>0&&prev.y<=jump.y&&p.y>=jump.y){
-       const path=R.resolve(plan,circuit,next,{lap,laps});
-       if(path.hit||path.missedCurb||otherPaths.some(other=>near(path.end,other.end)))return;
-       return {lap:path.lap,next:path.next,time:path.time,finished:path.finished,end:path.end};
-     }
+     if(jump&&prev.z>0&&prev.y<=jump.y&&p.y>=jump.y)return resolve();
      if(R.contact(p,terrain?circuit:circuit.props)||otherPaths.some(other=>near(p,other.end)))return;
      if(R.crosses(prev,p,circuit.gates[next])&&++next===circuit.gates.length){
        if(lap===laps){time=t;break}
@@ -91,8 +93,9 @@ const LapAI=(()=>{
    const finish=circuit.gates.at(-1);
    const approachingNextLap=lap<laps&&next===gateCount-1;
    const {cleanliness,caution}=style;
-   const options=[];
+   const options=[],seen=new Set();
    const limit=others.length?75:52;
+   const control=state.flight?R.controlStart(state):null;
    const first=gear??Math.max(1,state.gear-1),last=gear??Math.min(D.gearCount(state),state.gear+1);
    for(let g=first;g<=last;g++){
      const l=D.limits(state,g);
@@ -107,7 +110,10 @@ const LapAI=(()=>{
        }
        for(const angle of offsets){
          const plan=D.plan(state,g,d,angle);
-         const end=plan.end;
+         const key=[plan.end.gear,plan.distance,plan.offset].join('/');
+         if(seen.has(key))continue;
+         seen.add(key);
+         const end=control?plan.at(1-control.t,control):plan.end;
          if(!circuit.surfaces&&R.contact(end,circuit.props))continue;
          const beyondFinish=approachingNextLap&&(end.x-finish.x)*finish.dx+(end.y-finish.y)*finish.dy>=0;
          const rough=beyondFinish?project(road,end,0,undefined,false):project(road,end,next,s,false);
@@ -120,7 +126,7 @@ const LapAI=(()=>{
    const viable=[];
    for(const {plan} of options){
      if(viable.length>=limit)break;
-     const result=probe(plan,circuit,lap,next,laps,others,near);
+     const result=probe(plan,state,circuit,lap,next,laps,others,near);
      if(!result)continue;
      const crossedLaps=result.lap-lap;
      const end=result.end??plan.end;
@@ -153,7 +159,7 @@ const LapAI=(()=>{
      const change=Math.abs(plan.offset-previousOffset);
      const reversal=plan.offset*previousOffset<0?Math.min(Math.abs(plan.offset),Math.abs(previousOffset)):0;
      const steeringCost=cleanliness.smoothness*change+cleanliness.corrections*reversal;
-     const elevated=circuit.surfaces&&W.height(end,circuit.props,circuit.surfaces)>0;
+     const elevated=circuit.surfaces&&!end.flight&&W.height(end,circuit.props,circuit.surfaces)>0;
      const paceCost=elevated?1.6*Math.max(0,end.gear-2):0;
      const cost=lineCost+steeringCost+paceCost+.018*plan.fuelCost+.023*plan.tireCost;
      const total=node.total+.32*gain-cost;
@@ -161,7 +167,7 @@ const LapAI=(()=>{
        ?1000-(node.level+result.time)*20+total*.1
        :p.s+8*result.next+total+(.34+style.exitGear)*end.gear-1.6*alignment-.25*gap);
      viable.push({state:end,lap:result.lap,next:result.next,s:p.s,total,score,
-       first:node.first??plan,previousOffset:plan.offset,level:node.level+1,finished:result.finished});
+       first:node.first??{plan,path:result.path},previousOffset:plan.offset,level:node.level+1,finished:result.finished});
    }
    return viable;
  }
@@ -169,8 +175,9 @@ const LapAI=(()=>{
  function shortlist(options){
    const cells=new Set(),best=[];
    for(const option of options.sort((a,b)=>b.score-a.score)){
-     const {x,y,a,gear}=option.state;
-     const key=[Math.round(x*1.5),Math.round(y*1.5),Math.round(wrap(a)*6),gear,option.lap,option.next].join('/');
+     const {x,y,a,gear,flight}=option.state;
+     const key=[Math.round(x*1.5),Math.round(y*1.5),Math.round(wrap(a)*6),gear,option.lap,option.next,
+       flight&&Math.round(flight.elapsed*12),flight&&Math.round(flight.speed*8)].join('/');
      if(cells.has(key))continue;
      cells.add(key);
      best.push(option);
@@ -202,7 +209,7 @@ const LapAI=(()=>{
    for(const {first} of [...last,...roots]){
      if(seen.has(first))continue;
      seen.add(first);
-     const path=R.resolve(first,grid.circuit,next,{lap,laps:grid.laps});
+     const path=first.path??R.resolve(first.plan,grid.circuit,next,{lap,laps:grid.laps});
      if(!path.hit&&!path.missedCurb&&others.every(other=>contact(path,other)===Infinity))return path;
    }
  }

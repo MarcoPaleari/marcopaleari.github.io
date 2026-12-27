@@ -1,4 +1,20 @@
 'use strict';
+// Visual attitude only. Use simulation time so a turn boundary freezes the skid.
+function landingPose({elapsed,duration,settle,speed,a,z}){
+ const strength=Math.min(1,.32+speed*.115);
+ if(elapsed<duration){
+   const u=elapsed/duration;
+   // Keep the nose clear of the parquet just before contact.
+   const pitch=-Math.min(.29*u,Math.max(0,z*(1-u*u)*1.8));
+   return {pitch,yaw:0,roll:0,lift:0,compression:0};
+ }
+ const t=Math.min(1,(elapsed-duration)/settle);
+ const wave=Math.sin(2*Math.PI*t)*(1-t)*strength;
+ const yaw=(Math.cos(a)<0?-1:1)*.32*wave;
+ const compression=.075*Math.max(0,Math.sin(Math.PI*Math.min(1,4*t)));
+ const lift=.055*Math.sin(Math.PI*Math.max(0,Math.min(1,(t-.15)/.62)))**2;
+ return {yaw,pitch:-.042*wave,roll:.065*wave,lift:lift+.035*Math.abs(wave),compression};
+}
 // Track units are car lengths. Only the renderer works in centimetres.
 function makeRoom3D(stage){
  const {unit}=Bedroom;
@@ -294,11 +310,19 @@ function makeRoom3D(stage){
        const z=World.height(q,track.props,track.surfaces);
        const flight=track.surfaces&&q.z>z+.03;
        const height=(x,y)=>World.height({x,y},track.props,track.surfaces);
-       const pitch=q.pitch??(track.surfaces
+       const attitude=q.flight&&landingPose(q.flight);
+       const pitch=attitude?.pitch??q.pitch??(track.surfaces
          ?flight?0:grade(q,z,track.surfaces)
          :z>0?Math.atan2(height(q.x+dx,q.y+dy)-height(q.x-dx,q.y-dy),length):0);
        model.visible=true;model.position.set(X(q.x,track),Y(q.y,track),surfaceHeight(q,track)*unit);
        model.rotation.set(0,-pitch,q.a,'ZYX');
+       // Swing the rear around the front axle. The shadow and collider stay on course.
+       const body=model.children[model.children.length-1];
+       const yaw=attitude?.yaw??0;
+       body.rotation.set(attitude?.roll??0,0,yaw,'ZYX');
+       body.scale.z=1-(attitude?.compression??0);
+       body.position.set(.31*unit*(1-Math.cos(yaw)),-.31*unit*Math.sin(yaw),
+         (attitude?.lift??0)*unit-body.geometry.boundingBox.min.z*body.scale.z);
        if(id!==3)model.children[0].visible=!flight;
        return model;
      };

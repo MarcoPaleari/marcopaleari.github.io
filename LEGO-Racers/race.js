@@ -22,18 +22,44 @@ const Race=(()=>{
  }
  function crosses(a,b,g){return gateEvent(a,b,g)==='crossed'}
  function ground(p,circuit){
-   return circuit.surfaces?{...p,z:W.height(p,circuit.props,circuit.surfaces)}:p;
+   return circuit.surfaces&&!p.flight?{...p,z:W.height(p,circuit.props,circuit.surfaces)}:p;
  }
  function contact(p,course){
+   if(p.flight&&p.flight.elapsed<p.flight.duration)return;
    return Array.isArray(course)?W.contact(p,course):W.contact(p,course.props,course.surfaces,course.jump);
+ }
+ function flightPose(flight,elapsed){
+   const {x,y,z,a,speed,duration,settle}=flight;
+   const distance=speed*elapsed,u=Math.min(1,elapsed/duration);
+   const pose={x:x+distance*Math.cos(a),y:y+distance*Math.sin(a),z:z*(1-u*u),a};
+   if(elapsed<duration+settle)pose.flight={...flight,elapsed};
+   return pose;
+ }
+ function controlStart(state){
+   const {flight}=state;
+   if(!flight)return {...state,t:0};
+   const total=flight.duration+flight.settle;
+   return {...flightPose(flight,total),t:total-flight.elapsed};
  }
  function resolve(plan,circuit,next,{lap=1,laps=1,until=1}={}){
    const jump=circuit.jump;
-   const steps=Math.ceil(plan.distance*80);
-   const drivingAt=circuit.surfaces?t=>ground(plan.at(t),circuit):plan.at;
-   let trajectoryAt=drivingAt,flightStart;
+   const offset=plan.offset??0;
+   const speed=offset===0?plan.distance:plan.distance*offset/Math.sin(offset);
+   const steps=Math.ceil(Math.max(speed,plan.start?.flight?.speed??0)*80);
+   const drivingAt=circuit.surfaces?(t,origin)=>ground(plan.at(t,origin),circuit):plan.at;
+   let flight=plan.start?.flight,flightStart=flight?0:undefined;
+   let flightOrigin=flight?-flight.elapsed:undefined;
+   let controlOrigin=flight&&controlStart(plan.start);
+   let touchdown=flight?flightOrigin+flight.duration:undefined;
+   let controlResume=controlOrigin?.t;
+   function trajectoryAt(t){
+     if(!flight||t<flightStart)return drivingAt(t);
+     if(t<controlResume)return flightPose(flight,t-flightOrigin);
+     return drivingAt(t-controlResume,controlOrigin);
+   }
    const start=trajectoryAt(0);
-   let prev=start,stop=until,hit=false,end={...plan.end,...trajectoryAt(until)},impact=null,missedCurb=false,finished=false;
+   let prev=start,previousTime=0,stop=until,hit=false,impact=null,missedCurb=false,finished=false;
+   let end;
    function advance(from,to,lo,hi){
      const gate=circuit.gates[next];
      const event=gateEvent(from,to,gate);
@@ -49,7 +75,7 @@ const Race=(()=>{
      }
      if(next===circuit.gates.length){
        if(lap===laps){
-         finished=true;stop=hi;end={...end,...trajectoryAt(stop)};
+         finished=true;stop=hi;
          return;
        }
        lap++;next=0;
@@ -57,10 +83,10 @@ const Race=(()=>{
      if(hi<to.time)advance(trajectoryAt(hi),to,hi,to.time);
    }
    for(let i=1;i<=steps;i++){
-     const time=Math.min(i/steps,until),before=(i-1)/steps;
+     const time=Math.min(i/steps,until),before=previousTime;
      if(time<=before)break;
-     const p=drivingAt(time);
-     const jumpHeight=jump&&prev.y<jump.y&&p.y>=jump.y&&prev.z>0;
+     let p=trajectoryAt(time);
+     const jumpHeight=jump&&!flight&&prev.y<jump.y&&p.y>=jump.y&&prev.z>0;
      if(jumpHeight){
        let lo=before,hi=time;
        for(let j=0;j<20;j++){
@@ -69,54 +95,43 @@ const Race=(()=>{
          else lo=mid;
        }
        const launch={...drivingAt(lo),y:jump.y};
-       // Drive.plan takes one turn and traces a circular arc at constant
-       // speed. Its distance is the chord, so recover the arc length.
-       const speed=plan.offset===0?plan.distance:plan.distance*plan.offset/Math.sin(plan.offset);
-       const fallTime=Math.sqrt(2*launch.z/jump.gravity);
-       const run=speed*fallTime;
-       const dx=run*Math.cos(launch.a),dy=run*Math.sin(launch.a);
-       const landing=ground({x:launch.x+dx,y:launch.y+dy,a:launch.a},circuit);
+       const duration=Math.sqrt(2*launch.z/jump.gravity);
+       const candidate={...launch,speed,duration,elapsed:0,settle:jump.settle};
        const [left,right,top,bottom]=circuit.bounds;
-       const onParquet=landing.z===0&&landing.x>left&&landing.x<right&&landing.y>top&&landing.y<bottom;
-       if(W.jumpOpening(launch,jump)&&onParquet&&!contact(landing,circuit)){
+       const safeAt=elapsed=>{
+         const q=flightPose(candidate,elapsed);
+         return q.x>left&&q.x<right&&q.y>top&&q.y<bottom&&
+           W.height(q,circuit.props,circuit.surfaces)===0&&!contact(q,circuit);
+       };
+       if(W.jumpOpening(launch,jump)&&safeAt(duration)&&safeAt(duration+jump.settle)){
          advance(prev,{...launch,time:lo,launching:true},before,lo);
          if(finished)break;
-         flightStart=lo/(lo+fallTime);
-         trajectoryAt=t=>{
-           if(t<=flightStart)return drivingAt(flightStart===0?0:t*lo/flightStart);
-           const u=(t-flightStart)/(1-flightStart);
-           return {x:launch.x+dx*u,y:launch.y+dy*u,a:launch.a,
-             z:launch.z+(landing.z-launch.z)*u*u};
-         };
-         stop=1;
-         end={...end,...landing};
+         flight=candidate;
+         flightStart=flightOrigin=lo;
+         touchdown=lo+duration;
+         controlResume=touchdown+jump.settle;
+         controlOrigin=flightPose(flight,duration+jump.settle);
          prev=launch;
-         const samples=Math.max(1,Math.ceil(run*80));
-         for(let j=1;j<=samples&&!finished;j++){
-           const t=flightStart+(1-flightStart)*j/samples;
-           const q=trajectoryAt(t);
-           advance(prev,{...q,time:t},flightStart+(1-flightStart)*(j-1)/samples,t);
-           prev=q;
-         }
-         break;
+         p=trajectoryAt(time);
        }
      }
-     const collisionCourse=jumpHeight?{...circuit,jump:undefined}:circuit;
-     let n=contact(p,collisionCourse);
+     const collisionCourse=jumpHeight&&!flight?{...circuit,jump:undefined}:circuit;
+     const obstacleAt=(q,t)=>flight&&t>=flightStart&&t<touchdown?undefined:contact(q,collisionCourse);
+     let n=obstacleAt(p,time);
      if(n){
        // Refine the contact so the step size does not decide the penalty.
        stop=before;
        let upper=time;
        for(let j=0;j<14;j++){
          const mid=(upper+stop)/2;
-         if(contact(trajectoryAt(mid),collisionCourse))upper=mid;
+         if(obstacleAt(trajectoryAt(mid),mid))upper=mid;
          else stop=mid;
        }
        const safe=trajectoryAt(stop);
        advance(prev,{...safe,time:stop},before,stop);
        if(finished)break;
        hit=true;prev=safe;
-       n=contact(trajectoryAt(upper),collisionCourse);
+       n=obstacleAt(trajectoryAt(upper),upper);
        const vx=Math.cos(prev.a),vy=Math.sin(prev.a),dot=vx*n.x+vy*n.y;
 
        const reflected=Math.atan2(vy-2*dot*n.y,vx-2*dot*n.x);
@@ -130,7 +145,8 @@ const Race=(()=>{
        const frontal=dot<=-Math.SQRT1_2||tooShort||tooSharp;
        impact=frontal?'frontal':'glancing';
        const tangent=Math.atan2(n.y,n.x)+(vy*n.x-vx*n.y>=0?1:-1)*Math.PI/2;
-       end={...end,...prev,gear:frontal?1:Math.max(1,end.gear-2),a:frontal?tangent:reflected};
+       end={...plan.end,...prev,gear:frontal?1:Math.max(1,plan.end.gear-2),a:frontal?tangent:reflected};
+       delete end.flight;
        // Rebound away from the surface, leaving clearance to steer next turn.
        for(let j=1;j<=16;j++){
          const q={...end,x:prev.x+j*.025*n.x,y:prev.y+j*.025*n.y};
@@ -142,7 +158,12 @@ const Race=(()=>{
      advance(prev,{...p,time},before,time);
      if(finished)break;
      prev=p;
+     previousTime=time;
    }
+   const automaticOnly=plan.start?.flight&&stop<=controlResume;
+   const reserves=automaticOnly?plan.start:plan.end;
+   end??={...reserves,flight:undefined,...trajectoryAt(stop)};
+   if(end.flight===undefined)delete end.flight;
    const at=t=>{
      if(!hit)return trajectoryAt(Math.min(t,stop));
      if(t<=.8)return trajectoryAt(t*stop/.8);
@@ -150,9 +171,13 @@ const Race=(()=>{
      return ground({x:prev.x+(end.x-prev.x)*f,y:prev.y+(end.y-prev.y)*f,
        a:prev.a+Math.atan2(Math.sin(end.a-prev.a),Math.cos(end.a-prev.a))*f},circuit);
    };
-   return {...plan,gear:plan.end.gear,end,at,next,lap,hit,impact,missedCurb,time:stop,finished,
-     ...(flightStart===undefined?{}:{flightStart})};
+   const carry=flight?Math.max(0,Math.min(stop,controlResume)-flightStart):0;
+   const travel=speed*(stop-carry)+(flight?.speed??0)*carry;
+   return {...plan,gear:plan.end.gear,end,at,next,lap,hit,impact,missedCurb,time:stop,finished,travel,
+     ...(automaticOnly?{fuelCost:0,tireCost:0}:{}),
+     ...(flightStart===undefined?{}:{flightStart,controlResume}),
+     ...(touchdown>=0&&touchdown<=stop?{touchdown}:{})};
  }
- return {resolve,crosses,gateEvent,contact,ground};
+ return {resolve,crosses,gateEvent,contact,ground,controlStart};
 })();
 if(typeof module!=='undefined')module.exports=Race;

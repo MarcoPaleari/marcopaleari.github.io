@@ -96,7 +96,7 @@ const Finish=(()=>{
 
  function moving(path,t){return !path.stopped&&(!path.hit||t<path.time)}
  function pair(a,b,from){
-   const steps=Math.max(1,Math.ceil(80*(a.distance+b.distance)));
+   const steps=Math.max(1,Math.ceil(80*((a.travel??a.distance)+(b.travel??b.distance))));
    const end=Math.min(a.finished?a.time:1,b.finished?b.time:1);
    if(from>end)return;
    const touching=t=>G.near(a.at(t),b.at(t));
@@ -123,7 +123,7 @@ const Finish=(()=>{
    function stop(id,t){
      const car=grid.cars[id],path=paths[id];
      if(path.finished)t=Math.max(0,Math.min(t,path.time-1e-8));
-     if(path.flightStart!==undefined){
+     if(car.state.flight||path.flightStart!==undefined){
        paths[id]=G.stop(path,t,car,grid.circuit,grid.laps);
        return;
      }
@@ -146,7 +146,8 @@ const Finish=(()=>{
      const stops=new Map();
      for(const event of events.filter(event=>event.time<=time+1e-7)){
        const {a,b,safe}=event;
-       const launching=[a,b].filter(id=>paths[id].flightStart<=event.time);
+       const launching=[a,b].filter(id=>moving(paths[id],safe)&&
+         paths[id].flightStart<=event.time&&event.time<(paths[id].controlResume??Infinity));
        for(const id of launching.length?launching:[a,b]){
          if(moving(paths[id],safe))stops.set(id,Math.min(stops.get(id)??1,safe));
        }

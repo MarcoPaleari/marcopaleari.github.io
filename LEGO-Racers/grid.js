@@ -67,7 +67,7 @@ const Grid=(()=>{
    return false;
  }
  function contact(a,b){
-   const steps=Math.ceil(32*(a.distance+b.distance));
+   const steps=Math.ceil(32*((a.travel??a.distance)+(b.travel??b.distance)));
    for(let j=1;j<=steps;j++){
      const t=j/steps;
      if((a.finished&&t>a.time)||(b.finished&&t>b.time))break;
@@ -78,16 +78,18 @@ const Grid=(()=>{
  function prepare(grid){
    for(const car of grid.cars){
      if(car.finish!==null)continue;
-     const p=car.state;
-     car.tow=grid.cars.find(other=>{
-       if(other===car||other.finish!==null)return false;
+     const state=car.state;
+     car.tow=state.flight?undefined:grid.cars.find(other=>{
+       if(other===car||other.finish!==null||other.state.flight)return false;
+       const p=state;
        const q=other.state,dx=q.x-p.x,dy=q.y-p.y;
        if(Math.abs((p.z??0)-(q.z??0))>.4)return false;
        const forward=dx*Math.cos(p.a)+dy*Math.sin(p.a);
        return forward>1&&forward<=3&&Math.abs(dy*Math.cos(p.a)-dx*Math.sin(p.a))<.5&&Math.cos(p.a-q.a)>.94;
      })?.id;
-     p.draft=car.tow!==undefined;
+     state.draft=car.tow!==undefined;
      if(!car.id)continue;
+     const p=state.flight?{...state,...R.controlStart(state),flight:undefined}:state;
      const {index,s}=locate(grid.line,p,car.next);
      const line=car.lap<grid.laps?grid.continuation:grid.line;
      let k=index;
@@ -142,7 +144,7 @@ const Grid=(()=>{
      if(!car.id||car.finish!==null)continue;
      const others=waiting(grid,car).filter(Boolean);
      const fast=L.steer(grid,car,others,contact,near);
-     if(fast){car.gear=fast.end.gear;car.planned={path:fast,start:{...car.state}}}
+     if(fast){car.gear=fast.gear;car.planned={path:fast,start:{...car.state}}}
      else car.planned=null;
    }
  }
@@ -154,7 +156,8 @@ const Grid=(()=>{
      const fast=L.steer(grid,car,others,contact,near,car.gear);
      if(fast)return fast;
    }
-   const {state:p,gear:g,target,lane}=car,l=D.limits(p,g);
+   const {state,gear:g,target,lane}=car,l=D.limits(state,g);
+   const p=state.flight?{...state,...R.controlStart(state)}:state;
    const side=car.returning?0:lane*(car.holdLane ? laneSpacing : lane>0 ? .42 : .465);
    const x=target.x-side*Math.sin(target.a),y=target.y+side*Math.cos(target.a);
    const aim=wrap(Math.atan2(y-p.y,x-p.x)-p.a),heading=wrap(target.a-p.a)/2;
@@ -170,7 +173,7 @@ const Grid=(()=>{
    if(passing)angles.push(.21,-.21,.28,-.28,.35,-.35);
    for(const length of new Set([d,l.min,l.max,l.low,l.high,(l.min+l.max)/2])){
      for(const a of angles){
-       const move=D.plan(p,g,length,a),q=move.end;
+       const move=D.plan(state,g,length,a),q=state.flight?move.at(1-p.t,p):move.end;
        const facing=Math.abs(aim)>1.25?p.a+aim:target.a;
        const score=(passing ? .55*(l.high-move.distance):0)+Math.hypot(q.x-x,q.y-y)+1.4*Math.abs(wrap(q.a-facing))+0.03*(move.tireCost+move.fuelCost);
        options.push({score,move});
@@ -191,11 +194,21 @@ const Grid=(()=>{
    return best;
  }
  function stop(path,t,car,circuit,laps){
-   // If the flight would intersect another car, stop on the desk before takeoff.
-   if(path.flightStart!==undefined)t=Math.min(t,Math.max(0,path.flightStart-.001));
+   // An interrupted takeoff can stop on the desk while that is still reachable.
+   const rewind=path.flightStart>0&&t<(path.controlResume??Infinity);
+   if(rewind)t=Math.min(t,Math.max(0,path.flightStart-.001));
+   if(car.state.flight||path.flightStart!==undefined){
+     const plan=D.plan(car.state,path.gear,path.distance,path.offset);
+     const prefix=R.resolve(plan,circuit,car.next,{lap:car.lap,laps,until:t});
+     const p=prefix.end;
+     const end={...p,gear:1};
+     delete end.flight;
+     if(p.flight)Object.assign(end,R.ground(end,circuit));
+     return {...prefix,at:u=>u<=t?prefix.at(u):end,end,hit:true,impact:'car',stopped:true};
+   }
    const p=path.at(t);
    let lap=car.lap,next=car.next,prev=car.state,missedCurb=false;
-   const n=Math.ceil(path.distance*80*t);
+   const n=Math.ceil((path.travel??path.distance)*80*t);
    for(let i=1;i<=n;i++){
      const q=path.at(t*i/n);
      if(next<circuit.gates.length){
@@ -208,7 +221,7 @@ const Grid=(()=>{
      }
      prev=q;
    }
-   return {...path,flightStart:undefined,at:u=>path.at(Math.min(t,u)),end:{...path.end,...p,gear:1},lap,next,
+   return {...path,at:u=>path.at(Math.min(t,u)),end:{...path.end,...p,gear:1},lap,next,
      hit:true,impact:'car',missedCurb,finished:next===circuit.gates.length,time:t,stopped:true};
  }
  // At rest, clear the contact and give the driver a viable first-gear exit.
@@ -253,7 +266,7 @@ const Grid=(()=>{
  // trajectory as well as the strip between it and the original trajectory.
  function push(paths,id,time,angle,circuit){
    const path=paths[id];
-   if(path.finished||path.push||time>=1)return;
+   if(path.finished||path.push||path.end.flight||time>=1)return;
    const steps=Math.max(16,Math.ceil(path.distance*(1-time)*80));
    const crosses=(p,q)=>circuit.gates.some(g=>R.crosses(p,q,g)||R.crosses(q,p,g));
    for(const amount of [.25,.18,.12,.06]){

@@ -40,16 +40,16 @@
     const o = clamp(offset, -maxAngle, maxAngle);
     const steerCost = expense(steer, Math.max(0, Math.abs(o) - l.angle) / radians);
     const tireCost = brakeCost + steerCost;
-    function at(t) {
+    function at(t, origin = state) {
       const u = clamp(t, 0, 1);
       const turn = 2 * o * u;
       const radius = Math.abs(o) < 1e-10 ? 0 : d / (2 * Math.sin(o));
       const localX = radius === 0 ? d * u : radius * Math.sin(turn);
       const localY = radius === 0 ? 0 : radius * (1 - Math.cos(turn));
       return {
-        x: state.x + localX * Math.cos(state.a) - localY * Math.sin(state.a),
-        y: state.y + localX * Math.sin(state.a) + localY * Math.cos(state.a),
-        a: state.a + turn
+        x: origin.x + localX * Math.cos(origin.a) - localY * Math.sin(origin.a),
+        y: origin.y + localX * Math.sin(origin.a) + localY * Math.cos(origin.a),
+        a: origin.a + turn
       };
     }
     const end = { ...at(1), gear: g, fuel: Math.max(0, state.fuel - fuelCost), tires: Math.max(0, state.tires - tireCost) };
@@ -57,7 +57,7 @@
     // An impact cannot spend tyres on behalf of the driver.
     const lower = limits(state, Math.max(1, g - 1));
     const recovery = { min: lower.min, turn: lower.angle * 2 };
-    return { distance: d, offset: o, fuelCost, tireCost, end, at, recovery };
+    return { start: state, distance: d, offset: o, fuelCost, tireCost, end, at, recovery };
   }
   const Drive = { initial, gearCount, limits, plan };
   root.Drive = Drive;

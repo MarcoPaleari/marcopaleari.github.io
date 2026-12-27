@@ -79,9 +79,10 @@ function dial(id,label,value,cost){
  $(id).innerHTML='<svg viewBox="-51 -51 102 102">'+html+'<g text-anchor="middle" fill="'+(cost>1e-8?'#ffcf43':'white')+'"><text y="20" font-size="16">'+v+'%</text><text y="32" font-size="9">'+label+'</text></g></svg>';
 }
 function update(){
- Array.from(gears.children).forEach((b,i)=>{b.disabled=finished||playing||locked||Math.abs(i+1-state.gear)>1;b.setAttribute('aria-pressed',gear===i+1)});
+ const automatic=state.flight&&Race.controlStart(state).t>=1;
+ Array.from(gears.children).forEach((b,i)=>{b.disabled=finished||playing||locked||automatic||Math.abs(i+1-state.gear)>1;b.setAttribute('aria-pressed',gear===i+1)});
  $('#turn').textContent='Giro '+grid.cars[0].lap+'/'+grid.laps+' · T'+turn+' · '+position()+'°/3';
- $('#go').textContent=playing?'IN GARA':photo?.waiting?'IN ATTESA':locked?(photo?'TRAIETTORIA':'MUOVI'):'MARCIA '+gear;
+ $('#go').textContent=playing?'IN GARA':photo?.waiting?'IN ATTESA':automatic?'CONTINUA':locked?(photo?'TRAIETTORIA':'MUOVI'):'MARCIA '+gear;
  $('#go').disabled=playing||finished||Boolean(photo?.waiting);$('#reset').disabled=playing||Boolean(photo?.waiting);
  dial('#fuel','BENZINA',state.fuel,plan.fuelCost);
  dial('#tires','GOMME',state.tires,plan.tireCost);
@@ -100,7 +101,7 @@ function update(){
  const warning=missedCurb?[notice,'Curva saltata · Passa fuori dal cordolo'].filter(Boolean).join(' · '):'';
  $('#tip').dataset.kind=playing?'':boundary?'limit':plan.fuelCost>1e-8?'turbo':plan.tireCost>1e-8?'tires':'';
  const draft=Drive.limits(state,gear).draftBonus;
- $('#tip').textContent=finished?'Gara conclusa':playing?(photo?'Tutti in movimento':moving?'AI '+moving+' · '+grid.cars[moving].gear+'ª marcia':'In movimento'):boundary?'Limite · tieni premuto per '+boundary:[...costs,warning].filter(Boolean).join('  ·  ')||(photo?.waiting?'Dichiarazioni in corso':notice)||(draft?'Scia · +'+percent(draft)+' lunghezza gratis':'')||(locked?'Scegli la traiettoria · '+gear+'ª':state.gear===0?'Conferma la prima marcia':next===gateCount()?(grid.cars[0].lap===grid.laps?'Traguardo':'Fine giro')+' · Scegli la marcia':circuit.gates[next].turn?checkpointLabel(next):'Scegli la marcia · '+checkpointLabel(next));
+ $('#tip').textContent=finished?'Gara conclusa':playing?(photo?'Tutti in movimento':moving?'AI '+moving+' · '+grid.cars[moving].gear+'ª marcia':'In movimento'):boundary?'Limite · tieni premuto per '+boundary:[...costs,warning].filter(Boolean).join('  ·  ')||(photo?.waiting?'Dichiarazioni in corso':notice)||(automatic?'Volo in corso':state.flight?'Scegli la traiettoria dopo l’atterraggio':'')||(draft?'Scia · +'+percent(draft)+' lunghezza gratis':'')||(locked?'Scegli la traiettoria · '+gear+'ª':state.gear===0?'Conferma la prima marcia':next===gateCount()?(grid.cars[0].lap===grid.laps?'Traguardo':'Fine giro')+' · Scegli la marcia':circuit.gates[next].turn?checkpointLabel(next):'Scegli la marcia · '+checkpointLabel(next));
 }
 function select(g){
  if(finished||playing||locked||g<1||g>Drive.gearCount(state)||Math.abs(state.gear-g)>1)return;
@@ -121,7 +122,7 @@ let viewAngle=cameraAngle();
 let recoveryPhase=0,progress=0,manual=false,scroll=[0,0],autoOrigin,autoScale,pose;
 function fit(){
  const l=Drive.limits(state,gear),w=innerWidth;
- const planarAim=aimOnDesk();
+ const frame=aimFrame();
  const top=trackTop(),bottom=$('#tip').getBoundingClientRect().top-10;
  const right=w-66;
  heading=state.a+viewAngle;
@@ -129,14 +130,17 @@ function fit(){
  if(state.gear===0){
    left=-1.52;up=-1.12;down=1.12;
  }
- for(let i=0;i<=40;i++){
-   const offset=l.wide*(i/20-1),a=heading+offset,x=l.high*Math.cos(a);
-   const q={x:state.x+l.high*Math.cos(state.a+offset),y:state.y+l.high*Math.sin(state.a+offset)};
-   const y=l.high*Math.sin(a)*tilt-(planarAim?0:heightShift(q,state));
-   left=Math.min(x,left);rightmost=Math.max(x,rightmost);up=Math.min(y,up);down=Math.max(y,down);
+ const include=([x,y],pad=0)=>{
+   left=Math.min(x-pad,left);rightmost=Math.max(x+pad,rightmost);
+   up=Math.min(y-pad,up);down=Math.max(y+pad,down);
+ };
+ if(!frame||frame.start.t<1)for(let i=0;i<=40;i++){
+   const offset=l.wide*(i/20-1);
+   const a=heading+offset;
+   include(frame?aimPosition(l.high,offset,frame):[l.high*Math.cos(a),l.high*Math.sin(a)*tilt]);
  }
  const jump=circuit.jump;
- if(jump&&planarAim&&state.y<=jump.y&&Math.hypot(Math.max(0,Math.abs(state.x-jump.x)-jump.width/2),jump.y-state.y)<l.high){
+ if(jump&&frame?.surface?.kind==='desk'&&!state.flight&&state.y<=jump.y&&Math.hypot(Math.max(0,Math.abs(state.x-jump.x)-jump.width/2),jump.y-state.y)<l.high){
    // Fit actual reachable touch-downs before aiming so the camera stays put during a drag.
    for(const distance of new Set([l.min,l.max,l.high])){
      for(let i=0;i<=12;i++){
@@ -144,13 +148,13 @@ function fit(){
        if(Math.max(candidate.end.y,candidate.at(.5).y)<jump.y)continue;
        const path=Race.resolve(candidate,circuit,next,{lap:grid.cars[0].lap,laps:grid.laps});
        if(path.flightStart==null)continue;
-       const q=path.end,lx=q.x-state.x,ly=q.y-state.y;
-       const across=lx*Math.cos(viewAngle)-ly*Math.sin(viewAngle);
-       const depth=tilt*(lx*Math.sin(viewAngle)+ly*Math.cos(viewAngle))-heightShift(q,state);
-       left=Math.min(across-.45,left);rightmost=Math.max(across+.45,rightmost);
-       down=Math.max(depth+.45,down);up=Math.min(depth-.45,up);
+       include(pointPosition(path.end),.45);
      }
    }
+ }
+ if(state.flight){
+   const course=Race.resolve(Drive.plan(state,gear,l.max,0),circuit,next,{lap:grid.cars[0].lap,laps:grid.laps});
+   for(let i=0;i<=12;i++)include(pointPosition(course.at(i/12)),.45);
  }
  const startFrame=state.gear===0&&(room3D?.startFrameForTrack?.(circuit)??room3D?.startFrame);
  if(startFrame){
@@ -183,30 +187,95 @@ const verticalScale=()=>Math.sqrt(1-tilt*tilt);
 function heightShift(q,p){
  return circuit.surfaces?(surfaceHeight(q)-surfaceHeight(p))*verticalScale():0;
 }
-function projectPoint(q,p=state){
+function pointPosition(q,p=state){
  const dx=q.x-p.x,dy=q.y-p.y;
  const z=circuit.surfaces?heightShift(q,p):surfaceHeight(q)*verticalScale();
- return [origin[0]+scale*(dx*Math.cos(viewAngle)-dy*Math.sin(viewAngle)),
-   origin[1]+scale*(tilt*(dx*Math.sin(viewAngle)+dy*Math.cos(viewAngle))-z)];
+ return [dx*Math.cos(viewAngle)-dy*Math.sin(viewAngle),tilt*(dx*Math.sin(viewAngle)+dy*Math.cos(viewAngle))-z];
 }
-function aimOnDesk(){
- // Keep dragging in the plane of the desk past the takeoff edge.
- const desk=circuit.surfaces?.find(s=>s.kind==='desk');
- return desk&&Math.abs(state.x-desk.x)<=desk.w/2&&Math.abs(state.y-desk.y)<=desk.h/2&&surfaceHeight(state)>=desk.z-.01;
+function onScreen(point){
+ return point.map((value,i)=>origin[i]+scale*value);
 }
-function targetPoint(d,a){
- const q={x:state.x+d*Math.cos(state.a+a),y:state.y+d*Math.sin(state.a+a)};
- if(aimOnDesk())q.z=surfaceHeight(state);
- return projectPoint(q);
+function projectPoint(q,p=state){
+ return onScreen(pointPosition(q,p));
 }
-function aimHandle(preview){
- return circuit.surfaces&&!aimOnDesk()?projectPoint(preview.end):targetPoint(plan.distance,plan.offset);
+function aimFrame(){
+ if(!circuit.surfaces)return;
+ const start=state.flight?Race.controlStart(state):{...state,t:0};
+ const z=surfaceHeight(start);
+ let surface,transition;
+ for(const s of circuit.surfaces){
+   if(Math.abs(start.x-s.x)>s.w/2+1e-8||Math.abs(start.y-s.y)>s.h/2+1e-8)continue;
+   const h=Array.isArray(s.z)?transitionHeight(s,start[s.axis]):s.z;
+   if(Math.abs(h-z)>1e-8)continue;
+   surface=s;
+ }
+ if(!state.flight&&surface?.kind!=='desk'){
+   const {low,high}=freeLimits(),middle=(low+high)/2;
+   const heading={x:Math.cos(start.a),y:Math.sin(start.a)};
+   transition=circuit.surfaces.find(s=>{
+     if(!Array.isArray(s.z))return false;
+     if(s===surface)return true;
+     const {axis}=s,side=axis==='x'?'y':'x';
+     const span=axis==='x'?s.w:s.h,across=axis==='x'?s.h:s.w;
+     if(Math.abs(heading[axis])<.45||Math.abs(transitionHeight(s,start[axis])-z)>.06)return false;
+     const entry=s[axis]-Math.sign(heading[axis])*span/2;
+     const distance=(entry-start[axis])/heading[axis];
+     return distance>=-.12&&distance<=middle&&Math.abs(start[side]+heading[side]*distance-s[side])<=across/2+.38;
+   });
+ }
+ const cos=Math.cos(viewAngle),sin=Math.sin(viewAngle);
+ return {start,surface,transition,fraction:Math.max(0,1-start.t),base:pointPosition(start),cos,sin};
 }
-function sector(a,b,from,to,color,edge){
+function transitionHeight(s,coordinate){
+ const span=s.axis==='x'?s.w:s.h;
+ const part=Math.max(0,Math.min(1,(coordinate-s[s.axis])/span+.5));
+ return s.z[0]+(s.z[1]-s.z[0])*part;
+}
+const chordRatio=(a,f)=>Math.abs(a)<1e-8?f:Math.sin(a*f)/Math.sin(a);
+function aimVector(x,y,frame){
+ const across=x*frame.cos-y*frame.sin,depth=x*frame.sin+y*frame.cos;
+ const s=frame.transition;
+ if(!s)return [across,tilt*depth];
+ const start=frame.start[s.axis],end=start+(s.axis==='x'?x:y);
+ return [across,tilt*depth-verticalScale()*(transitionHeight(s,end)-transitionHeight(s,start))];
+}
+function aimPosition(d,a,frame){
+ const fraction=frame?.fraction??1,angle=(frame?.start.a??state.a)+a*fraction;
+ const span=d*chordRatio(a,fraction),x=span*Math.cos(angle),y=span*Math.sin(angle);
+ if(!frame)return pointPosition({x:state.x+x,y:state.y+y});
+ return aimVector(x,y,frame).map((value,i)=>value+frame.base[i]);
+}
+function targetPoint(d,a,frame=aimFrame()){
+ return onScreen(aimPosition(d,a,frame));
+}
+function markerAngle(a,frame){
+ const fraction=frame.fraction,angle=frame.start.a+plan.offset*fraction;
+ const distance=plan.distance*chordRatio(plan.offset,fraction);
+ const x=distance*Math.cos(angle),y=distance*Math.sin(angle);
+ const [u,v]=aimVector(x,y,frame),[nextU,nextV]=aimVector(x+.01*Math.cos(a),y+.01*Math.sin(a),frame);
+ return Math.atan2(nextV-v,nextU-u);
+}
+function aimDepth(u,v,frame){
+ const s=frame.transition;
+ if(!s)return v/tilt;
+ const {axis}=s,span=axis==='x'?s.w:s.h,gradient=axis==='x'?frame.sin:frame.cos;
+ const start=frame.start[axis],base=start+u*(axis==='x'?frame.cos:-frame.sin);
+ const initial=transitionHeight(s,start),slope=(s.z[1]-s.z[0])/span;
+ const height=s.z[0]+slope*(base-s[axis]+span/2),rise=verticalScale();
+ // Invert the sloped interval, then use the corresponding level section if outside it.
+ const depth=(v+rise*(height-initial))/(tilt-rise*slope*gradient);
+ const coordinate=base+gradient*depth;
+ if(Math.abs(coordinate-s[axis])<=span/2)return depth;
+ return (v+rise*(transitionHeight(s,coordinate)-initial))/tilt;
+}
+function aimHandle(){
+ return targetPoint(plan.distance,plan.offset);
+}
+function sector(a,b,from,to,color,edge,frame){
  if(b<=a||to<=from)return;
  ctx.beginPath();
- for(let i=0;i<=60;i++)ctx.lineTo(...targetPoint(b,from+(to-from)*i/60));
- for(let i=60;i>=0;i--)ctx.lineTo(...targetPoint(a,from+(to-from)*i/60));
+ for(let i=0;i<=60;i++)ctx.lineTo(...targetPoint(b,from+(to-from)*i/60,frame));
+ for(let i=60;i>=0;i--)ctx.lineTo(...targetPoint(a,from+(to-from)*i/60,frame));
  ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.strokeStyle=edge;ctx.lineWidth=2;ctx.stroke();
 }
 function vehicle(x,y,angle,alpha,spec=activeVehicle(),tint=false){
@@ -220,10 +289,7 @@ function vehicle(x,y,angle,alpha,spec=activeVehicle(),tint=false){
 }
 function animated(path){
  if(recoveryPhase>0&&path.recoveryAt)return path.recoveryAt(recoveryPhase);
- const q=path.at(progress);
- if(path.flightStart==null||progress<=path.flightStart||progress>=1)return q;
- const before=path.at(Math.max(path.flightStart,progress-.005)),after=path.at(Math.min(1,progress+.005));
- return {...q,pitch:Math.atan2(after.z-before.z,Math.hypot(after.x-before.x,after.y-before.y))};
+ return path.at(progress);
 }
 function drawCars(p,preview){
  if(room3D){
@@ -346,37 +412,50 @@ function render(){
  if(!playing&&!finished&&!photo?.waiting){
  ctx.save();
  const l=Drive.limits(state,gear),f=freeLimits(),a=f.wide,b=l.wide;
+ const frame=aimFrame(),canAim=!frame||frame.fraction>0;
  const collision=aimCollision();
  preview=collisionPreview.route;
  const draftStart=f.high-l.draftBonus;
- sector(f.low,draftStart,-a,a,'#ffe13966','#fff3a8');
+ if(canAim){
+ sector(f.low,draftStart,-a,a,'#ffe13966','#fff3a8',frame);
  if(l.draftBonus){
-   sector(draftStart,f.high,-a,a,'#31ffce99','#86ffe4');
-   ctx.save();ctx.translate(...targetPoint(draftStart+l.draftBonus/2,0));
+   sector(draftStart,f.high,-a,a,'#31ffce99','#86ffe4',frame);
+   ctx.save();ctx.translate(...targetPoint(draftStart+l.draftBonus/2,0,frame));
    ctx.font='bold 12px Arial';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#103a38';ctx.fillStyle='#87ffdf';
    ctx.strokeText('SCIA',0,-22);ctx.fillText('SCIA',0,-22);ctx.restore();
  }
  // Reveal only the extension the player is actually exploring.
- if(boundary.includes('turbo')||plan.fuelCost>1e-8)sector(f.high,l.high,-a,a,'#016baa45','#b3f2ff');
+ if(boundary.includes('turbo')||plan.fuelCost>1e-8)sector(f.high,l.high,-a,a,'#016baa45','#b3f2ff',frame);
  if(boundary.includes('gomme')||plan.tireCost>1e-8){
-   sector(l.low,f.low,-a,a,'#f3521b42','#ffdfb6');
-   for(const sign of [-1,1])sector(f.low,f.high,sign>0?a:-b,sign>0?b:-a,'#f3521b42','#ffdfb6');
+   sector(l.low,f.low,-a,a,'#f3521b42','#ffdfb6',frame);
+   for(const sign of [-1,1])sector(f.low,f.high,sign>0?a:-b,sign>0?b:-a,'#f3521b42','#ffdfb6',frame);
+ }
  }
  const launch=preview.flightStart;
- const drawRoute=(from,to,air=false)=>{
+ const drawRoute=(from,to,color,dash=[])=>{
+   if(to<=from)return;
    ctx.beginPath();
    for(let j=0;j<=40;j++)ctx.lineTo(...projectPoint(preview.at(from+(to-from)*j/40)));
-   ctx.setLineDash(air?[7,7]:[]);
-   for(const [color,width] of [[collision?'#510c15':'#45230b',8],[collision?'#f52a3e':air?'#9aeaf9':'#ffdf31',5]]){
-     ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke();
+   ctx.setLineDash(dash);
+   for(const [ink,width] of [[collision?'#510c15':'#45230b',8],[collision?'#f52a3e':color,5]]){
+     ctx.lineWidth=width;ctx.strokeStyle=ink;ctx.stroke();
    }
  };
- drawRoute(0,launch??1);
- if(launch!=null)drawRoute(launch,1,true);
+ drawRoute(0,launch??1,'#ffdf31');
+ if(launch!=null){
+   const touchdown=preview.touchdown??(state.flight?.elapsed>=state.flight?.duration?0:1);
+   const resume=Math.min(1,preview.controlResume??1);
+   drawRoute(launch,touchdown,'#9aeaf9',[7,7]);
+   drawRoute(touchdown,resume,'#9aeaf9');
+   drawRoute(resume,1,'#ffdf31');
+ }
  ctx.restore();
- const [x,y]=aimHandle(preview);
+ if(canAim){
+ const [x,y]=targetPoint(plan.distance,plan.offset,frame);
+ const a=(frame?.start.a??state.a)+2*plan.offset*(frame?.fraction??1);
+ const screenA=frame?markerAngle(a,frame):Math.atan2(tilt*Math.sin(a+viewAngle),Math.cos(a+viewAngle));
  if(!room3D)vehicle(x,y,heading+2*plan.offset,.36);
- ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(tilt*Math.sin(heading+2*plan.offset),Math.cos(heading+2*plan.offset)));
+ ctx.save();ctx.translate(x,y);ctx.rotate(screenA);
  ctx.beginPath();ctx.arc(0,0,17,0,2*pi);
  ctx.fillStyle=collision?'#db1529':l.draftBonus&&plan.distance>draftStart?'#57ffcd':'#ffcf21';ctx.fill();
  if(boundary||plan.fuelCost>1e-8||plan.tireCost>1e-8){
@@ -387,37 +466,33 @@ function render(){
  if(collision)ctx.strokeStyle='#fff';
  ctx.beginPath();ctx.moveTo(-4,-9);ctx.lineTo(6,0);ctx.lineTo(-4,9);ctx.lineWidth=5;ctx.stroke();ctx.restore();
  }
+ }
  if(photo&&!playing&&!finished)drawDeclarations();
  drawCars(p,preview);
  if(!finished)drawGuide(p,next);
 }
 function polar([x,y]){
+ const frame=aimFrame();
+ if(frame?.fraction===0)return [0,0];
+ if(frame){
+   const u=(x-origin[0])/scale-frame.base[0],v=(y-origin[1])/scale-frame.base[1];
+   const depth=aimDepth(u,v,frame);
+   const dx=u*frame.cos+depth*frame.sin,dy=depth*frame.cos-u*frame.sin;
+   const bearing=Math.atan2(dy,dx)-frame.start.a;
+   const angle=Math.atan2(Math.sin(bearing),Math.cos(bearing))/frame.fraction;
+   const offset=Math.min(Math.PI/2,Math.max(-Math.PI/2,angle));
+   return [Math.hypot(dx,dy)/chordRatio(offset,frame.fraction),angle];
+ }
  const u=x-origin[0],base=(y-origin[1])/tilt;
  let v=base;
- if(room3D&&!aimOnDesk()){
+ if(room3D){
    const rise=scale*Math.sqrt(1-tilt*tilt)/tilt;
    const at=v=>({x:state.x+(u*Math.cos(viewAngle)+v*Math.sin(viewAngle))/scale,
      y:state.y+(v*Math.cos(viewAngle)-u*Math.sin(viewAngle))/scale});
    const bridge=room3D.surfaceHeight&&circuit.props.find(o=>o.type==='bridge');
-   if(circuit.surfaces){
-     const plane=base-surfaceHeight(state)*rise;
-     let highest=-Infinity;
-     v=plane;
-     for(const s of circuit.surfaces){
-       const slope=Array.isArray(s.z)?(s.z[1]-s.z[0])/(s.axis==='x'?s.w:s.h):0;
-       const first=Array.isArray(s.z)?s.z[0]:s.z;
-       const q=at(plane),axis=s.axis==='x'?'x':'y',size=axis==='x'?'w':'h';
-       const gradient=(axis==='x'?Math.sin(viewAngle):Math.cos(viewAngle))/scale;
-       const z=(first+slope*(q[axis]-s[axis]+s[size]/2))/(1-slope*gradient*rise);
-       const candidate=at(plane+z*rise);
-       if(z<=highest||Math.abs(candidate.x-s.x)>s.w/2||Math.abs(candidate.y-s.y)>s.h/2)continue;
-       v=plane+z*rise;highest=z;
-     }
-   }else{
    // Start at the raised deck so a visible ramp edge resolves to the ramp before the floor behind it.
    if(bridge)v+=(bridge.z??1)*rise;
    for(let i=0;i<(bridge?10:6);i++)v=base+surfaceHeight(at(v))*rise;
-   }
  }
  const a=Math.atan2(v,u)-heading;
  return [Math.hypot(u,v)/scale,Math.atan2(Math.sin(a),Math.cos(a))];
@@ -481,12 +556,14 @@ canvas.onpointerdown=e=>{
  const point=[e.clientX,e.clientY];pointers.set(e.pointerId,point);
  if(pointers.size>=2){releaseLimit();plan=previous;update();render();action='pan';return}
  previous=plan;Sfx.unlock();
+ if(state.flight&&Race.controlStart(state).t>=1){action='pan';return}
  const [d,a]=polar(point),l=Drive.limits(state,gear);
- const arrow=circuit.surfaces&&collisionPreview?.route?aimHandle(collisionPreview.route):null;
- const near=arrow?Math.hypot(point[0]-arrow[0],point[1]-arrow[1])<24:
+ const arrow=circuit.surfaces?aimHandle():null;
+ const near=arrow?Math.hypot(point[0]-arrow[0],point[1]-arrow[1])<18:
    Math.hypot(d*Math.cos(a)-plan.distance*Math.cos(plan.offset),d*Math.sin(a)-plan.distance*Math.sin(plan.offset))*scale<24;
- action=e.button===0&&(near||(d>=l.low&&d<=l.high&&Math.abs(a)<=l.wide))?'aim':'pan';
- if(action==='aim'&&!near)aim(point);
+ const inside=d>=l.low&&d<=l.high&&Math.abs(a)<=l.wide;
+ action=e.button===0&&(near||inside)?'aim':'pan';
+ if(action==='aim'&&(!near||(circuit.surfaces&&inside)))aim(point);
 };
 canvas.onpointermove=e=>{
  const last=pointers.get(e.pointerId);if(!last||playing)return;
