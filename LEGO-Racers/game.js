@@ -104,12 +104,14 @@ function update(){
  $('#tip').textContent=finished?'Gara conclusa':playing?(photo?'Tutti in movimento':moving?'AI '+moving+' · '+grid.cars[moving].gear+'ª marcia':'In movimento'):boundary?'Limite · tieni premuto per '+boundary:[...costs,warning].filter(Boolean).join('  ·  ')||(photo?.waiting?'Dichiarazioni in corso':notice)||(automatic?'Volo in corso':state.flight?'Scegli la traiettoria dopo l’atterraggio':'')||(draft?'Scia · +'+percent(draft)+' lunghezza gratis':'')||(locked?'Scegli la traiettoria · '+gear+'ª':state.gear===0?'Conferma la prima marcia':next===gateCount()?(grid.cars[0].lap===grid.laps?'Traguardo':'Fine giro')+' · Scegli la marcia':circuit.gates[next].turn?checkpointLabel(next):'Scegli la marcia · '+checkpointLabel(next));
 }
 function select(g){
- if(finished||playing||locked||g<1||g>Drive.gearCount(state)||Math.abs(state.gear-g)>1)return;
+ if(replayMode||finished||playing||locked||g<1||g>Drive.gearCount(state)||Math.abs(state.gear-g)>1)return;
  releaseLimit();gear=g;const l=Drive.limits(state,g);
  plan=Drive.plan(state,g,(l.min+l.max)/2,0);
  update();fit();render();
 }
 function restart(){
+ if(replayMode)return;
+ currentReplay=null;
  clearGesture();
  viewAngle=cameraAngle();
  Sfx.reset();locked=false;moving=null;pose=null;next=0;finished=false;notice='';missedCurb=false;
@@ -409,7 +411,7 @@ function render(){
    ctx=hud;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
  }
  let preview;
- if(!playing&&!finished&&!photo?.waiting){
+ if(!replayMode&&!playing&&!finished&&!photo?.waiting){
  ctx.save();
  const l=Drive.limits(state,gear),f=freeLimits(),a=f.wide,b=l.wide;
  const frame=aimFrame(),canAim=!frame||frame.fraction>0;
@@ -548,6 +550,7 @@ function clearGesture(){
  if(flash&&plan&&!playing){update();render()}
 }
 canvas.onpointerdown=e=>{
+ if(replayMode)return;
  if(playing||finished||photo?.waiting)return;
  // A new primary pointer cannot belong to a previous pinch.
  if(e.isPrimary&&pointers.size)clearGesture();
@@ -645,7 +648,7 @@ function drawDeclarations(){
 }
 function confirmPhoto(){
  if(!locked){
-   Sfx.unlock();locked=true;notice='';missedCurb=false;Grid.commit(grid,gear);
+   Sfx.unlock();locked=true;notice='';missedCurb=false;startRecording();Grid.commit(grid,gear);
    for(const c of grid.cars)c.start={...c.state};
    showDeclarations();update();render();return;
  }
@@ -671,7 +674,7 @@ function photoCamera(){
    (screenTop+screenBottom)/2+(tilt*(q.x*Math.sin(viewAngle)+q.y*Math.cos(viewAngle))-(circuit.surfaces?surfaceHeight(q)*verticalScale():0)-center[1])*scale];
 }
 function movePhoto(){
- paths=Finish.resolve(grid,photo.declared);
+ paths=Finish.resolve(grid,photo.declared);captureMove('photo',paths,photo.declared);
  plan=paths[0];playing=true;photo.waiting=false;manual=false;update();
  const camera=photoCamera(),start=performance.now(),duration=1250;
  const range=Drive.limits(state,gear);
@@ -683,7 +686,7 @@ function movePhoto(){
    pose=animated(plan);origin=camera(pose);render();
    if(t<1)return requestAnimationFrame(frame);
    const lap=grid.cars[0].lap;
-   Grid.settleAll(grid,paths,turn);
+   Grid.settleAll(grid,paths,turn);recordSettled();
    pose=null;playing=false;state=grid.cars[0].state;next=grid.cars[0].next;
    track.push(plan);if(track.length>6)track.shift();
    missedCurb=Boolean(plan.missedCurb);
@@ -717,7 +720,7 @@ function continueTurn(){
  }
  const id=grid.order[grid.cursor];
  if(id===0){update();fit();render();return}
- moving=id;playing=true;paths=Grid.step(grid);update();
+ moving=id;playing=true;paths=Grid.step(grid);captureMove('ai',paths);update();
  const path=paths[id],start=performance.now();
  const q=grid.cars[id].state;
  const distance=Math.hypot(q.x-state.x,q.y-state.y);
@@ -728,7 +731,7 @@ function continueTurn(){
    progress=Math.min(1,t/.85);recoveryPhase=Math.max(0,(t-.85)/.15);
    pose=animated(paths[0]);render();
    if(t<1)return requestAnimationFrame(frame);
-   Grid.settle(grid,paths,turn);pose=null;playing=false;moving=null;
+   Grid.settle(grid,paths,turn);recordSettled();pose=null;playing=false;moving=null;
    if(paths[0].push){
      notice='Spinta ricevuta';
      plan=Drive.plan(state,gear,plan.distance,plan.offset);
@@ -738,15 +741,15 @@ function continueTurn(){
  requestAnimationFrame(frame);
 }
 $('#go').onclick=()=>{
- if(playing||finished||photo?.waiting)return;
+ if(replayMode||playing||finished||photo?.waiting)return;
  clearGesture();
  if(photo){confirmPhoto();return}
  if(!locked){
-   Sfx.unlock();locked=true;notice='';missedCurb=false;Grid.commit(grid,gear);
+   Sfx.unlock();locked=true;notice='';missedCurb=false;startRecording();Grid.commit(grid,gear);
    for(const c of grid.cars)c.start={...c.state};
    continueTurn();return;
  }
- moving=0;paths=Grid.step(grid,plan);plan=paths[0];playing=true;update();
+ moving=0;paths=Grid.step(grid,plan);captureMove('player',paths);plan=paths[0];playing=true;update();
  const start=performance.now(),duration=790+plan.distance*105;
  const range=Drive.limits(state,gear);
  const load=Math.max(0,Math.min(1,(plan.distance-range.min)/(range.max-range.min)));
@@ -777,7 +780,7 @@ $('#go').onclick=()=>{
  if(t<1)return requestAnimationFrame(frame);
  track.push(plan);if(track.length>6)track.shift();
  const lap=grid.cars[0].lap;
- Grid.settle(grid,paths,turn);moving=null;pose=null;state=grid.cars[0].state;next=grid.cars[0].next;playing=false;
+ Grid.settle(grid,paths,turn);recordSettled();moving=null;pose=null;state=grid.cars[0].state;next=grid.cars[0].next;playing=false;
  missedCurb=Boolean(plan.missedCurb);
  notice=plan.hit?(plan.impact==='car'?'Contatto':plan.impact==='frontal'?'Urto grave':'Urto radente')+' · Riparti in '+state.gear+'ª':'';
  if(plan.push&&!plan.hit)notice='Spinta ricevuta';
@@ -787,6 +790,68 @@ $('#go').onclick=()=>{
  }
  requestAnimationFrame(frame);
 };
+
+// Replay stores the observed simulation, including AI moves and simultaneous finishes.
+let currentReplay=null,pendingMove=null,replayMode=null,backupInFlight=false,backupPending=new Map(),backupState='idle';
+const replayListeners=new Set();
+const copyReplayData=value=>JSON.parse(JSON.stringify(value));
+function replayStatus(){return {playing:!!replayMode,paused:!!replayMode?.paused,index:replayMode?.index??0,total:replayMode?.record.frames.length??0,backup:backupState}}
+function replayChanged(){for(const fn of replayListeners)try{fn(replayStatus())}catch(e){console.error(e)}}
+function dynamicGrid(){const {circuit:_,line:__,continuation:___,road:____,...data}=grid;return copyReplayData(data)}
+function snapshot(){return {turn,grid:dynamicGrid()}}
+function startRecording(){
+ if(currentReplay)return;
+ currentReplay={version:1,id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10),createdAt:new Date().toISOString(),track:tracks.indexOf(circuit),trackName:circuit.name,laps:grid.laps,vehicle:grid.cars[0].state.vehicle,frames:[snapshot()]};
+}
+function captureMove(kind,movePaths,declarations){
+ if(!currentReplay)return;
+ const samples=grid.cars.map((car,id)=>{const path=movePaths[id],count=!path||path.waiting&&!path.push?2:17;return Array.from({length:count},(_,i)=>{const p=path?.at(i/(count-1))||car.state;return Object.fromEntries(['x','y','a','z'].filter(k=>Number.isFinite(p[k])).map(k=>[k,Math.round(p[k]*10000)/10000]))})});
+ const event={kind,order:copyReplayData(grid.order||[]),cursor:grid.cursor??0,paths:movePaths.map(p=>p?{distance:p.distance,offset:p.offset,hit:p.hit,impact:p.impact,time:p.time,flightStart:p.flightStart,touchdown:p.touchdown,push:p.push}:null)};
+ if(declarations)event.declarations=declarations.map(d=>d?{gear:d.gear,distance:d.distance,offset:d.offset}:null);
+ pendingMove={samples,event};
+}
+async function flushBackup(){
+ if(backupInFlight)return;backupInFlight=true;
+ while(backupPending.size){const [id,record]=backupPending.entries().next().value;backupPending.delete(id);try{await window.LegoCloud.backup(record);backupState=backupPending.size?'pending':'saved'}catch(e){backupState='error';console.error('Backup replay non riuscito',e)}replayChanged()}
+ backupInFlight=false;
+}
+function recordSettled(){
+ if(!currentReplay||!pendingMove)return;
+ currentReplay.frames.push({...snapshot(),...pendingMove});pendingMove=null;
+ try{ReplayStore.save(currentReplay);if(window.LegoCloud?.available()){const record=copyReplayData(currentReplay);backupState='pending';backupPending.set(record.id,record);replayChanged();void flushBackup()}}catch(e){console.error('Salvataggio replay non riuscito',e)}
+}
+function applyReplayFrame(frame){
+ const rebuilt=Grid.start(circuit,replayMode.record.laps,replayMode.record.vehicle);
+ const data=copyReplayData(frame.grid);rebuilt.cars=data.cars;if(Array.isArray(data.order))rebuilt.order=data.order;if(Number.isInteger(data.cursor))rebuilt.cursor=data.cursor;grid=rebuilt;turn=frame.turn;state=grid.cars[0].state;next=grid.cars[0].next;
+ gear=Math.max(1,state.gear);plan=Drive.plan(state,gear,Drive.limits(state,gear).min,0);pose=null;manual=false;fit();update();$('#go').disabled=true;$('#reset').disabled=true;picker.disabled=true;lapPicker.disabled=true;vehiclePicker.disabled=true;for(const b of gears.children)b.disabled=true;render();
+}
+function stopReplay(){
+ if(!replayMode)return;
+ const saved=replayMode.saved;replayMode=null;({grid,circuit,state,gear,plan,turn,playing,locked,moving,photo,next,finished,notice,missedCurb,paths,pose,track,manual}=saved);
+ picker.value=String(tracks.indexOf(circuit));photoPanel.hidden=!photo;$('#result').hidden=!finished;buildGears();update();fit();render();replayChanged();
+}
+function replayTick(now,token){
+ const r=replayMode;if(!r||r.paused||r.token!==token)return;
+ if(!r.start)r.start=now;
+ const frame=r.record.frames[r.index+1];
+ if(!frame){r.paused=true;playing=false;pose=null;render();replayChanged();return}
+ const t=Math.min(1,(now-r.start)/900);
+ const sample=(points)=>{const n=t*(points.length-1),i=Math.min(points.length-2,Math.floor(n)),f=n-i,a=points[i],b=points[i+1];return {...a,x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f,a:a.a+Math.atan2(Math.sin(b.a-a.a),Math.cos(b.a-a.a))*f,z:(a.z??0)+((b.z??0)-(a.z??0))*f}};
+ if(frame.samples){paths=frame.samples.map(points=>({at:()=>sample(points)}));playing=true;progress=t;recoveryPhase=0;pose=sample(frame.samples[0]);const mover=frame.event?.kind==='ai'?frame.event.order?.[frame.event.cursor]:0;if(mover&&frame.samples[mover]){const q=sample(frame.samples[mover]),delta=pointPosition(q,pose);origin=[innerWidth/2-delta[0]*scale,(trackTop()+$('#tip').getBoundingClientRect().top)/2-delta[1]*scale]}render()}
+ if(t>=1){r.index++;r.start=0;playing=false;applyReplayFrame(frame);replayChanged()}
+ requestAnimationFrame(now=>replayTick(now,token));
+}
+function playReplay(id){
+ if(playing||photo?.waiting)throw Error('Attendi la fine della mossa');
+ const record=ReplayStore.load(id);if(!record||tracks[record.track]?.name!==record.trackName||!Vehicles[record.vehicle]||record.frames.some(f=>f.grid.cars.some(c=>!Vehicles[c.state.vehicle])))throw Error('Replay incompatibile');
+ if(replayMode)stopReplay();
+ const saved={grid,circuit,state,gear,plan,turn,playing,locked,moving,photo,next,finished,notice,missedCurb,paths,pose,track,manual};
+ clearGesture();replayMode={record,saved,index:0,paused:false,start:0,token:0};circuit=tracks[record.track];picker.value=String(record.track);picker.disabled=true;lapPicker.disabled=true;vehiclePicker.disabled=true;$('#go').disabled=true;$('#reset').disabled=true;photo=null;photoPanel.hidden=true;finished=false;$('#result').hidden=true;applyReplayFrame(record.frames[0]);replayChanged();requestAnimationFrame(now=>replayTick(now,0));
+}
+function importReplay(record){if(!ReplayStore.validate(record)||tracks[record.track]?.name!==record.trackName||!Vehicles[record.vehicle])throw Error('Replay incompatibile con questa pista');return ReplayStore.import(record)}
+window.LegoReplay={list:ReplayStore.list,load:ReplayStore.load,import:importReplay,delete:ReplayStore.remove,play:playReplay,stop:stopReplay,status:replayStatus,onChange(fn){replayListeners.add(fn);return()=>replayListeners.delete(fn)},pause(){if(replayMode){replayMode.paused=true;replayMode.token++;playing=false;pose=null;applyReplayFrame(replayMode.record.frames[replayMode.index]);replayChanged()}},resume(){if(replayMode?.paused){replayMode.paused=false;replayMode.start=0;const token=++replayMode.token;replayChanged();requestAnimationFrame(now=>replayTick(now,token))}},seek(index){if(!replayMode||!Number.isInteger(index)||index<0||index>=replayMode.record.frames.length)throw Error('Mossa non valida');replayMode.index=index;replayMode.start=0;playing=false;applyReplayFrame(replayMode.record.frames[index]);replayChanged()}};
+ReplayStore.subscribe(replayChanged);
+
 function resizeView(){
  clearGesture();
  const angle=cameraAngle();
@@ -797,4 +862,5 @@ function resizeView(){
 window.onresize=resizeView;
 window.addEventListener('pageshow',resizeView);
 restart();
+if(window.LegoCloud?.available())window.LegoCloud.restore().then(records=>{for(const record of records)try{if(!ReplayStore.load(record.id))importReplay(record)}catch(e){console.error('Replay remoto non valido',e)}}).catch(e=>console.error('Ripristino replay non riuscito',e));
 floor.decode().then(()=>render());
