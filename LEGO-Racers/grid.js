@@ -202,8 +202,10 @@ const Grid=(()=>{
      const prefix=R.resolve(plan,circuit,car.next,{lap:car.lap,laps,until:t});
      const p=prefix.end;
      const end={...p,gear:1};
-     delete end.flight;
-     if(p.flight)Object.assign(end,R.ground(end,circuit));
+     if(!p.flight||p.flight.elapsed>=p.flight.duration){
+       delete end.flight;
+       if(p.flight)Object.assign(end,R.ground(end,circuit));
+     }
      return {...prefix,at:u=>u<=t?prefix.at(u):end,end,hit:true,impact:'car',stopped:true};
    }
    const p=path.at(t);
@@ -228,16 +230,17 @@ const Grid=(()=>{
  // Recovery is separate from movement: it earns no progress through a gate.
  function separate(paths,circuit){
    paths.forEach((path,id)=>{
-     if(!path.stopped||path.finished)return;
+     if(!path.stopped||path.finished||path.end.flight)return;
      const others=paths.filter(o=>o!==path&&!o.finished).map(o=>o.end);
      const start=path.end;
      if(!others.some(q=>near(start,q,.24)))return;
      const clear=(q,margin=0)=>!R.contact(q,circuit)&&!others.some(o=>near(R.ground(q,circuit),o,margin));
+     const overlapping=others.filter(o=>near(start,o));
      const closest=others.sort((a,b)=>dist(start,a)-dist(start,b))[0];
      const away=Math.atan2(start.y-closest.y,start.x-closest.x);
      let best=null,score=Infinity;
      for(const side of [0,.45,-.45,.95,-.95,1.5,-1.5]){
-       for(const length of [.28,.45,.68,.9]){
+       for(const length of [.28,.45,.68,.9,1.2,1.5]){
          const x=length*Math.cos(away+side),y=length*Math.sin(away+side);
          if(x*Math.cos(start.a)+y*Math.sin(start.a)>.05)continue;
          for(const turn of [0,.4,-.4,.85,-.85,1.35,-1.35,1.8,-1.8]){
@@ -247,7 +250,13 @@ const Grid=(()=>{
            const q=at(1);
            if(!clear(q,.15)||circuit.gates.some(g=>R.crosses(start,q,g)||R.crosses(q,start,g)))continue;
            let safe=true;
-           for(let j=1;j<12;j++)if(!clear(at(j/12))){safe=false;break}
+           let prev=start;
+           for(let j=1;j<12;j++){
+             const p=at(j/12);
+             if(R.contact(p,circuit)||others.some(o=>near(p,o)&&
+                 (!overlapping.includes(o)||dist(p,o)+1e-8<dist(prev,o)))){safe=false;break}
+             prev=p;
+           }
            if(!safe)continue;
            const exit=[0,.6,-.6].findIndex(a=>{
              const move=D.plan(q,1,D.limits(q,1).min,a);
@@ -265,8 +274,15 @@ const Grid=(()=>{
  // Carry a small impulse through the remaining motion. Test the displaced
  // trajectory as well as the strip between it and the original trajectory.
  function push(paths,id,time,angle,circuit){
-   const path=paths[id];
-   if(path.finished||path.push||path.end.flight||time>=1)return;
+   let path=paths[id];
+   if(path.finished||path.push||time>=1)return;
+   if(path.end.flight){
+     if(!path.waiting||path.end.flight.elapsed<path.end.flight.duration)return;
+     const end={...path.end,gear:1};
+     delete end.flight;
+     Object.assign(end,R.ground(end,circuit));
+     path={...path,end,at:()=>end};
+   }
    const steps=Math.max(16,Math.ceil(path.distance*(1-time)*80));
    const crosses=(p,q)=>circuit.gates.some(g=>R.crosses(p,q,g)||R.crosses(q,p,g));
    for(const amount of [.25,.18,.12,.06]){
@@ -277,10 +293,12 @@ const Grid=(()=>{
        return R.ground({...p,x:p.x+d*Math.cos(angle),y:p.y+d*Math.sin(angle)},circuit);
      };
      let prev=path.at(time),safe=true;
+     const overlap=paths.map((other,j)=>j!==id&&other&&near(prev,other.at(time)));
      for(let i=1;i<=steps;i++){
        const t=time+(1-time)*i/steps,p=path.at(t),q=at(t);
        if(R.contact(q,circuit)||Math.abs((p.z??0)-(q.z??0))>.4||crosses(p,q)||crosses(prev,q)||
-          paths.some((other,j)=>j!==id&&near(q,other.at(t)))){
+          paths.some((other,j)=>j!==id&&near(q,other.at(t))&&
+            (!overlap[j]||dist(q,other.at(t))+1e-8<dist(prev,other.at(time+(1-time)*(i-1)/steps))))){
          safe=false;break;
        }
        prev=q;
@@ -332,6 +350,21 @@ const Grid=(()=>{
    paths[id]=path;
    if(victim!==undefined){
      paths[id]=stop(path,first,car,grid.circuit,grid.laps);
+     // A suspended approach can advance to its actual touchdown if the
+     // landing and recovery leave all cars clear.
+     if(car.state.flight&&path.touchdown>=first&&path.touchdown<1){
+       const time=Math.min(1,path.touchdown+1e-8);
+       const landed=stop(path,time,car,grid.circuit,grid.laps);
+       if(!landed.end.flight&&!R.contact(landed.end,grid.circuit)){
+         const trial=paths.slice();
+         trial[id]=landed;
+         push(trial,victim,time,landed.end.a,grid.circuit);
+         separate(trial,grid.circuit);
+         if(trial.every((other,j)=>j===id||!other||other.finished||!near(trial[id].end,other.end))){
+           paths[id]=trial[id];paths[victim]=trial[victim];
+         }
+       }
+     }
      if(path.flightStart===undefined||near(paths[id].end,paths[victim].end,.35))
        push(paths,victim,first,paths[id].end.a,grid.circuit);
      separate(paths,grid.circuit);
@@ -343,7 +376,10 @@ const Grid=(()=>{
    paths.forEach((path,i)=>{
      const car=grid.cars[i];
      if(i!==id){
-       if(path.push)Object.assign(car.state,path.end);
+       if(path.push){
+         if(!path.end.flight)delete car.state.flight;
+         Object.assign(car.state,path.end);
+       }
        return;
      }
      apply(grid,car,path,turn-1+(grid.cursor+path.time)/grid.order.length);
