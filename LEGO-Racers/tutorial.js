@@ -8,19 +8,20 @@
     {distance:2.5,offset:0,title:'Usa il turbo',text:'Resta in 1ª e porta la freccia oltre il bordo esterno. Tieni premuto: il turbo aumenta la distanza e consuma benzina.'},
     {distance:.6,offset:0,title:'Frena',text:'Resta in 1ª e porta la freccia vicino alla macchina, oltre il limite interno. Tieni premuto: frenare riduce la distanza e consuma gomme.'}
   ];
-  function show(title,body,options=''){content.innerHTML=`<span class="eyebrow">Scuola di guida</span><h2>${title}</h2><p>${body}</p>${options}`;panel.hidden=false}
+  function show(title,body,options=''){content.innerHTML=`<span class="eyebrow">Scuola di guida ${lesson&&stage<4?' · '+String(stage+1).padStart(2,'0')+' / 04':''}</span><h2>${title}</h2><p>${body}</p>${options}`;panel.hidden=false}
   function view(target,gesture=false){window.TutorialView?.show({target,gesture})}
   function refresh(){window.LegoRace?.refresh()}
   function remember(){try{localStorage.setItem(preference,'1')}catch(_){}}
-  function close(){const wasLesson=lesson;lesson=false;if(wasLesson)window.LegoRace?.enableDraft();phase='closed';panel.hidden=true;window.TutorialView?.clear();remember();refresh()}
+  function close(){document.body?.classList.remove('guided-school');const wasLesson=lesson;lesson=false;if(wasLesson)window.LegoRace?.enableDraft();phase='closed';panel.hidden=true;window.TutorialView?.clear();remember();refresh()}
   function welcome(){if(lesson){panel.hidden=false;return}lesson=false;phase='welcome';show('Pronti a partire?','Impara con due gare, oppure scegli subito la tua gara.','<div class="actions"><button class="action" data-do="first">INIZIA LA SCUOLA</button><button class="action secondary" data-do="free">GARA LIBERA</button></div>')}
   function first(){
-    try{window.LegoRace.start({track:'Cameretta',laps:1,vehicle:'monoposto',players:2,singleModel:true,draft:false})}catch(_){show('Un momento','Attendi la fine della mossa e riprova.','<button class="action" data-do="first">RIPROVA</button>');return}
-    lesson=true;stage=0;phase='intro';show('La plancia','Benzina e gomme indicano le risorse disponibili.','<button class="action" data-do="intro-gears">CONTINUA</button>');refresh();
+    lesson=true;document.body?.classList.add('guided-school');
+    try{window.LegoRace.start({track:'Cameretta',laps:1,vehicle:'monoposto',players:2,singleModel:true,draft:false})}catch(_){lesson=false;document.body?.classList.remove('guided-school');show('Un momento','Attendi la fine della mossa e riprova.','<button class="action" data-do="first">RIPROVA</button>');return}
+    lesson=true;stage=0;beginExercise();
   }
-  function beginExercise(){selected=false;aimed=false;phase='gear';const e=exercises[stage];show(e.title,e.text,'<p class="hint">Tocca la 1ª marcia nei comandi.</p>');view('#gears button:first-child');refresh()}
-  function aimPrompt(){const e=exercises[stage];phase='aim';show(stage===0?'Scegli la traiettoria':e.title,stage===0?'Tocca o trascina la freccia nella zona gialla. La distanza decide quanto avanzi; spostandola lateralmente scegli quanto sterzare. Segui il gesto mostrato.':e.text,'<p class="hint">Segui il gesto mostrato sulla pista.</p>');view('canvas',true);refresh()}
-  function isValid(plan){if(!plan)return false;const e=exercises[stage];return Math.abs(plan.distance-e.distance)<.12&&Math.abs(plan.offset-e.offset)<.035&&(stage!==0||!plan.tireCost&&!plan.fuelCost)&&(stage!==1||plan.tireCost>0&&!plan.fuelCost)&&(stage!==2||plan.fuelCost>0&&!plan.tireCost)&&(stage!==3||plan.tireCost>0&&!plan.fuelCost)}
+  function beginExercise(){selected=false;aimed=false;phase='gear';if(stage===0)show('Tocca la prima marcia','La Ferrari ha 6 marce. Con le marce alte vai più lontano, ma curvi meno.');else show('Tocca la prima marcia','Prepara la prossima mossa con la prima marcia.');view('#gears button:first-child');refresh()}
+  function aimPrompt(){const e=exercises[stage];phase='aim';show(stage===0?'Scegli la traiettoria':e.title,stage===0?'Trascina la freccia nell’arco gratuito giallo. La distanza indica quanto avanzi e lo spostamento laterale quanto sterzi.':e.text, '');view('canvas',true);refresh()}
+  function isValid(plan){if(!plan)return false;if(stage===0)return !plan.fuelCost&&!plan.tireCost;const e=exercises[stage];return Math.abs(plan.distance-e.distance)<.12&&Math.abs(plan.offset-e.offset)<.035&&(stage!==0||!plan.tireCost&&!plan.fuelCost)&&(stage!==1||plan.tireCost>0&&!plan.fuelCost)&&(stage!==2||plan.fuelCost>0&&!plan.tireCost)&&(stage!==3||plan.tireCost>0&&!plan.fuelCost)}
   window.Lesson={
     startLesson:n=>{if(n===1)first();else if(n===2)second();else if(n===3){
       window.LegoRace.start({track:'Volo',laps:1,vehicle:'monoposto',players:2});
@@ -53,7 +54,8 @@
   function guard(e){
     if(!lesson||!['intro','gear','lock','aim','move','vehicle','flight','done','moving'].includes(phase))return;
     const t=e.target;
-    if(t.closest?.('#tutorial'))return;
+    if(e.type==='keydown'||e.type==='keyup'||e.type==='wheel'){e.preventDefault();e.stopImmediatePropagation();return}
+    if(t.closest?.('#tutorialClose')&&e.type==='click')return;
     if(phase==='gear'&&t.closest?.('#gears button:first-child'))return;
     if(phase==='lock'&&t.closest?.('#go'))return;
     if(phase==='move'&&t.closest?.('#go, canvas'))return;
@@ -61,6 +63,6 @@
     if(phase==='vehicle'&&t.closest?.('#vehicle'))return;
     e.preventDefault();e.stopImmediatePropagation();
   }
-  for(const type of ['pointerdown','click','keydown','wheel','change'])document.addEventListener(type,guard,{capture:true,passive:false});
+  for(const type of ['pointerdown','pointermove','pointerup','pointercancel','touchstart','touchmove','touchend','touchcancel','click','keydown','keyup','wheel','change','input'])document.addEventListener(type,guard,{capture:true,passive:false});
   let dismissed=false;try{dismissed=localStorage.getItem(preference)==='1'}catch(_){}
 })();

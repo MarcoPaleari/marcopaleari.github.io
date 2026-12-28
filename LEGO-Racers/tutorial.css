@@ -5,3 +5,32 @@
 @media(max-height:520px){#tutorial{width:min(440px,85vw);padding:12px 16px;font-size:14px}#tutorial h2{font-size:20px;margin-bottom:6px}#tutorial .tutorial-art svg{max-height:105px}#tutorial p{margin:6px 0}#tutorial.tutorial-guiding{width:min(290px,42vw);max-height:75dvh;padding:9px 12px;font-size:13px}#tutorial.tutorial-guiding h2{font-size:17px}#tutorial.tutorial-guiding .tutorial-art svg{max-height:65px}#tutorial.tutorial-guiding .hint{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.tutorial-ring,.tutorial-pointer,.tutorial-hand{animation:none}}
 #tutorial{background:linear-gradient(155deg,#292a2c,#111719 75%);border-color:#d6ad54;box-shadow:0 10px 0 #59401a,0 20px 55px #090d0fbb}#tutorial h2{color:#fff7e2}#tutorial.tutorial-guiding{width:min(330px,76vw);font-size:16px}#tutorial.tutorial-guiding h2{font-size:21px}.lesson-demo-arrow{stroke-dasharray:10 6;animation:lesson-flow .65s linear infinite}@keyframes lesson-flow{to{stroke-dashoffset:-32}}@media(prefers-reduced-motion:reduce){.lesson-demo-arrow{animation:none}}
+/* Guided controls use the live dashboard and the track's own aiming overlay. */
+#tutorial.tutorial-guiding{
+ width:min(390px,78vw);padding:16px 19px 17px;
+ border:2px solid #d5ab50;border-left:5px solid #efbf55;border-radius:10px 19px 10px 19px;
+ background:linear-gradient(125deg,#302b21 0%,#181b1c 45%,#101417 100%);
+ box-shadow:0 4px 0 #75501b,0 9px 24px #111a20aa;
+}
+#tutorial.tutorial-guiding h2{font:900 clamp(21px,3vw,34px)/1.08 Arial,sans-serif;letter-spacing:-.035em;color:#fff4d8;margin:3px 0 8px}
+#tutorial.tutorial-guiding .eyebrow{font-size:11px;letter-spacing:.18em;color:#edc167}
+#tutorial.tutorial-guiding p{color:#fff3d8;line-height:1.35;margin:5px 0 0}
+#tutorial.tutorial-guiding #tutorialClose{display:none}
+#tutorialGuide .tutorial-pointer{color:#ffe49a;text-shadow:0 2px 0 #684309,0 0 10px #e6a62b;pointer-events:none}
+#tutorialGuide .tutorial-ring{border-radius:11px}
+@media(max-height:520px){#tutorial.tutorial-guiding{width:min(330px,44vw);padding:8px 12px;font-size:13px}#tutorial.tutorial-guiding h2{font-size:19px}}
+@media(max-width:480px) and (orientation:portrait){#tutorial.tutorial-guiding{width:min(360px,92vw);padding:12px 15px}}
+.guided-school header,.guided-school #tools,.guided-school #reset,.guided-school nav,.guided-school #tip{visibility:hidden!important;pointer-events:none!important}
+.guided-school #tutorial.tutorial-guiding{
+ position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+ width:min(440px,calc(100vw - 24px));max-height:34dvh;padding:14px 18px 15px;
+}
+.guided-school #tutorial.tutorial-guiding h2{font-size:clamp(22px,6vw,32px)}
+.guided-school #tutorial.tutorial-guiding p{font-size:16px;font-weight:600;line-height:1.35}
+.guided-school #tutorialGuide .tutorial-ring{box-shadow:0 0 0 3px #8d5a07,0 0 14px 3px #ffd75c80}
+@media(max-height:520px){.guided-school #tutorial.tutorial-guiding{max-height:30dvh;padding:7px 12px}.guided-school #tutorial.tutorial-guiding h2{font-size:19px;margin:2px 0}.guided-school #tutorial.tutorial-guiding p{font-size:13px;margin:2px 0}}
+.guided-school button:focus,.guided-school button:focus-visible{outline:none!important}
+#tutorialGuide .tutorial-ghost{position:absolute;width:25px;height:25px;transform:translate(-50%,-50%);border:2px dashed #fff2aa;border-radius:50%;background:#ffcf4630;box-shadow:0 0 0 3px #3e2d17aa}
+#tutorialGuide .tutorial-pointer.tutorial-gesture{animation:tutorial-travel 2s ease-in-out infinite;transform:translateX(-50%) rotate(90deg)}
+@keyframes tutorial-travel{0%,12%{transform:translate(-50%,0) rotate(90deg)}65%,85%{transform:translate(calc(-50% + var(--dx)),var(--dy)) rotate(90deg)}100%{transform:translate(-50%,0) rotate(90deg)}}
+@media(prefers-reduced-motion:reduce){#tutorialGuide .tutorial-pointer.tutorial-gesture{animation:none}}

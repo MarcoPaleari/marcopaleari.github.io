@@ -23,7 +23,7 @@ const lapPicker=$('#laps'),playersPicker=$('#players'),photoPanel=$('#photo');
 let singleModel=false;
 const aiLevel=$('#aiLevel');
 if(aiLevel)aiLevel.onchange=()=>restart();
-const trackTop=()=>(photoPanel.hidden?$('header'):photoPanel).getBoundingClientRect().bottom+12;
+const trackTop=()=>document.body.classList.contains('guided-school')?Math.max(58,$('#tutorial').getBoundingClientRect().bottom+12):(photoPanel.hidden?$('header'):photoPanel).getBoundingClientRect().bottom+12;
 const gateCount=()=>circuit.gates.length-1;
 function checkpointLabel(i){
  const g=circuit.gates[i];
@@ -136,7 +136,7 @@ function fit(){
  const right=w-66;
  heading=state.a+viewAngle;
  let left=-.62,rightmost=.62,up=-.55,down=.55;
- if(state.gear===0){
+ if(state.gear===0&&!document.body.classList.contains('guided-school')){
    left=-1.52;up=-1.12;down=1.12;
  }
  const include=([x,y],pad=0)=>{
@@ -165,7 +165,8 @@ function fit(){
    const course=Race.resolve(Drive.plan(state,gear,l.max,0),circuit,next,{lap:grid.cars[0].lap,laps:grid.laps});
    for(let i=0;i<=12;i++)include(pointPosition(course.at(i/12)),.45);
  }
- const startFrame=state.gear===0&&(room3D?.startFrameForTrack?.(circuit)??room3D?.startFrame);
+ const guidedSchool=document.body.classList.contains('guided-school');
+ const startFrame=!guidedSchool&&state.gear===0&&(room3D?.startFrameForTrack?.(circuit)??room3D?.startFrame);
  if(startFrame){
    const available=w-(startFrame.reserve??66);
    autoScale=Math.max(startFrame.minScale??20,Math.min(available/startFrame.width,(bottom-top)/startFrame.depth));
@@ -530,7 +531,6 @@ function releaseLimit(){
 }
 function aim(point){
  const guided=window.Lesson?.target?.();
- if(guided){const target=targetPoint(guided.distance,guided.offset);if(Math.hypot(point[0]-target[0],point[1]-target[1])<=20)point=target}
  latest=point;
  let [d,a]=polar(point);const f=freeLimits(),lessonStage=window.Lesson?.aimStage?.();
  if(lessonStage!==null&&lessonStage!==undefined){
@@ -584,16 +584,17 @@ canvas.onpointerdown=e=>{
  const near=arrow?Math.hypot(point[0]-arrow[0],point[1]-arrow[1])<18:
    Math.hypot(d*Math.cos(a)-plan.distance*Math.cos(plan.offset),d*Math.sin(a)-plan.distance*Math.sin(plan.offset))*scale<24;
  const inside=d>=l.low&&d<=l.high&&Math.abs(a)<=l.wide;
+ if(window.Lesson?.guided()&&!near){clearGesture();return}
  action=e.button===0&&(near||inside)&&(!window.Lesson?.active()||!['intro','gear','lock','moving','vehicle','done'].includes(window.Lesson.phase()))?'aim':'pan';
  if(window.Lesson?.guided()&&action!=='aim'){clearGesture();return}
- if(action==='aim'&&(!near||(circuit.surfaces&&inside)))aim(point);
+ if(action==='aim'&&!window.Lesson?.guided()&&(!near||(circuit.surfaces&&inside)))aim(point);
 };
 canvas.onpointermove=e=>{
  const last=pointers.get(e.pointerId);if(!last||playing)return;
  const point=[e.clientX,e.clientY],before=pointers.size>=2?pinch():null;
  pointers.set(e.pointerId,point);
  if(before){const after=pinch();zoom(after.dist/before.dist,before.mid,after.mid)}
- else if(action==='aim'){aim(point)}
+ else if(action==='aim'){if(!window.Lesson?.guided()||Math.hypot(point[0]-last[0],point[1]-last[1])>0)aim(point)}
  else if(!window.Lesson?.guided()&&!window.Lesson?.blocksCanvas()){origin=origin.map((v,i)=>v+point[i]-last[i]);remember();render()}
 };
 canvas.oncontextmenu=e=>e.preventDefault();
@@ -876,7 +877,7 @@ function playReplay(id){
  clearGesture();replayMode={record,saved,index:0,paused:false,start:0,token:0};circuit=tracks[record.track];picker.value=String(record.track);window.TrackPicker?.sync();picker.disabled=true;lapPicker.disabled=true;vehiclePicker.disabled=true;$('#go').disabled=true;$('#reset').disabled=true;photo=null;photoPanel.hidden=true;finished=false;$('#result').hidden=true;applyReplayFrame(record.frames[0]);replayChanged();requestAnimationFrame(now=>replayTick(now,0));
 }
 function importReplay(record){if(!ReplayStore.validate(record)||tracks[record.track]?.name!==record.trackName||!Vehicles[record.vehicle])throw Error('Replay incompatibile con questa pista');return ReplayStore.import(record)}
-window.LegoRace={refresh(){update();render()},enableDraft(){grid.draftEnabled=true;if(!locked&&!playing){Grid.prepare(grid);state=grid.cars[0].state;select(gear)}},tutorialTarget(){const [x,y]=targetPoint(plan.distance,plan.offset);const t=window.Lesson?.target?.();const [tx,ty]=t?targetPoint(t.distance,t.offset):[x,y];return {x,y,dx:tx-x,dy:ty-y}},start({track,laps=1,vehicle='monoposto',players=3,singleModel:oneModel=false,draft=true}){
+window.LegoRace={refresh(){if(document.body.classList.contains('guided-school')&&!playing){manual=false;fit()}update();render()},enableDraft(){grid.draftEnabled=true;if(!locked&&!playing){Grid.prepare(grid);state=grid.cars[0].state;select(gear)}},tutorialTarget(){const [x,y]=targetPoint(plan.distance,plan.offset);const t=window.Lesson?.target?.();const [tx,ty]=t?targetPoint(window.Lesson?.aimStage?.()===0?1.65:t.distance,window.Lesson?.aimStage?.()===0?.18:t.offset):[x,y];return {x,y,dx:tx-x,dy:ty-y}},start({track,laps=1,vehicle='monoposto',players=3,singleModel:oneModel=false,draft=true}){
  const selected=tracks.find(t=>t.name===track);
  if(!selected||!Vehicles[vehicle]||!Number.isInteger(laps)||laps<1||laps>20||!Number.isInteger(players)||players<2||players>6)throw Error('Configurazione gara non valida');
  if(playing||replayMode)throw Error('Gara non configurabile durante una mossa o un replay');
