@@ -12,10 +12,10 @@
   }
   let phase='welcome', lesson=false, stage=0, selected=false, aimed=false, opened=false, flightGuide=false;
   const exercises=[
-    {distance:2.14,offset:-.4,title:'Parti in prima',text:'In 1ª avanza verso l’esterno della curva. Trascina la freccia quasi al limite giallo, leggermente a sinistra.'},
-    {distance:2.10,offset:.925,title:'Sterza più stretto',text:'Resta in 1ª. Porta la freccia appena oltre il limite laterale destro e tieni premuto. La sterzata stretta consuma gomme.'},
-    {distance:2.76,offset:-.25,title:'Usa il turbo',text:'In 1ª allunga oltre il bordo esterno e correggi leggermente a sinistra. Tieni premuto per usare benzina.'},
-    {distance:.88,offset:.12,title:'Frena',text:'In 1ª accorcia la traiettoria appena oltre il limite interno. Tieni premuto per frenare e consumare gomme.'}
+    {gear:1,distance:1.75,offset:.12,title:'Parti in prima',text:'Scegli una traiettoria breve verso la curva.'},
+    {gear:2,distance:2.65,offset:.12,title:'Passa in seconda',text:'Aumenta la distanza e accompagna la curva.'},
+    {gear:3,distance:3.55,offset:-.35,title:'Passa in terza',text:'Allunga la traiettoria sul tratto davanti a te.'},
+    {gear:2,distance:1.65,offset:0,title:'Frena in seconda',text:'Riduci la distanza sotto il minimo della seconda e tieni premuto brevemente per frenare.'}
   ];
   function show(title,body,options=''){content.innerHTML=`<span class="eyebrow">Scuola di guida ${lesson&&['gear','lock','aim','move','moving'].includes(phase)?' · '+String(stage+1).padStart(2,'0')+' / 04':''}</span><h2>${title}</h2><p>${body}</p>${options}`;panel.hidden=false}
   function view(target,gesture=false){window.TutorialView?.show({target,gesture})}
@@ -28,18 +28,21 @@
     try{window.LegoRace.start({track:'Cameretta',laps:1,vehicle:'monoposto',players:1,singleModel:true,draft:false,solo:true})}catch(_){lesson=false;document.body?.classList.remove('guided-school');show('Un momento','Attendi la fine della mossa e riprova.','<button class="action" data-do="first">RIPROVA</button>');return}
     lesson=true;stage=0;beginExercise();
   }
-  function beginExercise(){selected=false;aimed=false;phase='gear';if(stage===0)show('Tocca la prima marcia','La Ferrari ha 6 marce. Con le marce alte vai più lontano, ma curvi meno.');else show('Tocca la prima marcia','Prepara la prossima mossa con la prima marcia.');view('#gears button:first-child');refresh()}
-  function aimPrompt(){const e=exercises[stage];phase='aim';show(stage===0?'Scegli la traiettoria':e.title,e.text, '');view('canvas',true);refresh()}
-  function isValid(plan){if(!plan)return false;const e=exercises[stage];return Math.abs(plan.distance-e.distance)<.14&&Math.abs(plan.offset-e.offset)<.05&&(stage!==0||!plan.fuelCost&&!plan.tireCost)&&(stage!==1||plan.tireCost>0&&!plan.fuelCost)&&(stage!==2||plan.fuelCost>0&&!plan.tireCost)&&(stage!==3||plan.tireCost>0&&!plan.fuelCost)}
+  function beginExercise(){selected=false;aimed=false;phase='gear';const g=exercises[stage].gear;show('Tocca la '+g+'� marcia','Prepara la prossima mossa con la '+g+'� marcia.');view('#gears button:nth-child('+g+')');refresh()}
+  function aimPrompt(){const e=exercises[stage];phase='aim';show(stage===1?'Imposta la curva':e.title,e.text+' Trascina verso il bersaglio.');view('canvas',true);refresh()}
+  function isValid(plan){if(!plan)return false;const e=exercises[stage];return Math.abs(plan.distance-e.distance)<.19&&Math.abs(plan.offset-e.offset)<.10&&(stage!==3||plan.tireCost>0)}
+  function flight(){
+    restoreVehicle();document.body.classList.remove('guided-school','vehicle-selection');
+    lesson=false;window.LegoRace.start({track:'Volo',laps:1,vehicle:'monoposto',players:2});
+    lesson=true;phase='flight';flightGuide=true;
+    show('Verso il salto','Prima del bordo trascina la freccia verso la zona di atterraggio, puntando oltre il bordo. Avvicinati con una marcia adeguata. Durante il volo la macchina prosegue nella direzione scelta.','<button class="action" data-do="flight-start">INIZIA</button>');refresh();
+  }
   window.Lesson={
-    startLesson:n=>{if(n===1)first();else if(n===2)second();else if(n===3){
-      window.LegoRace.start({track:'Volo',laps:1,vehicle:'monoposto',players:2});
-      lesson=true;phase='flight';flightGuide=true;
-      show('Verso il salto','Prima del bordo trascina la freccia verso la zona di atterraggio, puntando oltre il bordo. Avvicinati con una marcia adeguata. Durante il volo la macchina prosegue nella direzione scelta.','<button class="action" data-do="flight-start">INIZIA</button>');refresh();
-    }}, openFree:close,
+    startLesson:n=>{if(n===1)first();else if(n===2)second();else if(n===3)flight();
+}, openFree:close,
     blocksCanvas:()=>lesson&&['intro','gear','lock','vehicle','done','flight'].includes(phase),
     guided:()=>lesson&&['aim','move'].includes(phase),
-    allowsGear:g=>!lesson||(['gear','lock'].includes(phase)?g===1:!['intro','aim','move','moving','vehicle','done'].includes(phase)),
+    allowsGear:g=>!lesson||(['gear','lock'].includes(phase)?g===exercises[stage].gear:!['intro','aim','move','moving','vehicle','done'].includes(phase)),
     allowsGo:({locked,plan})=>!lesson||!['intro','gear','lock','aim','move','vehicle','done'].includes(phase)||(phase==='lock'&&!locked&&selected)||(phase==='move'&&locked&&aimed&&isValid(plan)),
     target:()=>lesson&&['aim','move'].includes(phase)?exercises[stage]:null,
     aimStage:()=>lesson&&['aim','move'].includes(phase)?stage:null,
@@ -49,23 +52,24 @@
   function second(){const level=document.querySelector('#aiLevel');if(level)level.value='normal';try{window.LegoRace.start({track:'Perimetro',laps:1,vehicle:'monoposto',players:3})}catch(_){show('Un momento','Attendi la fine della mossa e riprova.','<button class="action" data-do="second">RIPROVA</button>');return}lesson=true;document.body.classList.add('guided-school','vehicle-selection');phase='vehicle';opened=false;showVehicle();refresh()}
   document.querySelector('#tutorialClose').addEventListener('click',close);
   document.querySelector('#tutorialOpen').addEventListener('click',welcome);
-  content.addEventListener('click',e=>{const action=e.target.closest('[data-do]')?.dataset.do;if(action==='intro-gears'){show('Le sei marce','La F1 ha sei marce. Alla partenza scegli la prima.','<button class="action" data-do="begin">CONTINUA</button>')}if(action==='intro-aim'){show('Scegli la traiettoria','Dopo la conferma della marcia, usa la freccia per scegliere la traiettoria.','<button class="action" data-do="begin">CONTINUA</button>')}if(action==='flight-start'){phase='race';panel.hidden=true;window.TutorialView?.clear();refresh()}if(action==='begin')beginExercise();if(action==='first')first();if(action==='free')close();if(action==='second')second();if(action==='hide'){panel.hidden=true;window.TutorialView?.clear()}if(action==='flight'){flightGuide=true;show('Verso il salto','Prima del bordo trascina la freccia verso la zona di atterraggio, puntando oltre il bordo. La velocità e la distanza scelte determinano la traiettoria: avvicinati e prova una marcia adeguata.','<button class="action" data-do="hide">HO CAPITO</button>')}});
-  window.addEventListener('lego-race-gear',e=>{if(!lesson||phase!=='gear'||e.detail.gear!==1)return;selected=true;phase='lock';show(exercises[stage].title,'Hai scelto la 1ª. Ora premi il pulsante giallo per confermarla.');view('#go');refresh()});
+  content.addEventListener('click',e=>{const action=e.target.closest('[data-do]')?.dataset.do;if(action==='intro-gears'){show('Le sei marce','La F1 ha sei marce. Alla partenza scegli la prima.','<button class="action" data-do="begin">CONTINUA</button>')}if(action==='intro-aim'){show('Scegli la traiettoria','Dopo la conferma della marcia, usa la freccia per scegliere la traiettoria.','<button class="action" data-do="begin">CONTINUA</button>')}if(action==='flight-start'){lesson=false;phase='race';panel.hidden=true;window.TutorialView?.clear();refresh()}if(action==='begin')beginExercise();if(action==='flight-lesson')flight();if(action==='first')first();if(action==='free')close();if(action==='second')second();if(action==='hide'){panel.hidden=true;window.TutorialView?.clear()}if(action==='flight'){flightGuide=true;show('Verso il salto','Prima del bordo trascina la freccia verso la zona di atterraggio, puntando oltre il bordo. La velocità e la distanza scelte determinano la traiettoria: avvicinati e prova una marcia adeguata.','<button class="action" data-do="hide">HO CAPITO</button>')}});
+  window.addEventListener('lego-race-gear',e=>{if(!lesson||phase!=='gear'||e.detail.gear!==exercises[stage].gear)return;selected=true;phase='lock';show(exercises[stage].title,'Hai scelto la 1ª. Ora premi il pulsante giallo per confermarla.');view('#go');refresh()});
   window.addEventListener('lego-race-lock',()=>{if(lesson&&phase==='lock')aimPrompt()});
-  window.addEventListener('lego-race-aim',e=>{if(!lesson||!['aim','move'].includes(phase))return;aimed=isValid(e.detail);if(aimed){phase='move';const cost=stage===1||stage===3?' Guarda la diminuzione indicata sul quadrante GOMME.':stage===2?' Guarda la diminuzione indicata sul quadrante BENZINA.':'';show('Traiettoria pronta','Hai scelto la traiettoria richiesta.'+cost+' Ora premi MUOVI.');view('#go')}else if(phase==='move'){phase='aim';aimPrompt()}refresh()});
+  window.addEventListener('lego-race-aim',e=>{if(!lesson||!['aim','move'].includes(phase))return;aimed=isValid(e.detail);if(aimed){phase='move';const cost=stage===3?' Guarda la diminuzione indicata sul quadrante GOMME.':'';show('Traiettoria pronta','Hai scelto la traiettoria richiesta.'+cost+' Ora premi MUOVI.');view('#go')}else if(phase==='move'){phase='aim';aimPrompt()}refresh()});
   window.addEventListener('lego-race-move',e=>{if(flightGuide&&e.detail?.flightStart!=null){show('In volo','La direzione è quella scelta prima del bordo. Durante il volo la macchina prosegue; dopo l’atterraggio lascia spazio all’assestamento e usa la traiettoria disponibile per riprendere il controllo.','<button class="action" data-do="hide">HO CAPITO</button>');flightGuide=false}if(lesson&&phase==='move'){phase='moving';window.TutorialView?.clear();panel.hidden=true}});
-  window.addEventListener('lego-race-turn',e=>{if(!lesson||phase!=='moving')return;if(stage<3){stage++;beginExercise()}else{phase='race';show('Continua la gara','Hai provato sterzo, frenata e turbo. Ora guida fino al traguardo: puoi scegliere liberamente le marce e le traiettorie.','<button class="action" data-do="hide">HO CAPITO</button>');refresh()}});
+  window.addEventListener('lego-race-turn',e=>{if(!lesson||phase!=='moving')return;if(stage<3){stage++;beginExercise()}else{phase='race';show('Continua la gara','Hai provato il cambio e la frenata. Per stringere una curva, trascina oltre il limite laterale giallo e tieni premuto brevemente. Consumi gomme. Ora guida fino al traguardo.','<button class="action" data-do="hide">HO CAPITO</button>');refresh()}});
   window.addEventListener('lego-race-vehicle-open',()=>{if(lesson&&phase==='vehicle')opened=true});
   window.addEventListener('lego-race-vehicle',e=>{if(!lesson||phase!=='vehicle'||e.detail.vehicle!=='t1')return;restoreVehicle();document.body.classList.remove('vehicle-selection','guided-school');phase='second';show('Segui la scia','Dietro un’altra auto, nella sua scia, ottieni fino a mezza lunghezza in più senza spendere benzina. La zona della scia appare dietro il veicolo davanti. Ora completa la gara.','<button class="action" data-do="hide">HO CAPITO</button>');window.TutorialView?.clear();refresh()});
-  window.addEventListener('lego-race-finished',e=>{if(!lesson)return;if(e.detail.track==='Cameretta'&&phase==='race')secondChoice();else if(e.detail.track==='Perimetro'&&phase==='second'){phase='done';show('Scuola completata!','Ora puoi scegliere la prossima gara.','<button class="action" data-do="free">GARA LIBERA</button>')}});
+  window.addEventListener('lego-race-finished',e=>{if(!lesson)return;if(e.detail.track==='Cameretta'&&phase==='race')secondChoice();else if(e.detail.track==='Perimetro'&&phase==='second'){phase='done';show('Scuola completata!','Ora puoi scegliere la prossima gara.','<div class="actions"><button class="action" data-do="flight-lesson">TUTORIAL VOLO</button><button class="action secondary" data-do="free">GARA LIBERA</button></div>')}});
   document.querySelector('#track').addEventListener('change',e=>{if(!lesson&&e.target.selectedOptions[0]?.textContent==='Volo'){show('Prova il salto','Vuoi una breve guida al salto di Volo?','<div class="actions"><button class="action" data-do="flight">GUIDAMI</button><button class="action secondary" data-do="free">GIOCA</button></div>')}});
   // During guided steps only the requested control and the explicit exit can receive input.
   function guard(e){
     if(!lesson||!['intro','gear','lock','aim','move','vehicle','flight','done','moving'].includes(phase))return;
     const t=e.target;
     if(e.type==='keydown'||e.type==='keyup'||e.type==='wheel'){e.preventDefault();e.stopImmediatePropagation();return}
+    if(['flight','done'].includes(phase)&&t.closest?.('#tutorialContent [data-do]'))return;
     if(t.closest?.('#tutorialClose')&&e.type==='click')return;
-    if(phase==='gear'&&t.closest?.('#gears button:first-child'))return;
+    if(phase==='gear'&&t.closest?.('#gears button:nth-child('+exercises[stage].gear+')'))return;
     if(phase==='lock'&&t.closest?.('#go'))return;
     if(phase==='move'&&t.closest?.('#go, canvas'))return;
     if(phase==='aim'&&t.closest?.('canvas'))return;
