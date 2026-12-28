@@ -24,7 +24,7 @@ const Grid=(()=>{
    const cars=Array.from({length:count},(_,id)=>{
      const staggered=count>=4;
      const lane=staggered?(id%2?1:-1):[0,1,-1][id];
-     const vehicle=vehicleKey===undefined||singleModel||id!==1?selected:rival;
+     const vehicle=singleModel||id%2===0?selected:rival;
      const x=staggered?-Math.floor(id/2)*1.25:0;
      const y=staggered?lane*.6:lane*laneSpacing;
      return {id,lane,state:R.ground({...D.initial(vehicle),x,y},circuit),lap:1,next:0,finish:null};
@@ -41,7 +41,7 @@ const Grid=(()=>{
    const end=line.at(-1),continuation=laps>1
      ?line.concat(line.slice(1).map(node=>({...node,length:end.length+dist(end,line[1])+node.length-line[1].length})))
      :line;
-   return {cars,circuit,line,continuation,road,laps,guideGates};
+   return {cars,circuit,line,continuation,road,laps,guideGates,draftEnabled:true};
  }
  // Restrict projection to the current gate interval, including at the crossroads.
  function locate(line,p,next){
@@ -91,13 +91,21 @@ const Grid=(()=>{
    for(const car of grid.cars){
      if(car.finish!==null)continue;
      const state=car.state;
-     car.tow=state.flight?undefined:grid.cars.find(other=>{
+     car.tow=state.flight||grid.draftEnabled===false?undefined:grid.cars.find(other=>{
        if(other===car||other.finish!==null||other.state.flight)return false;
-       const p=state;
-       const q=other.state,dx=q.x-p.x,dy=q.y-p.y;
-       if(Math.abs((p.z??0)-(q.z??0))>.4)return false;
-       const forward=dx*Math.cos(p.a)+dy*Math.sin(p.a);
-       return forward>1&&forward<=3&&Math.abs(dy*Math.cos(p.a)-dx*Math.sin(p.a))<.5&&Math.cos(p.a-q.a)>.94;
+       const q=other.state;
+       if(Math.abs((state.z??0)-(q.z??0))>.4||Math.cos(state.a-q.a)<=.8)return false;
+       // Intersect the car footprint with the widening wake behind the leader.
+       const c=Math.cos(q.a),s=Math.sin(q.a),dx=state.x-q.x,dy=state.y-q.y;
+       const along=dx*c+dy*s,side=-dx*s+dy*c;
+       for(const t of [-.45,0,.45]){
+         const x=along+t*Math.cos(state.a-q.a),y=side+t*Math.sin(state.a-q.a);
+         if(x>=-3.26&&x<=-.29){
+           const width=.4+.25*Math.max(0,Math.min(1,(-x-.55)/2.45));
+           if(Math.abs(y)<=width+.26)return true;
+         }
+       }
+       return false;
      })?.id;
      state.draft=car.tow!==undefined;
      if(!car.id)continue;

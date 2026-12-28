@@ -7,7 +7,7 @@ const LapAI=(()=>{
  const turn=Math.PI*2;
  const wrap=a=>a-turn*Math.round(a/turn);
  const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
- const width=14,depth=4;
+ const width=14;
  const drivers=typeof module==='undefined'?RoomDrivers:require('./drivers');
 
  function road(line){
@@ -161,7 +161,9 @@ const LapAI=(()=>{
      const steeringCost=cleanliness.smoothness*change+cleanliness.corrections*reversal;
      const elevated=circuit.surfaces&&!end.flight&&W.height(end,circuit.props,circuit.surfaces)>0;
      const paceCost=elevated?1.6*Math.max(0,end.gear-2):0;
-     const cost=lineCost+steeringCost+paceCost+.018*plan.fuelCost+.023*plan.tireCost;
+     const resourceWeight=grid.aiLevel==='easy'?1:.018;
+     const tireWeight=grid.aiLevel==='easy'?1:.023;
+     const cost=lineCost+steeringCost+paceCost+resourceWeight*plan.fuelCost+tireWeight*plan.tireCost;
      const total=node.total+.32*gain-cost;
      const score=(result.lap-1)*lapScore+(result.finished
        ?1000-(node.level+result.time)*20+total*.1
@@ -198,6 +200,7 @@ const LapAI=(()=>{
        const lateral=dy*Math.cos(state.a)-dx*Math.sin(state.a);
        return q.gear===1&&forward>0&&forward<1.8&&Math.abs(lateral)<.8&&Math.cos(q.a-state.a)>.72;
      }):undefined;
+   const depth=grid.aiLevel==='easy'?3:4;
    const node={state,lap,next,s,total:0,level:0,previousOffset:car.lastOffset??0,blockedBy};
    const roots=choices(grid,node,style,car.lane,gear,others,near);
    let beam=shortlist(roots),last=beam;

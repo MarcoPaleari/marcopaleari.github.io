@@ -69,7 +69,7 @@ const Perimetro=(()=>{
    gates:[...gates,base.gates.at(-1)],
    props:[
      ...obstacles,
-     ...base.props.filter(({type})=>!landmarks.some(([landmark])=>type===landmark))
+     ...base.props.filter(({type})=>type!=='bridge'&&!landmarks.some(([landmark])=>type===landmark))
    ]
  };
 })();
