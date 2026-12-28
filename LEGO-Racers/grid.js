@@ -5,7 +5,8 @@ const Grid=(()=>{
  const rad=Math.PI/180,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
  const laneSpacing=.94;
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
- function start(circuit,laps=1,vehicleKey){
+ function start(circuit,laps=1,vehicleKey,count=3,singleModel=false){
+   if(!Number.isInteger(count)||count<2||count>6)throw new RangeError('Grid size must be between 2 and 6');
    let length=0,next=0;
    const line=[];
    for(const [x,y,degrees,g] of circuit.lineAI){
@@ -20,9 +21,13 @@ const Grid=(()=>{
    }
    const selected=D.initial(vehicleKey??'monoposto').vehicle;
    const rival=selected==='t1'?'monoposto':'t1';
-   const cars=[0,1,-1].map((lane,id)=>{
-     const vehicle=vehicleKey===undefined||id!==1?selected:rival;
-     return {id,lane,state:R.ground({...D.initial(vehicle),y:lane*laneSpacing},circuit),lap:1,next:0,finish:null};
+   const cars=Array.from({length:count},(_,id)=>{
+     const staggered=count>=4;
+     const lane=staggered?(id%2?1:-1):[0,1,-1][id];
+     const vehicle=vehicleKey===undefined||singleModel||id!==1?selected:rival;
+     const x=staggered?-Math.floor(id/2)*1.25:0;
+     const y=staggered?lane*.6:lane*laneSpacing;
+     return {id,lane,state:R.ground({...D.initial(vehicle),x,y},circuit),lap:1,next:0,finish:null};
    });
    const guideGates=circuit.guideGates;
    let guideNext=0;
@@ -158,7 +163,8 @@ const Grid=(()=>{
  function steer(grid,car,others,gear){
    if(!grid.guideGates)return L.steer(grid,car,others,contact,near,gear);
    const guide={...grid,circuit:{...grid.circuit,gates:grid.guideGates}};
-   const path=L.steer(guide,{...car,next:car.guideNext??0},others,contact,near,gear);
+   const next=Math.min(car.guideNext??0,grid.guideGates.length-1);
+   const path=L.steer(guide,{...car,next},others,contact,near,gear);
    if(!path)return;
    const actual=R.resolve(D.plan(car.state,path.gear,path.distance,path.offset),grid.circuit,car.next,{lap:car.lap,laps:grid.laps});
    if(!actual.hit&&!actual.missedCurb&&others.every(other=>contact(actual,other)===Infinity))return actual;
@@ -429,3 +435,4 @@ const Grid=(()=>{
  return {start,prepare,commit,step,settle,settleAll,choose,waiting,rank,near,separate,push,predictCollision,stop};
 })();
 if(typeof module!=='undefined')module.exports=Grid;
+

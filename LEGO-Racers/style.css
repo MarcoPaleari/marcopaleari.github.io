@@ -124,3 +124,5 @@ button[aria-pressed=true],#go{background-color:#ffbf26}
 #replayNotice{position:absolute;top:calc(max(14px,env(safe-area-inset-top)) + 58px);right:3%;padding:8px 10px;border:1px solid #ffc795;border-radius:10px;background:#191c22;color:#ffc795;font-size:12px}
 #replayNotice[hidden]{display:none}
 @media(max-width:630px){#replayNotice{top:calc(max(14px,env(safe-area-inset-top)) + 84px)}}
+#players{font:inherit;background:#23252a;color:#fff4d2;border:0;min-height:32px;cursor:pointer}
+@media(max-width:630px){header{grid-template-columns:minmax(0,1fr) auto auto}#track{grid-column:1/-1}#vehicle{grid-column:1}#players{grid-row:2;grid-column:2;min-height:27px;font-size:11px}#laps{grid-column:3}#turn{grid-column:1/-1}#track,#vehicle{font-size:11px}}

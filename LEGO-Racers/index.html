@@ -5,18 +5,20 @@
 <title>Cameretta · Gara a tre</title>
 <link rel="author" href="T1-CREDITS.md">
 <link rel="icon" href="car.svg">
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="tutorial.css?v=2">
 <style>
 #loading{position:fixed;inset:0;display:grid;place-items:center;z-index:5;background:#2c2420;color:#ffdfac}
 </style>
 <div id="loading" role="status">Cameretta · Preparo la griglia…</div>
 <main>
 <canvas aria-label="Trascina il bersaglio per scegliere la traiettoria"></canvas>
-<header><select id="track" aria-label="Circuito"></select><select id="vehicle" aria-label="Veicolo"></select><select id="laps" aria-label="Numero di giri"><option value="1">1 giro</option><option value="3" selected>3 giri</option><option value="5">5 giri</option><option value="7">7 giri</option></select><span id="turn"></span></header>
+<header><select id="track" aria-label="Circuito"></select><select id="vehicle" aria-label="Veicolo"></select><select id="players" aria-label="Numero di piloti"><option value="2">2 piloti</option><option value="3" selected>3 piloti</option><option value="4">4 piloti</option><option value="5">5 piloti</option><option value="6">6 piloti</option></select><select id="laps" aria-label="Numero di giri"><option value="1">1 giro</option><option value="3" selected>3 giri</option><option value="5">5 giri</option><option value="7">7 giri</option></select><span id="turn"></span></header>
 <section id="photo" aria-labelledby="photoTitle" hidden><strong id="photoTitle">FOTOFINISH</strong><ol id="declarations" aria-live="polite"></ol></section>
 <div id="tools">
 <button id="map" aria-label="Mappa del circuito" title="Mappa del circuito"><svg viewBox="0 0 32 28" aria-hidden="true"><path d="M2 6 11 2 21 6 30 2V22L21 26 11 22 2 26Z M11 2V22M21 6V26"/></svg> <span>MAPPA</span></button>
 <button id="replaysOpen" aria-label="Gare salvate" title="Gare salvate">▶</button>
+<button id="tutorialOpen" aria-label="Apri scuola di guida" title="Scuola di guida">?</button>
 <button id="audio" aria-label="Audio" title="Audio"><svg viewBox="0 0 32 28" aria-hidden="true"><path d="M2 10H8L15 4V24L8 18H2Z"/><path class="waves" d="M20 9Q25 14 20 19M24 5Q33 14 24 23"/><path class="mute" d="M21 10L29 18M21 18L29 10"/></svg></button>
 </div>
 <dialog id="replays" aria-labelledby="replaysTitle">
@@ -41,10 +43,11 @@
 <button id="go">MARCIA 1</button>
 <div class="dial" id="tires"></div>
 </footer>
+<aside id="tutorial" hidden aria-live="polite" aria-label="Scuola di guida"><button id="tutorialClose" aria-label="Chiudi scuola di guida">×</button><div id="tutorialContent"></div></aside>
 </main>
 <script src="vendor/three.min.js"></script><script src="vendor/rounded.js"></script>
 <script src="world.js?v=21"></script><script src="shells.js"></script><script src="toys3d.js"></script><script src="studio/bed.js?v=3"></script><script src="studio/desk.js?v=3"></script><script src="studio/shelf.js?v=2"></script>
-<script src="studio/room.js?v=5"></script><script src="studio/view.js?v=5"></script>
-<script src="studio/track.js?v=3"></script><script src="studio/incrocio.js?v=2"></script><script src="studio/perimetro.js?v=2"></script><script src="studio/volo.js?v=5"></script><script src="studio/race-view.js?v=8"></script>
-<script src="model.js?v=12"></script><script src="monoposto.js"></script><script src="t1.js"></script><script src="vehicles.js?v=10"></script><script src="engine.js?v=15"></script><script src="race.js?v=24"></script><script src="studio/drivers.js?v=1"></script><script src="studio/lap-ai.js?v=8"></script><script src="grid.js?v=30"></script><script src="finish.js?v=5"></script><script src="props.js?v=17"></script><script src="room.js"></script><script src="course-view.js?v=22"></script><script src="map.js?v=22"></script><script src="samples.js"></script><script src="audio-config.js?v=12"></script><script src="sound.js?v=15"></script><script src="replay.js?v=1"></script><script src="cloud-config.js?v=2"></script><script src="cloud.js?v=3"></script><script src="game.js?v=32"></script><script src="replay-ui.js?v=2"></script>
+<script src="studio/room.js?v=6"></script><script src="studio/view.js?v=5"></script>
+<script src="studio/track.js?v=3"></script><script src="studio/incrocio.js?v=2"></script><script src="studio/perimetro.js?v=2"></script><script src="studio/volo.js?v=5"></script><script src="studio/race-view.js?v=9"></script>
+<script src="model.js?v=12"></script><script src="monoposto.js"></script><script src="t1.js"></script><script src="vehicles.js?v=10"></script><script src="engine.js?v=15"></script><script src="race.js?v=24"></script><script src="studio/drivers.js?v=1"></script><script src="studio/lap-ai.js?v=9"></script><script src="grid.js?v=31"></script><script src="finish.js?v=5"></script><script src="props.js?v=17"></script><script src="room.js"></script><script src="course-view.js?v=22"></script><script src="map.js?v=23"></script><script src="samples.js"></script><script src="audio-config.js?v=12"></script><script src="sound.js?v=15"></script><script src="replay.js?v=2"></script><script src="cloud-config.js?v=2"></script><script src="cloud.js?v=3"></script><script src="game.js?v=34"></script><script src="replay-ui.js?v=2"></script><script src="tutorial.js?v=2"></script>
 </html>

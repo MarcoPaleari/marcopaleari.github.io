@@ -261,15 +261,16 @@ function makeRoom3D(canvas){
    }
  }
  const shells=new Map();
- function shell(name,tint){
-   const id=name+(tint?'2':'');
-   if(shells.has(id))return shells.get(id);
+ function shell(name,id){
+   const tint=[0xffdf31,0x64e9ff,0xeb9dff,0xff836b,0x8fe37a,0xffa83b][id]??0xffdf31;
+   const cacheKey=name+':'+id;
+   if(shells.has(cacheKey))return shells.get(cacheKey);
    const raw=atob(CarShells[name]),count=raw.length/21;
    const pos=new Float32Array(count*9),colors=new Float32Array(count*9),color=new T.Color();
    const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0)),data=new DataView(bytes.buffer);
    for(let i=0;i<count;i++){
      const ptr=i*21,r=bytes[ptr+18],g=bytes[ptr+19],b=bytes[ptr+20];
-     if(tint&&((name==='monoposto'&&r>110&&r>2*g)||(name==='t1'&&g>140&&r<50)))color.setHex(0x9733ce);
+     if(((name==='monoposto'&&r>110&&r>2*g)||(name==='t1'&&g>140&&r<50)))color.setHex(tint);
      else color.setRGB(r/255,g/255,b/255,T.SRGBColorSpace);
      for(let j=0;j<9;j++)pos[i*9+j]=data.getInt16(ptr+j*2,true)*.001;
      for(let j=0;j<3;j++)color.toArray(colors,9*i+3*j);
@@ -278,15 +279,15 @@ function makeRoom3D(canvas){
    geo.setAttribute('position',new T.BufferAttribute(pos,3));
    geo.setAttribute('color',new T.BufferAttribute(colors,3));
    const material=new T.MeshStandardMaterial({flatShading:true,side:T.DoubleSide,vertexColors:true,roughness:.58});
-   const mesh=new T.Mesh(geo,material);shells.set(id,mesh);return mesh;
+   const mesh=new T.Mesh(geo,material);shells.set(cacheKey,mesh);return mesh;
  }
  const garage=new Map(),rooms=new Map();
  function car(key,id){
    const name=key+id;
    if(garage.has(name))return garage.get(name);
-   const root=new T.Group(),body=shell(key,id===2).clone();body.receiveShadow=true;
+   const root=new T.Group(),body=shell(key,id==='ghost'?0:id).clone();body.receiveShadow=true;
    root.add(body);world.add(root);
-   if(id===3){
+   if(id==='ghost'){
      body.material=body.material.clone();body.material.transparent=true;body.material.opacity=.24;
      body.material.depthWrite=false;body.material.forceSinglePass=true;
    }else shadow(root,-.025,.035,1.34,.73,.85);
@@ -353,7 +354,7 @@ function makeRoom3D(canvas){
      position(group,q,track.props);
    }
    if(preview){
-     const group=car(cars[0].key,3);group.visible=true;position(group,preview,track.props);
+     const group=car(cars[0].key,'ghost');group.visible=true;position(group,preview,track.props);
    }
    renderer.render(scene,camera);
  }

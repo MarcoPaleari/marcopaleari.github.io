@@ -187,7 +187,7 @@ const LapAI=(()=>{
  }
 
  function steer(grid,car,others,contact,near,gear){
-   const style=drivers[car.id],{state,lap,next}=car;
+   const style=drivers[car.id]||drivers[1+(car.id-1)%2],{state,lap,next}=car;
    const s=project(grid.road,state,next).s;
    // A previous crawl behind another first-gear car calls for finding open
    // space instead of ending in the same queue again.
@@ -216,3 +216,4 @@ const LapAI=(()=>{
  return {road,steer};
 })();
 if(typeof module!=='undefined')module.exports=LapAI;
+

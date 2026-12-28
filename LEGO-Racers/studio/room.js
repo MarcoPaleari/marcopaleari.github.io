@@ -146,7 +146,7 @@ function studioCar(T,name,s,tint=false){
    for(let i=0;i<count;i++){
      const p=i*21;
      color.setRGB(data.getUint8(p+18)/255,data.getUint8(p+19)/255,data.getUint8(p+20)/255,T.SRGBColorSpace);
-     if(tint&&(name==='monoposto'?color.r>.16&&color.g<.08&&color.b<.08:color.g>.25&&color.r<.05))color.setHex(0x9a37cd);
+     if(tint&&(name==='monoposto'?color.r>.16&&color.g<.08&&color.b<.08:color.g>.25&&color.r<.05))color.setHex(tint===true?0x9a37cd:tint);
      for(let j=0;j<9;j++)pos[i*9+j]=data.getInt16(p+2*j,true)*.001*s;
      for(let j=0;j<3;j++)color.toArray(colors,9*i+3*j);
    }

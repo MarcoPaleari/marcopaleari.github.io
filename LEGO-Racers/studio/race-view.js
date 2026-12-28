@@ -269,11 +269,12 @@ function makeRoom3D(stage){
    function car(q,id){
      const key=q.key+id;
      if(!garage.has(key)){
-       const model=q.key+(id===2?'tint':'');
-       if(!templates.has(model))templates.set(model,studioCar(T,q.key,unit,id===2));
+       const color=[0xffdf31,0x64e9ff,0xeb9dff,0xff836b,0x8fe37a,0xffa83b][id==='ghost'?0:id]??0xffdf31;
+       const model=q.key+':'+color;
+       if(!templates.has(model))templates.set(model,studioCar(T,q.key,unit,color));
        const body=templates.get(model).clone(),car=k.group(root);
        body.position.z=-body.geometry.boundingBox.min.z;
-       if(id===3){
+       if(id==='ghost'){
          body.material=body.material.clone();body.material.transparent=true;
          body.material.opacity=.45;body.material.depthWrite=false;body.material.forceSinglePass=true;
          body.renderOrder=10;
@@ -323,11 +324,11 @@ function makeRoom3D(stage){
        body.scale.z=1-(attitude?.compression??0);
        body.position.set(.31*unit*(1-Math.cos(yaw)),-.31*unit*Math.sin(yaw),
          (attitude?.lift??0)*unit-body.geometry.boundingBox.min.z*body.scale.z);
-       if(id!==3)model.children[0].visible=!flight;
+       if(id!=='ghost')model.children[0].visible=!flight;
        return model;
      };
      const shown=cars.map(q=>pose(q,q.id));
-     if(preview&&cars.length)shown.push(pose({...preview,key:cars[0].key},3));
+     if(preview&&cars.length)shown.push(pose({...preview,key:cars[0].key},'ghost'));
      furniture(shown,track);
      renderer.render(scene,cam);
    };

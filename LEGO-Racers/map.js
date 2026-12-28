@@ -74,7 +74,7 @@ function overview(p,next){
    c.beginPath();c.arc(car.state.x,car.state.y,5/k,0,Math.PI*2);
    c.fillStyle=rivalColors[car.id];c.fill();c.strokeStyle='#20262e';c.lineWidth=1/k;c.stroke();
  }
- c.translate(p.x,p.y);c.rotate(p.a);c.scale(1/k,1/k);c.lineWidth=2;c.strokeStyle='#fff';c.fillStyle='#fa3929';
+ c.translate(p.x,p.y);c.rotate(p.a);c.scale(1/k,1/k);c.lineWidth=2;c.strokeStyle='#fff';c.fillStyle=rivalColors[0];
  c.beginPath();c.moveTo(12,0);c.lineTo(-8,-8);c.lineTo(-5,0);c.lineTo(-8,8);c.closePath();c.fill();c.stroke();
  document.querySelector('#mapNext').textContent=next<gateCount()?checkpointLabel(next):next===gateCount()?(grid.cars[0].lap===grid.laps?'Traguardo':'Fine giro'):'Gara conclusa';
 }
