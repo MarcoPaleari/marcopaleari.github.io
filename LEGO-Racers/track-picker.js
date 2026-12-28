@@ -55,16 +55,47 @@
   card.append(art, name, description, status);
   card.addEventListener('click', () => {
    if (select.disabled) return;
+   window.Lesson?.openFree();
    select.value = option.value;
    select.dispatchEvent(new Event('change', {bubbles: true}));
    sync(); dialog.close();
   });
   cards.append(card);
  });
+ const lessons = document.querySelector('#trackPickerLessons');
+ if (lessons) {
+  const choices = [
+   ['01', 'Tutorial — Guida di base', 'Cameretta · Parti, sterza, usa il turbo e frena.'],
+   ['02', 'VW T1 e scia', 'Perimetro · Scegli il furgoncino e scopri la scia.'],
+   ['03', 'Il salto', 'Volo · Impara ad affrontare il salto dalla scrivania.']
+  ];
+  choices.forEach(([number, title, description], index) => {
+   const button = document.createElement('button');
+   button.type = 'button'; button.className = 'lesson-card';
+   const heading = document.createElement('strong'); heading.textContent = `${number} · ${title}`;
+   const detail = document.createElement('span'); detail.textContent = description;
+   button.append(heading, detail);
+   button.addEventListener('click', () => {
+    if (select.disabled) return;
+    dialog.close();
+    window.Lesson.startLesson(index + 1);
+    sync();
+   });
+   lessons.append(button);
+  });
+ }
  open.addEventListener('click', () => { if (!select.disabled) { sync(); dialog.showModal(); } });
  document.querySelector('#trackPickerClose').addEventListener('click', () => dialog.close());
  select.addEventListener('change', sync);
  new MutationObserver(sync).observe(select, {attributes: true, attributeFilter: ['disabled']});
  window.TrackPicker = {sync};
  sync();
+ if (lessons && !/^#replay=/.test(location.hash)) {
+  let seen = false;
+  try { seen = localStorage.getItem('lego-school-picker-v1') === '1'; } catch (_) {}
+  if (!seen && !select.disabled) {
+   try { localStorage.setItem('lego-school-picker-v1', '1'); } catch (_) {}
+   dialog.showModal();
+  }
+ }
 })();

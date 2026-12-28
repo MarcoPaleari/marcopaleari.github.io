@@ -85,13 +85,13 @@ function dial(id,label,value,cost){
 }
 function update(){
  const automatic=state.flight&&Race.controlStart(state).t>=1;
- Array.from(gears.children).forEach((b,i)=>{b.disabled=finished||playing||locked||automatic||Math.abs(i+1-state.gear)>1||(window.Lesson?.allowsGear&&!window.Lesson.allowsGear(i+1));b.setAttribute('aria-pressed',gear===i+1)});
+ Array.from(gears.children).forEach((b,i)=>{b.disabled=finished||playing||locked||automatic||Math.abs(i+1-state.gear)>1||(window.Lesson?.allowsGear&&!window.Lesson.allowsGear(i+1));b.setAttribute('aria-pressed',gear===i+1&&!(window.Lesson?.active()&&['intro','gear'].includes(window.Lesson.phase())))});
  $('#turn').textContent='Giro '+grid.cars[0].lap+'/'+grid.laps+' · T'+turn+' · '+position()+'°/'+grid.cars.length;
  $('#go').textContent=playing?'IN GARA':photo?.waiting?'IN ATTESA':automatic?'CONTINUA':locked?(photo?'TRAIETTORIA':'MUOVI'):'MARCIA '+gear;
  $('#go').disabled=playing||finished||Boolean(photo?.waiting)||(window.Lesson?.allowsGo&&!window.Lesson.allowsGo({locked,plan,state,gear}));$('#reset').disabled=playing||Boolean(photo?.waiting)||Boolean(window.Lesson?.active());
  dial('#fuel','BENZINA',state.fuel,plan.fuelCost);
  dial('#tires','GOMME',state.tires,plan.tireCost);
- vehiclePicker.disabled=raceStarted()||Boolean(window.Lesson?.active()&&!window.Lesson?.vehiclePhase());picker.disabled=tracks.length===1||playing||Boolean(photo?.waiting)||Boolean(window.Lesson?.active());$('#map').disabled=playing||Boolean(photo?.waiting);
+ vehiclePicker.disabled=raceStarted()||Boolean(window.Lesson?.active()&&!window.Lesson?.vehiclePhase());picker.disabled=tracks.length===1||playing||Boolean(photo?.waiting)||Boolean(window.Lesson?.active());$('#map').disabled=playing||Boolean(photo?.waiting)||Boolean(window.Lesson?.blocksCanvas()||window.Lesson?.guided());
  lapPicker.disabled=raceStarted()||Boolean(window.Lesson?.active());if(playersPicker)playersPicker.disabled=raceStarted()||Boolean(replayMode)||Boolean(window.Lesson?.active());if(aiLevel)aiLevel.disabled=raceStarted()||Boolean(window.Lesson?.active());
  const costs=[];
  if(plan.fuelCost>1e-8)costs.push('Turbo −'+percent(plan.fuelCost)+'%');
@@ -419,7 +419,7 @@ function render(){
    ctx=hud;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
  }
  let preview;
- if(!replayMode&&!playing&&!finished&&!photo?.waiting){
+ if(!replayMode&&!playing&&!finished&&!photo?.waiting&&!window.Lesson?.blocksCanvas()){
  ctx.save();
  const l=Drive.limits(state,gear),f=freeLimits(),a=f.wide,b=l.wide;
  const frame=aimFrame(),canAim=!frame||frame.fraction>0;
@@ -508,6 +508,7 @@ function polar([x,y]){
  return [Math.hypot(u,v)/scale,Math.atan2(Math.sin(a),Math.cos(a))];
 }
 function zoom(factor,anchor=origin,to=anchor){
+ if(window.Lesson?.blocksCanvas()||window.Lesson?.guided())return;
  if(playing||finished||photo?.waiting)return;
  const next=Math.max(4,Math.min(550,scale*factor));
  origin=origin.map((v,i)=>to[i]+(v-anchor[i])*next/scale);
@@ -566,6 +567,8 @@ function clearGesture(){
  if(flash&&plan&&!playing){update();render()}
 }
 canvas.onpointerdown=e=>{
+ if(window.Lesson?.blocksCanvas())return;
+ if(window.Lesson?.guided()&&(!e.isPrimary||e.button!==0))return;
  if(replayMode)return;
  if(playing||finished||photo?.waiting)return;
  // A new primary pointer cannot belong to a previous pinch.
@@ -581,7 +584,8 @@ canvas.onpointerdown=e=>{
  const near=arrow?Math.hypot(point[0]-arrow[0],point[1]-arrow[1])<18:
    Math.hypot(d*Math.cos(a)-plan.distance*Math.cos(plan.offset),d*Math.sin(a)-plan.distance*Math.sin(plan.offset))*scale<24;
  const inside=d>=l.low&&d<=l.high&&Math.abs(a)<=l.wide;
- action=e.button===0&&(near||inside)&&(!window.Lesson?.active()||!['gear','lock','moving','vehicle','done'].includes(window.Lesson.phase()))?'aim':'pan';
+ action=e.button===0&&(near||inside)&&(!window.Lesson?.active()||!['intro','gear','lock','moving','vehicle','done'].includes(window.Lesson.phase()))?'aim':'pan';
+ if(window.Lesson?.guided()&&action!=='aim'){clearGesture();return}
  if(action==='aim'&&(!near||(circuit.surfaces&&inside)))aim(point);
 };
 canvas.onpointermove=e=>{
@@ -590,7 +594,7 @@ canvas.onpointermove=e=>{
  pointers.set(e.pointerId,point);
  if(before){const after=pinch();zoom(after.dist/before.dist,before.mid,after.mid)}
  else if(action==='aim'){aim(point)}
- else {origin=origin.map((v,i)=>v+point[i]-last[i]);remember();render()}
+ else if(!window.Lesson?.guided()&&!window.Lesson?.blocksCanvas()){origin=origin.map((v,i)=>v+point[i]-last[i]);remember();render()}
 };
 canvas.oncontextmenu=e=>e.preventDefault();
 function endPointer(e){
