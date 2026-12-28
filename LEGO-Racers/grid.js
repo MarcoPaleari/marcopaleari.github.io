@@ -24,12 +24,19 @@ const Grid=(()=>{
      const vehicle=vehicleKey===undefined||id!==1?selected:rival;
      return {id,lane,state:R.ground({...D.initial(vehicle),y:lane*laneSpacing},circuit),lap:1,next:0,finish:null};
    });
-   const road=L&&circuit.unit?L.road(line):undefined;
+   const guideGates=circuit.guideGates;
+   let guideNext=0;
+   const guideLine=guideGates&&line.map((node,i)=>{
+     const gate=guideGates[guideNext];
+     if(i&&gate&&R.crosses(line[i-1],node,{...gate,curb:undefined,requiresJump:false,minZ:undefined,maxZ:undefined}))guideNext++;
+     return {...node,next:guideNext};
+   });
+   const road=L&&circuit.unit?L.road(guideLine||line):undefined;
    // Extend the guide across the line so the bots can aim into the next lap.
    const end=line.at(-1),continuation=laps>1
      ?line.concat(line.slice(1).map(node=>({...node,length:end.length+dist(end,line[1])+node.length-line[1].length})))
      :line;
-   return {cars,circuit,line,continuation,road,laps};
+   return {cars,circuit,line,continuation,road,laps,guideGates};
  }
  // Restrict projection to the current gate interval, including at the crossroads.
  function locate(line,p,next){
@@ -143,17 +150,25 @@ const Grid=(()=>{
    if(grid.road)for(const car of grid.cars){
      if(!car.id||car.finish!==null)continue;
      const others=waiting(grid,car).filter(Boolean);
-     const fast=L.steer(grid,car,others,contact,near);
+     const fast=steer(grid,car,others);
      if(fast){car.gear=fast.gear;car.planned={path:fast,start:{...car.state}}}
      else car.planned=null;
    }
+ }
+ function steer(grid,car,others,gear){
+   if(!grid.guideGates)return L.steer(grid,car,others,contact,near,gear);
+   const guide={...grid,circuit:{...grid.circuit,gates:grid.guideGates}};
+   const path=L.steer(guide,{...car,next:car.guideNext??0},others,contact,near,gear);
+   if(!path)return;
+   const actual=R.resolve(D.plan(car.state,path.gear,path.distance,path.offset),grid.circuit,car.next,{lap:car.lap,laps:grid.laps});
+   if(!actual.hit&&!actual.missedCurb&&others.every(other=>contact(actual,other)===Infinity))return actual;
  }
  function choose(grid,car,others){
    if(grid.road){
      const planned=car.planned;
      const sameStart=planned&&Object.keys(planned.start).every(key=>planned.start[key]===car.state[key]);
      if(sameStart&&others.every(other=>contact(planned.path,other)===Infinity))return planned.path;
-     const fast=L.steer(grid,car,others,contact,near,car.gear);
+     const fast=steer(grid,car,others,car.gear);
      if(fast)return fast;
    }
    const {state,gear:g,target,lane}=car,l=D.limits(state,g);
@@ -387,6 +402,16 @@ const Grid=(()=>{
    grid.cursor++;
  }
  function apply(grid,car,path,time){
+   if(grid.guideGates){
+     let next=car.guideNext??0,prev=path.at(0);
+     const steps=Math.max(1,Math.ceil((path.travel??path.distance)*40));
+     for(let i=1;i<=steps;i++){
+       const point=path.at(i/steps),gate=grid.guideGates[next];
+       if(gate&&R.crosses(prev,point,{...gate,curb:undefined,requiresJump:false,minZ:undefined,maxZ:undefined}))next++;
+       prev=point;
+     }
+     car.guideNext=path.lap>car.lap?0:next;
+   }
    if(car.next!==path.next||car.lap!==path.lap)car.returning=false;
    car.state=path.end;car.next=path.next;car.lap=path.lap;
    if(grid.road&&car.id){

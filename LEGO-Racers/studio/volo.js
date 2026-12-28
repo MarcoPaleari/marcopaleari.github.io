@@ -17,11 +17,11 @@ const Volo=(()=>{
    surface('book2',140,164,25,50,[59.2,76],'x'),
    surface('ramp',32,78,207,272,[52,0],'y')
  ];
- const jump={x:x(273),y:y(68),width:z(33)};
+ const jump={x:x(278.75),y:y(68),width:z(44.5)};
  const gate=(name,cx,cy,dx,dy,width,height={})=>({
    name,x:x(cx),y:y(cy),dx,dy,width:z(width),...height
  });
- const gates=[
+ const guideGates=[
    gate('Salto dalla scrivania',273,68,0,1,33,{minZ:z(75),requiresJump:true}),
    gate('Parquet',240,250,0,1,260,{maxZ:z(2)}),
    gate('Ingresso della rampa',55,268,0,-1,38,{maxZ:z(6)}),
@@ -30,6 +30,13 @@ const Volo=(()=>{
    gate('Libro verso il comodino',97,37.5,1,0,25,{minZ:z(55)}),
    gate('Libro verso la scrivania',157,37.5,1,0,25,{minZ:z(70)}),
    gate('Traguardo',207,42,1,0,62,{minZ:z(75)})
+ ];
+ const gates=[
+   gate('Salto dalla scrivania',256.5,68,0,1,0,
+     {minZ:z(75),requiresJump:true,turn:1,displayTurn:1}),
+   gate('Curva fondo stanza',210,260,0,1,0,{turn:1,displayTurn:2}),
+   gate('Curva fondo stanza',210,260,-1,0,0,{turn:1,displayTurn:2,hidden:true}),
+   guideGates.at(-1)
  ];
  const elevated=['bed','nightstand','desk'];
  const props=base.props
@@ -81,9 +88,11 @@ const Volo=(()=>{
  bend(41,90);
  straight(139,3);arrow();
  bend(38,90);
- straight(210,3);arrow();
+ straight(100,3);arrow();
+ straight(110,3);arrow();
  bend(29.5,90);
- straight(66,1);
+ straight(30,1);arrow();
+ straight(36,1);
  // The two books cross the narrow end of the furniture at y=37.5.
  // Move towards the middle of the desk before the start line.
  straight(9,1);
@@ -93,6 +102,7 @@ const Volo=(()=>{
  bend(20,-30);
  straight(startX-cx+14,2);
  return {name:'Volo',unit,startX,startY,bounds:[x(0),x(380),y(0),y(352)],
-   surfaces,jump,gates,props,lineAI,line:commands.join(' '),arrows};
+   surfaces,jump,gates,guideGates,props,lineAI,line:commands.join(' '),arrows};
 })();
 if(typeof module!=='undefined')module.exports=Volo;
+

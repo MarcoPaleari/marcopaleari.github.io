@@ -30,9 +30,11 @@ function drawCourse(ctx,next,scale){
  const depth=o=>o.x*Math.sin(viewAngle)+o.y*Math.cos(viewAngle);
  if(!room3D)for(const obj of [...circuit.props].sort((a,b)=>depth(a)-depth(b)))roomProp(ctx,obj,scale,viewAngle,tilt);
  circuit.gates.forEach(({x,y,dx,dy,width},i)=>{
+   if(circuit.gates[i].hidden)return;
+   const active=next===i||(circuit.gates[next]?.hidden&&circuit.gates[next].displayTurn===circuit.gates[i].displayTurn);
    ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(dy,dx));
-   ctx.globalAlpha=i===next?1:.64;
-   const color=i===next?'#ffdc37':i<next?'#99ecca':'#fff9e2';
+   ctx.globalAlpha=active?1:.64;
+   const color=active?'#ffdc37':i<next?'#99ecca':'#fff9e2';
    const g=circuit.gates[i];
    if(g.turn){
      if(g.clearance&&!g.curb)ctx.translate(0,-g.turn*g.clearance);
@@ -60,7 +62,7 @@ function drawCourse(ctx,next,scale){
 }
 // Keep the next gate visible at the edge even when zoomed into a corner.
 function drawGuide(p,next){
- const g=circuit.gates[next];if(!g)return;
+ const g=circuit.gates[next];if(!g||circuit.name==='Volo')return;
  const x=g.x-p.x,y=g.y-p.y;
  const u=origin[0]+scale*(x*Math.cos(viewAngle)-y*Math.sin(viewAngle));
  const v=origin[1]+scale*(tilt*(x*Math.sin(viewAngle)+y*Math.cos(viewAngle))-heightShift(g,p));
