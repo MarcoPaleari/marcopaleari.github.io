@@ -34,3 +34,32 @@
 #tutorialGuide .tutorial-pointer.tutorial-gesture{animation:tutorial-travel 2s ease-in-out infinite;transform:translateX(-50%) rotate(90deg)}
 @keyframes tutorial-travel{0%,12%{transform:translate(-50%,0) rotate(90deg)}65%,85%{transform:translate(calc(-50% + var(--dx)),var(--dy)) rotate(90deg)}100%{transform:translate(-50%,0) rotate(90deg)}}
 @media(prefers-reduced-motion:reduce){#tutorialGuide .tutorial-pointer.tutorial-gesture{animation:none}}
+/* Printed instruction card */
+#tutorial,#tutorial.tutorial-guiding,.guided-school #tutorial.tutorial-guiding{
+ color:#173451;background:#fff9e9;border:2px solid #70b9db;
+ border-top:6px solid #f4c632;border-radius:12px;
+ box-shadow:0 3px 0 #91c6dc,0 8px 20px #17345144;
+}
+#tutorial h2,#tutorial.tutorial-guiding h2,.guided-school #tutorial.tutorial-guiding h2{
+ color:#173451;font-family:Arial,sans-serif;font-weight:800;letter-spacing:-.025em;
+}
+#tutorial .eyebrow,#tutorial.tutorial-guiding .eyebrow{
+ display:inline-block;color:#17496c;background:#cbeafb;border-radius:5px;
+ padding:4px 8px;letter-spacing:.07em;
+}
+#tutorial p,#tutorial.tutorial-guiding p,.guided-school #tutorial.tutorial-guiding p{color:#243c50}
+#tutorialClose{color:#173451}
+#tutorial button.secondary{color:#173451;border-color:#70b9db}
+#tutorialGuide .tutorial-pointer{color:#ffd438;text-shadow:0 1px 2px #173451,0 0 2px #173451}
+#tutorialGuide .tutorial-ring{border-color:#ffd438;box-shadow:0 0 0 2px #173451}
+.vehicle-selection #tutorial.tutorial-guiding{
+ top:max(10px,env(safe-area-inset-top));max-height:calc(100dvh - 24px);
+}
+#tutorial .lesson-vehicle-field{display:flex;flex-direction:column;gap:4px;margin-top:12px;color:#173451;font-weight:800;font-size:13px}
+#tutorial .lesson-vehicle-field #vehicle{
+ position:static;visibility:visible;pointer-events:auto;display:block;
+ width:100%;max-width:none;min-height:48px;height:48px;box-sizing:border-box;
+ appearance:auto;background:#fffdf5;color:#173451;border:2px solid #70b9db;
+ border-radius:8px;padding:0 12px;font:700 16px Arial,sans-serif;
+}
+@media(max-height:520px){.vehicle-selection #tutorial.tutorial-guiding{width:min(390px,85vw);padding:10px 14px}#tutorial .lesson-vehicle-field{margin-top:6px}}

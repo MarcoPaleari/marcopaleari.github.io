@@ -20,7 +20,7 @@ const position=()=>place(grid.cars[0]);
 const rivalColors=['#ffdf31','#64e9ff','#eb9dff','#ff836b','#8fe37a','#ffa83b'];
 const driverName=id=>id?'AI '+id:'Tu';
 const lapPicker=$('#laps'),playersPicker=$('#players'),photoPanel=$('#photo');
-let singleModel=false;
+let singleModel=false,soloSchool=false;
 const aiLevel=$('#aiLevel');
 if(aiLevel)aiLevel.onchange=()=>restart();
 const trackTop=()=>document.body.classList.contains('guided-school')?Math.max(58,$('#tutorial').getBoundingClientRect().bottom+12):(photoPanel.hidden?$('header'):photoPanel).getBoundingClientRect().bottom+12;
@@ -121,7 +121,7 @@ function restart(){
  clearGesture();
  viewAngle=cameraAngle();
  Sfx.reset();locked=false;moving=null;pose=null;next=0;finished=false;notice='';missedCurb=false;
- $('#result').hidden=true;grid=Grid.start(circuit,Number(lapPicker.value),vehiclePicker.value,Number(playersPicker?.value||3),singleModel);paths=[];
+ $('#result').hidden=true;grid=Grid.start(circuit,Number(lapPicker.value),vehiclePicker.value,soloSchool?1:Number(playersPicker?.value||3),singleModel,soloSchool);paths=[];
  if(window.Lesson?.vehiclePhase()&&vehiclePicker.value==='t1')Object.assign(grid.cars[1].state,{x:2.4,y:0});
  grid.aiLevel=aiLevel?.value||'normal';state=grid.cars[0].state;turn=1;track=[];manual=false;buildGears();beginTurn(1);
 }
@@ -618,7 +618,7 @@ $('#retry').onclick=$('#reset').onclick=()=>{if(!window.Lesson?.active())restart
 function beginTurn(defaultGear){
  Grid.prepare(grid);
  locked=false;
- photo=Finish.possible(grid)?{order:Grid.rank(grid).filter(c=>c.finish===null).map(c=>c.id),declared:[],cursor:0,waiting:false}:null;
+   photo=grid.cars.length>1&&Finish.possible(grid)?{order:Grid.rank(grid).filter(c=>c.finish===null).map(c=>c.id),declared:[],cursor:0,waiting:false}:null;
  photoPanel.hidden=!photo;
  if(photo){
    while(photo.order[photo.cursor]!==0)declareRival();
@@ -720,7 +720,7 @@ function movePhoto(){
 }
 function showResult(){
  finished=true;photoPanel.hidden=true;Sfx.finish();
- $('#result h1').textContent=position()+'° su '+grid.cars.length+' · '+turn+(turn===1?' turno':' turni');
+ $('#result h1').textContent=grid.cars.length===1?'Giro completato':position()+'° su '+grid.cars.length+' · '+turn+(turn===1?' turno':' turni');
  const ordered=Grid.rank(grid);
  $('#standings').replaceChildren(...ordered.map(car=>{
    const row=document.createElement('li');
@@ -845,7 +845,7 @@ function recordSettled(){
  try{ReplayStore.save(currentReplay);if(window.LegoCloud?.available()){const record=copyReplayData(currentReplay);backupState='pending';backupPending.set(record.id,record);replayChanged();void flushBackup()}}catch(e){console.error('Salvataggio replay non riuscito',e)}
 }
 function applyReplayFrame(frame){
- const rebuilt=Grid.start(circuit,replayMode.record.laps,replayMode.record.vehicle,frame.grid.cars.length);
+ const rebuilt=Grid.start(circuit,replayMode.record.laps,replayMode.record.vehicle,frame.grid.cars.length,false,frame.grid.cars.length===1);
  const data=copyReplayData(frame.grid);
  if(circuit.name==='Volo'&&replayMode.record.gateLayout!=='volo-2-turns'){
    for(const car of data.cars)car.next=car.next===0?0:car.next===1?1:car.next<=7?3:4;
@@ -877,11 +877,11 @@ function playReplay(id){
  clearGesture();replayMode={record,saved,index:0,paused:false,start:0,token:0};circuit=tracks[record.track];picker.value=String(record.track);window.TrackPicker?.sync();picker.disabled=true;lapPicker.disabled=true;vehiclePicker.disabled=true;$('#go').disabled=true;$('#reset').disabled=true;photo=null;photoPanel.hidden=true;finished=false;$('#result').hidden=true;applyReplayFrame(record.frames[0]);replayChanged();requestAnimationFrame(now=>replayTick(now,0));
 }
 function importReplay(record){if(!ReplayStore.validate(record)||tracks[record.track]?.name!==record.trackName||!Vehicles[record.vehicle])throw Error('Replay incompatibile con questa pista');return ReplayStore.import(record)}
-window.LegoRace={refresh(){if(document.body.classList.contains('guided-school')&&!playing){manual=false;fit()}update();render()},enableDraft(){grid.draftEnabled=true;if(!locked&&!playing){Grid.prepare(grid);state=grid.cars[0].state;select(gear)}},tutorialTarget(){const [x,y]=targetPoint(plan.distance,plan.offset);const t=window.Lesson?.target?.();const [tx,ty]=t?targetPoint(window.Lesson?.aimStage?.()===0?1.65:t.distance,window.Lesson?.aimStage?.()===0?.18:t.offset):[x,y];return {x,y,dx:tx-x,dy:ty-y}},start({track,laps=1,vehicle='monoposto',players=3,singleModel:oneModel=false,draft=true}){
+window.LegoRace={refresh(){if(document.body.classList.contains('guided-school')&&!playing){manual=false;fit()}update();render()},enableDraft(){if(soloSchool){soloSchool=false;if(playersPicker)playersPicker.value="3";singleModel=false;restart();return}grid.draftEnabled=true;if(!locked&&!playing){Grid.prepare(grid);state=grid.cars[0].state;select(gear)}},tutorialTarget(){const [x,y]=targetPoint(plan.distance,plan.offset);const t=window.Lesson?.target?.();const [tx,ty]=t?targetPoint(t.distance,t.offset):[x,y];return {x,y,dx:tx-x,dy:ty-y}},start({track,laps=1,vehicle='monoposto',players=3,singleModel:oneModel=false,draft=true,solo=false}){
  const selected=tracks.find(t=>t.name===track);
- if(!selected||!Vehicles[vehicle]||!Number.isInteger(laps)||laps<1||laps>20||!Number.isInteger(players)||players<2||players>6)throw Error('Configurazione gara non valida');
+ if(!selected||!Vehicles[vehicle]||!Number.isInteger(laps)||laps<1||laps>20||!Number.isInteger(players)||players<(solo?1:2)||players>6)throw Error('Configurazione gara non valida');
  if(playing||replayMode)throw Error('Gara non configurabile durante una mossa o un replay');
- circuit=selected;picker.value=String(tracks.indexOf(circuit));lapPicker.value=String(laps);vehiclePicker.value=vehicle;if(playersPicker)playersPicker.value=String(players);singleModel=oneModel;if(!draft&&aiLevel)aiLevel.value='normal';restart();grid.draftEnabled=draft;Grid.prepare(grid);state=grid.cars[0].state;select(1);
+ circuit=selected;picker.value=String(tracks.indexOf(circuit));lapPicker.value=String(laps);vehiclePicker.value=vehicle;if(playersPicker)playersPicker.value=String(players);singleModel=oneModel;soloSchool=solo;if(!draft&&aiLevel)aiLevel.value='normal';restart();grid.draftEnabled=draft;Grid.prepare(grid);state=grid.cars[0].state;select(1);
 },restart};
 window.LegoReplay={list:ReplayStore.list,load:ReplayStore.load,import:importReplay,delete:ReplayStore.remove,play:playReplay,stop:stopReplay,status:replayStatus,onChange(fn){replayListeners.add(fn);return()=>replayListeners.delete(fn)},pause(){if(replayMode){replayMode.paused=true;replayMode.token++;playing=false;pose=null;applyReplayFrame(replayMode.record.frames[replayMode.index]);replayChanged()}},resume(){if(replayMode?.paused){replayMode.paused=false;replayMode.start=0;const token=++replayMode.token;replayChanged();requestAnimationFrame(now=>replayTick(now,token))}},seek(index){if(!replayMode||!Number.isInteger(index)||index<0||index>=replayMode.record.frames.length)throw Error('Mossa non valida');replayMode.index=index;replayMode.start=0;playing=false;applyReplayFrame(replayMode.record.frames[index]);replayChanged()}};
 ReplayStore.subscribe(replayChanged);

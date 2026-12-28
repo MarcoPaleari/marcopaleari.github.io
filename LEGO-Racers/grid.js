@@ -5,8 +5,8 @@ const Grid=(()=>{
  const rad=Math.PI/180,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
  const laneSpacing=.94;
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
- function start(circuit,laps=1,vehicleKey,count=3,singleModel=false){
-   if(!Number.isInteger(count)||count<2||count>6)throw new RangeError('Grid size must be between 2 and 6');
+ function start(circuit,laps=1,vehicleKey,count=3,singleModel=false,solo=false){
+   if(!Number.isInteger(count)||count<(solo?1:2)||count>6)throw new RangeError('Grid size must be between 2 and 6');
    let length=0,next=0;
    const line=[];
    for(const [x,y,degrees,g] of circuit.lineAI){

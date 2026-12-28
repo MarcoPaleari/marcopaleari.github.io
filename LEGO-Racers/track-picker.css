@@ -29,3 +29,14 @@
  #aiLevel{position:static;grid-row:3;grid-column:1;max-width:none;width:100%;height:25px}#turn{grid-row:3;grid-column:2/4;text-align:right;max-width:none}
  #photo,#replayControls,#replayNotice{top:calc(max(14px,env(safe-area-inset-top)) + 164px)}
 }
+#trackPicker{background:#fff9e9;color:#173451;border-color:#70b9db;border-top:6px solid #f4c632;box-shadow:0 8px 26px #17345166}
+#trackPicker::backdrop{background:#17345188}
+#trackPicker h2,#trackPicker h3,#trackPicker .track-card-status{color:#17496c}
+#trackPicker .track-card,#trackPicker .lesson-card,#trackPickerClose{
+ color:#173451;background:#fffdf5;border:2px solid #70b9db;box-shadow:0 2px 0 #91c6dc;
+}
+#trackPicker .track-card[aria-pressed=true]{background:#e2f3fc;border-color:#d6a916;box-shadow:0 0 0 1px #d6a916}
+#trackPicker .track-card-art{background:#dbeefa}
+#trackPicker .track-preview-road{stroke:#315674}
+#trackPicker .track-preview-line{stroke:#fff9e9}
+#trackPicker .track-preview-arrow{stroke:#d69b13}

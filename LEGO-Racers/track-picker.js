@@ -91,11 +91,6 @@
  window.TrackPicker = {sync};
  sync();
  if (lessons && !/^#replay=/.test(location.hash)) {
-  let seen = false;
-  try { seen = localStorage.getItem('lego-school-picker-v1') === '1'; } catch (_) {}
-  if (!seen && !select.disabled) {
-   try { localStorage.setItem('lego-school-picker-v1', '1'); } catch (_) {}
-   dialog.showModal();
-  }
+  if (!select.disabled) dialog.showModal();
  }
 })();
