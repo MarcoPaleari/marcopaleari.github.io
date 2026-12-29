@@ -1,0 +1,24 @@
+#onlineDialog{color:#fff3dc;background:#30251e;border:2px solid #a87d4b;border-radius:16px;width:min(92vw,440px);max-height:85dvh;overflow:auto;padding:20px;box-sizing:border-box}
+#onlineDialog::backdrop{background:#17110caa}
+#onlineDialog header{position:static;display:flex;justify-content:space-between;align-items:center}
+#onlineDialog label{display:grid;gap:4px;margin:12px 0}
+#onlineDialog select,#onlineDialog input,#onlineDialog button{font:inherit;min-height:42px;border-radius:8px;padding:8px;color:#271c14;background:#ffdfaa;border:1px solid #b68b54}
+#onlineDialog button{cursor:pointer;margin:4px 2px}
+#onlineDialog button:disabled{opacity:.55}
+#onlineDialog [hidden]{display:none!important}
+#onlineStatus{min-height:1.5em}
+#onlineDialog header{position:static;inset:auto;display:flex;grid-template-columns:none;justify-content:space-between;align-items:center;width:100%;height:auto;min-height:44px;padding:0;gap:8px;box-shadow:none;border:0;background:none;font-size:16px;letter-spacing:1px;text-align:left}
+#onlineDialog header strong{display:block}
+#onlineDialog button{width:auto;height:auto;min-width:42px;min-height:42px;font-size:14px;line-height:1.2;white-space:normal;box-shadow:none;letter-spacing:0}
+#onlineDialog header button{font-size:22px}
+#onlineDialog section{margin:0;padding:0}
+#onlineDialog select,#onlineDialog input{width:100%;min-width:0;box-sizing:border-box;font-size:16px}
+#onlineDialog p{line-height:1.4}
+#onlineDialog{color:#173451;background:#fff9e9;border-color:#70b9db;border-top:6px solid #f4c632;box-shadow:0 8px 26px #17345166}
+#onlineDialog::backdrop{background:#17345188}
+#onlineDialog header{color:#17496c}
+#onlineDialog select,#onlineDialog input,#onlineDialog button{color:#173451;background:#fffdf5;border:2px solid #70b9db}
+#onlineDialog button{box-shadow:0 2px 0 #91c6dc}
+#onlineDialog #onlineCreateButton,#onlineDialog #onlineStart,#onlineDialog #onlineJoin{background:#f9d65b;border-color:#d6a916;box-shadow:0 2px 0 #c59c24;font-weight:700}
+#onlineDialog #onlineCopy{background:#e2f3fc;font-weight:700}
+#onlinePicker{margin-bottom:4px}

@@ -87,7 +87,7 @@ const Grid=(()=>{
    }
    return Infinity;
  }
- function prepare(grid){
+ function prepare(grid,humanIds=[0]){
    for(const car of grid.cars){
      if(car.finish!==null)continue;
      const state=car.state;
@@ -108,7 +108,7 @@ const Grid=(()=>{
        return false;
      })?.id;
      state.draft=car.tow!==undefined;
-     if(!car.id)continue;
+     if(humanIds.includes(car.id))continue;
      const p=state.flight?{...state,...R.controlStart(state),flight:undefined}:state;
      const {index,s}=locate(grid.line,p,car.next);
      const line=car.lap<grid.laps?grid.continuation:grid.line;
@@ -161,7 +161,7 @@ const Grid=(()=>{
      }
    }
    if(grid.road)for(const car of grid.cars){
-     if(!car.id||car.finish!==null)continue;
+     if(humanIds.includes(car.id)||car.finish!==null)continue;
      const others=waiting(grid,car).filter(Boolean);
      const fast=steer(grid,car,others);
      if(fast){car.gear=fast.gear;car.planned={path:fast,start:{...car.state}}}
@@ -369,10 +369,10 @@ const Grid=(()=>{
    const path=resolveMove(grid,car,plan);
    return path.hit||firstContact(path,waiting(grid,car)).victim!==undefined;
  }
- function step(grid,move){
+ function step(grid,move, humanId=0){
    const id=grid.order[grid.cursor],car=grid.cars[id];
    const paths=waiting(grid,car);
-   const path=id===0
+   const path=id===humanId
      ?resolveMove(grid,car,D.plan(car.state,car.gear,move.distance,move.offset))
      :choose(grid,car,paths.filter(Boolean));
    const {first,victim}=firstContact(path,paths);

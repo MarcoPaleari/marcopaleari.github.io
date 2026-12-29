@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Copia le regole Firebase</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:16px;background:#e2f3fc;color:#173451;font:17px/1.5 system-ui,sans-serif}
+main{max-width:680px;margin:12px auto;padding:20px;background:#fff9e9;border:2px solid #70b9db;border-top:6px solid #f4c632;border-radius:16px}
+h1{font-size:1.55rem;margin:0 0 12px}button,a{display:block;width:100%;padding:14px;margin:12px 0;border:2px solid #70b9db;border-radius:10px;text-align:center;font:700 17px system-ui;color:#173451;background:#fffdf5;text-decoration:none}
+button{background:#f9d65b;border-color:#d6a916;cursor:pointer}textarea{width:100%;min-height:180px;padding:8px;font:13px monospace;border:2px solid #70b9db;border-radius:8px}
+#status{min-height:1.5em}
+</style>
+<main>
+<h1>Regole Firestore</h1>
+<p>Copia il testo completo e apri la console Firebase per pubblicarlo nelle regole di Firestore.</p>
+<button id="copy" disabled>Copia tutte le regole</button>
+<p id="status" role="status" aria-live="polite">Caricamento…</p>
+<a href="https://console.firebase.google.com/project/lego-racers/firestore/rules">Apri la console Firebase</a>
+<label id="fallback" hidden>Testo delle regole<textarea id="rules" readonly></textarea></label>
+</main>
+<script>
+const button=document.querySelector('#copy'),status=document.querySelector('#status'),field=document.querySelector('#rules');
+let rules='';
+fetch('./firestore.rules.txt',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error();return r.text()}).then(t=>{
+ rules=t;field.value=t;button.disabled=false;status.textContent='Regole pronte.';
+}).catch(()=>{status.textContent='Impossibile caricare le regole. Riprova.'});
+button.onclick=async()=>{
+ try{await navigator.clipboard.writeText(rules);status.textContent='Regole copiate.'}
+ catch{document.querySelector('#fallback').hidden=false;field.focus();field.select();field.setSelectionRange(0,field.value.length);status.textContent='Copia il testo selezionato.'}
+};
+</script>
+</html>

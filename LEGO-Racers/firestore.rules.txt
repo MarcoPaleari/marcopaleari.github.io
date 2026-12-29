@@ -1,0 +1,120 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function validPayload() {
+      return request.resource.data.payload is string
+        && request.resource.data.payload.size() <= 700000;
+    }
+    match /users/{uid}/replays/{id} {
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && id.matches('^[a-f0-9]{64}$')
+        && request.resource.data.keys().hasOnly(['payload', 'updatedAt'])
+        && validPayload() && request.resource.data.updatedAt == request.time;
+    }
+    match /sharedReplays/{id} {
+      allow get: if id.matches('^[a-f0-9]{64}$');
+      allow list, update, delete: if false;
+      allow create: if signedIn() && id.matches('^[a-f0-9]{64}$')
+        && request.resource.data.keys().hasOnly(['payload', 'createdAt'])
+        && validPayload() && request.resource.data.createdAt == request.time;
+    }
+
+    function room(id) {
+      return get(/databases/$(database)/documents/onlineRaces/$(id)).data;
+    }
+    function member(r) {
+      return signedIn() && request.auth.uid in r.players;
+    }
+    function vehicle(v) {
+      return v in ['monoposto', 't1'];
+    }
+    function validConfig(d) {
+      return d.version == 1 && d.track is int && d.track >= 0 && d.track <= 20
+        && d.laps in [1, 3, 5, 7] && d.capacity is int && d.capacity >= 2 && d.capacity <= 6
+        && d.difficulty in ['easy', 'normal'];
+    }
+
+    function hasAction(id, turn, kind, players, i) {
+      return players.size() <= i || exists(/databases/$(database)/documents/onlineRaces/$(id)/turns/$(turn)/$(kind)/$(players[i]));
+    }
+    function allActions(id, r, kind) {
+      return hasAction(id, string(r.turn), kind, r.players, 0)
+        && hasAction(id, string(r.turn), kind, r.players, 1)
+        && hasAction(id, string(r.turn), kind, r.players, 2)
+        && hasAction(id, string(r.turn), kind, r.players, 3)
+        && hasAction(id, string(r.turn), kind, r.players, 4)
+        && hasAction(id, string(r.turn), kind, r.players, 5);
+    }
+    function previousMove(id, r, uid, i) {
+      return r.order.size() <= i || r.order[i] != uid || i == 0
+        || exists(/databases/$(database)/documents/onlineRaces/$(id)/turns/$(string(r.turn))/moves/$(r.order[i-1]));
+    }
+    function inOrder(id, r, uid) {
+      return previousMove(id,r,uid,0) && previousMove(id,r,uid,1)
+        && previousMove(id,r,uid,2) && previousMove(id,r,uid,3)
+        && previousMove(id,r,uid,4) && previousMove(id,r,uid,5);
+    }
+    match /onlineRaces/{id} {
+      allow get: if signedIn() && id.matches('^[a-f0-9]{64}$');
+      allow list, delete: if false;
+      allow create: if signedIn() && id.matches('^[a-f0-9]{64}$')
+        && request.resource.data.keys().hasOnly(['version','track','laps','capacity','difficulty','creator','players','vehicles','phase','turn','stage','order'])
+        && validConfig(request.resource.data)
+        && request.resource.data.creator == request.auth.uid
+        && request.resource.data.players == [request.auth.uid]
+        && request.resource.data.vehicles.size() == 1 && vehicle(request.resource.data.vehicles[0])
+        && request.resource.data.phase == 'lobby' && request.resource.data.turn == 1
+        && request.resource.data.stage == 'gear' && request.resource.data.order == [];
+      allow update: if signedIn() && (
+        (resource.data.phase == 'lobby' && request.resource.data.phase == 'lobby'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['players','vehicles'])
+          && !(request.auth.uid in resource.data.players)
+          && resource.data.players.size() < resource.data.capacity
+          && request.resource.data.players == resource.data.players.concat([request.auth.uid])
+          && request.resource.data.vehicles.size() == resource.data.vehicles.size() + 1
+          && request.resource.data.vehicles == resource.data.vehicles.concat([request.resource.data.vehicles[resource.data.vehicles.size()]])
+          && vehicle(request.resource.data.vehicles[resource.data.vehicles.size()]))
+        || (resource.data.phase == 'lobby' && request.resource.data.phase == 'race'
+          && request.auth.uid == resource.data.creator
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phase']))
+        || (resource.data.phase == 'race' && member(resource.data)
+          && resource.data.stage == 'gear' && request.resource.data.stage == 'path'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stage','order'])
+          && request.resource.data.order.size() == resource.data.players.size()
+          && request.resource.data.order.toSet() == resource.data.players.toSet()
+          && allActions(id,resource.data,'gears'))
+        || (resource.data.phase == 'race' && member(resource.data)
+          && resource.data.stage == 'path' && request.resource.data.stage == 'gear'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['turn','phase','stage','order'])
+          && request.resource.data.phase in ['race','finished'] && request.resource.data.order == []
+          && request.resource.data.turn == resource.data.turn + 1
+          && allActions(id,resource.data,'moves'))
+      );
+      match /turns/{turn}/gears/{uid} {
+        allow get, list: if member(room(id));
+        allow create: if signedIn() && request.auth.uid == uid && member(room(id))
+          && room(id).phase == 'race' && room(id).stage == 'gear' && turn == string(room(id).turn)
+          && request.resource.data.keys().hasOnly(['version','gear'])
+          && request.resource.data.version == 1
+          && request.resource.data.gear is int && request.resource.data.gear >= 1 && request.resource.data.gear <= 8;
+        allow update, delete: if false;
+      }
+      match /turns/{turn}/moves/{uid} {
+        allow get, list: if member(room(id));
+        allow create: if signedIn() && request.auth.uid == uid && member(room(id))
+          && room(id).phase == 'race' && room(id).stage == 'path' && turn == string(room(id).turn)
+          && inOrder(id,room(id),uid)
+          && request.resource.data.keys().hasOnly(['version','distance','offset'])
+          && request.resource.data.version == 1
+          && request.resource.data.distance is number && request.resource.data.distance >= 0 && request.resource.data.distance <= 100
+          && request.resource.data.offset is number && request.resource.data.offset >= -2 && request.resource.data.offset <= 2;
+        allow update, delete: if false;
+      }
+    }
+
+  }
+}

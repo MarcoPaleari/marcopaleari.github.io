@@ -1,0 +1,79 @@
+(function(root){
+ 'use strict';
+ const G=typeof module==='undefined'?Grid:require('./grid');
+ const D=typeof module==='undefined'?Drive:require('./engine');
+ const F=typeof module==='undefined'?Finish:require('./finish');
+ function start(config,tracks){
+   const circuit=tracks[config.track];
+   if(!circuit||!Array.isArray(config.vehicles)||config.vehicles.length<1||config.vehicles.length>config.capacity)throw Error('Gara non valida');
+   const grid=G.start(circuit,config.laps,config.vehicles[0],config.capacity);
+   grid.aiLevel=config.difficulty;
+   config.vehicles.forEach((v,id)=>{grid.cars[id].state.vehicle=v});
+   grid.humans=config.vehicles.length;
+   return grid;
+ }
+ function begin(grid){
+   const humans=Array.from({length:grid.humans},(_,i)=>i);
+   G.prepare(grid,humans);
+   for(const car of grid.cars)car.start={...car.state};
+   return G.rank(grid).filter(c=>c.finish===null).map(c=>c.id);
+ }
+ function gearValid(car,g){
+   return Number.isInteger(g)&&g>=1&&g<=D.gearCount(car.state)&&Math.abs(g-car.state.gear)<=1;
+ }
+ function setup(grid,gears){
+   for(let id=0;id<grid.humans;id++){
+     const car=grid.cars[id],g=gears[id];
+     if(!gearValid(car,g))throw Error('Marcia non valida');
+     car.gear=g;
+   }
+ }
+ function validateMove(car,g,m){
+   if(!m||!Number.isFinite(m.distance)||!Number.isFinite(m.offset))throw Error('Mossa non valida');
+   const p=D.plan(car.state,g,m.distance,m.offset);
+   if(Math.abs(p.distance-m.distance)>1e-6||Math.abs(p.offset-m.offset)>1e-6)throw Error('Traiettoria fuori limite');
+ }
+ function walk(grid,gears,moves,turn,partial){
+   setup(grid,gears);
+   const order=G.rank(grid).filter(c=>c.finish===null).map(c=>c.id);
+   for(let id=0;id<grid.humans;id++)if(moves[id])validateMove(grid.cars[id],gears[id],moves[id]);
+   const photo=grid.cars.length>1&&F.possible(grid),steps=[];
+   let paths;
+   if(photo){
+     const declared=[];
+     for(const id of order){
+       if(id<grid.humans&&!moves[id])break;
+       const move=id<grid.humans?{gear:gears[id],...moves[id]}:null;
+       declared[id]=F.declare(grid,grid.cars[id],move,declared);
+     }
+     if(partial)return {photo,declared,steps,grid};
+     paths=F.resolve(grid,declared);
+     steps.push({id:null,paths});
+     steps.push({id:null,paths});
+     grid.order=order;grid.cursor=0;
+     G.settleAll(grid,paths,turn);
+   }else{
+     grid.order=order;grid.cursor=0;
+     paths=[];
+     for(const id of order){
+       if(id<grid.humans&&!moves[id])break;
+       const step=G.step(grid,moves[id],id<grid.humans?id:-1);
+       steps.push({id,paths:step});
+       paths.push({id,paths:step});
+       G.settle(grid,step,turn);
+     }
+   }
+   return {paths,steps,photo,grid,finished:grid.cars.some(c=>c.finish!==null)};
+ }
+ function prefix(grid,gears,moves,turn){
+   const copy={...grid,cars:grid.cars.map(c=>({...c,state:{...c.state},start:{...c.start}}))};
+   return walk(copy,gears,moves,turn,true);
+ }
+ function resolve(grid,gears,moves,turn){
+   if(!Array.from({length:grid.humans},(_,i)=>moves[i]).every(Boolean))throw Error('Mosse mancanti');
+   return walk(grid,gears,moves,turn,false);
+ }
+ const api={start,begin,resolve,prefix,gearValid};
+ root.OnlineEngine=api;
+ if(typeof module!=='undefined')module.exports=api;
+})(globalThis);

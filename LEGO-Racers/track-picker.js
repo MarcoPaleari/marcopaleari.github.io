@@ -90,7 +90,7 @@
  new MutationObserver(sync).observe(select, {attributes: true, attributeFilter: ['disabled']});
  window.TrackPicker = {sync};
  sync();
- if (lessons && !/^#replay=/.test(location.hash)) {
+ if (lessons && !/^#(?:replay|room)=/.test(location.hash)) {
   if (!select.disabled) dialog.showModal();
  }
 })();
