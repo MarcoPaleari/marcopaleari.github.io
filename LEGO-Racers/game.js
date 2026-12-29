@@ -13,7 +13,7 @@ const floor=new Image(),  pi=Math.PI;
 floor.src='floor.png';
 const tracks=room3D?.tracks||[Circuit,Eight];
 let circuit=tracks[0],grid,paths,locked=false,moving=null,photo=null;
-let onlineView=null,onlineSlot=0,onlineSeenTurn=0,onlineSeen=0,onlineAnimating=false,onlinePending=null;
+let onlineView=null,onlineSlot=0,onlineSeenTurn=0,onlineSeen=0,onlineAnimating=false,onlinePending=null,onlineQueue=[];
 const localCar=()=>grid.cars[onlineSlot];
 function place(car,ordered=Grid.rank(grid)){
  return car.finish===null?ordered.indexOf(car)+1:1+ordered.filter(other=>other.finish!==null&&other.finish<car.finish-1e-6).length;
@@ -917,10 +917,11 @@ function onlineControls(){
  $('#go').textContent=v.stage==='gear'?(v.gearSubmitted?'IN ATTESA':'CONFERMA MARCIA'):(v.canAim?'CONFERMA TRAIETTORIA':'IN ATTESA');
  if(!v.canAim&&v.stage==='path'||v.gearSubmitted&&v.stage==='gear')$('#tip').textContent='In attesa di '+(v.waiting||[]).map(uid=>'Pilota '+(v.players.indexOf(uid)+1)).join(', ');
 }
-function animateOnline(data){
- const {before,frame,turn:frameTurn}=data.animation;
- onlineAnimating=true;onlinePending=null;playing=true;locked=true;finished=false;
- grid=before;circuit=grid.circuit;grid.order=frame.grid.order;grid.cursor=0;
+function animateOnline(animation){
+ const {before,frame,turn:frameTurn,startCursor}=animation;
+ onlineAnimating=true;playing=true;locked=true;finished=false;
+ $('#go').disabled=true;$('#go').textContent='IN GARA';
+ grid=before;circuit=grid.circuit;grid.order=frame.grid.order;grid.cursor=startCursor;
  grid.cars.forEach((car,id)=>{car.gear=frame.grid.cars[id].gear});
  state=localCar().state;next=localCar().next;turn=frameTurn;
  const steps=frame.steps;let index=0;
@@ -928,8 +929,9 @@ function animateOnline(data){
    if(!onlineAnimating)return;
    if(index===steps.length){
      onlineAnimating=false;playing=false;moving=null;pose=null;recoveryPhase=0;
-     const latest=onlinePending||data;onlinePending=null;
-     window.LegoOnlineView.show({...latest,animation:null});return;
+     if(onlineQueue.length){animateOnline(onlineQueue.shift());return}
+     const latest=onlinePending;onlinePending=null;
+     if(latest)window.LegoOnlineView.show({...latest,animations:[]});return;
    }
    const item=steps[index];moving=item.id;paths=item.paths;
    const start=performance.now(),duration=frame.photo?1200:650;
@@ -949,8 +951,10 @@ function animateOnline(data){
 window.LegoOnlineView={
  tracks,
  show(data){
-   if(onlineAnimating){onlinePending=data;return}
-   if(data.animation&&onlineView){animateOnline(data);return}
+   if(onlineAnimating){onlinePending=data;onlineQueue.push(...(data.animations||[]));return}
+   if(data.animations?.length&&onlineView){
+     onlinePending=data;onlineQueue.push(...data.animations.slice(1));animateOnline(data.animations[0]);return;
+   }
    const {room,grid:nextGrid,slot,turn:nextTurn,ownGear,gearSubmitted,moveSubmitted,nextPilot,confirm}=data;
    if(!nextGrid)return;
    const key=nextTurn+':'+room.stage+':'+slot+':'+(data.nextPilot===room.players[slot]);
@@ -973,9 +977,12 @@ window.LegoOnlineView={
    $('#go').textContent=room.stage==='gear'?(gearSubmitted?'IN ATTESA':'CONFERMA MARCIA'):(onlineView.canAim?'CONFERMA TRAIETTORIA':'IN ATTESA');
    if(!onlineView.canAim&&room.stage==='path'||gearSubmitted&&room.stage==='gear')$('#tip').textContent='In attesa di '+(data.waiting||[]).map(uid=>'Pilota '+(room.players.indexOf(uid)+1)).join(', ');
    render();
+   if(data.animations?.length){
+     onlinePending=data;onlineQueue.push(...data.animations.slice(1));animateOnline(data.animations[0]);
+   }
  },
  leave(){
-   onlineView=null;onlineSlot=0;onlineSeenTurn=0;onlineSeen=0;onlinePending=null;onlineAnimating=false;
+   onlineView=null;onlineSlot=0;onlineSeenTurn=0;onlineSeen=0;onlinePending=null;onlineAnimating=false;onlineQueue=[];
    for(const el of [$('#trackPickerOpen'),$('#tutorialOpen'),$('#replaysOpen')])if(el)el.disabled=false;
    restart();
  }

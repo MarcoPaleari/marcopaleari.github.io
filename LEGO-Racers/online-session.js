@@ -25,6 +25,20 @@
      const [g,m]=await Promise.all([this.store.load(this.id,turn,'gears'),this.store.load(this.id,turn,'moves')]);
      return {gears:room.players.map(uid=>g[uid]?.gear),moves:room.players.map(uid=>m[uid]&&{distance:m[uid].distance,offset:m[uid].offset})};
    }
+   movement(turn,frame){
+     const count=this.movementTurn===turn?this.movementCount:0;
+     this.movementTurn=turn;this.movementCount=frame.steps.length;
+     if(count>=frame.steps.length)return;
+     const before=E.copyGrid(this.grid);
+     before.order=frame.grid.order;before.cursor=0;
+     for(const step of frame.steps.slice(0,count)){
+       if(frame.photo)break;
+       // Prefix and resolved frames use the same order and settlement rules.
+       const G=typeof module==='undefined'?Grid:require('./grid');
+       G.settle(before,step.paths,turn);
+     }
+     return {before,frame:{...frame,steps:frame.steps.slice(count)},turn,startCursor:count};
+   }
    async sync(){
      if(this.closed)return;
      this.dirty=true;
@@ -41,17 +55,19 @@
            this.grid=E.start({...room,vehicles:room.vehicles},this.tracks);
            this.order=E.begin(this.grid);
          }
-         let animation;
+         const animations=[];
          while(this.turn<room.turn){
            const {gears,moves}=await this.inputs(room,this.turn);
            const copy=E.copyGrid(this.grid);
            const frame=E.resolve(copy,gears,moves,this.turn);
-           if(this.observedTurn===this.turn&&room.turn===this.turn+1)animation={before:E.copyGrid(this.grid),frame,turn:this.turn};
+           if(this.observedTurn===this.turn&&room.turn===this.turn+1){
+             const animation=this.movement(this.turn,frame);if(animation)animations.push(animation);
+           }
            this.grid=copy;this.turn++;
            this.order=frame.finished?[]:E.begin(this.grid);
          }
          if(room.phase==='finished'){
-           this.onState({room,slot,grid:this.grid,turn:this.turn,order:this.order,animation});continue;
+           this.onState({room,slot,grid:this.grid,turn:this.turn,order:this.order,animations});continue;
          }
          if(this.watchTurn!==room.turn)this.watchRoom(room.turn);
          const {gears,moves}=await this.inputs(room,room.turn);
@@ -73,12 +89,13 @@
              this.preview=E.prefix(this.grid,gears,moves,room.turn);this.previewKey=signature;
            }
            preview=this.preview;
+           const animation=this.movement(this.turn,preview);if(animation)animations.push(animation);
          }
          const nextPilot=room.order.find(uid=>!moves[room.players.indexOf(uid)]);
          const waiting=room.stage==='gear'?room.players.filter((_,i)=>!Number.isInteger(gears[i])):room.order.filter(uid=>!moves[room.players.indexOf(uid)]);
          this.observedTurn=this.turn;
          this.onState({room,slot,grid:preview?.grid||this.grid,turn:this.turn,order:this.order,preview,
-           animation,gearSubmitted:Number.isInteger(gears[slot]),ownGear:gears[slot],moveSubmitted:Boolean(moves[slot]),nextPilot,waiting});
+           animations,gearSubmitted:Number.isInteger(gears[slot]),ownGear:gears[slot],moveSubmitted:Boolean(moves[slot]),nextPilot,waiting});
        }
        this.retryDelay=1000;if(!this.watchBroken){clearTimeout(this.timer);this.timer=null}
      }finally{this.busy=false}
