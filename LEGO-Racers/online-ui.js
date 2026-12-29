@@ -4,11 +4,11 @@
   const dialog=document.createElement('dialog');
  dialog.id='onlineDialog';dialog.setAttribute('aria-labelledby','onlineTitle');
  dialog.innerHTML='<header><strong id="onlineTitle">GARA ONLINE</strong><button id="onlineClose" aria-label="Chiudi">×</button></header>'+
- '<section id="onlineCreate"><p>Organizza una gara e invita gli altri piloti con un link privato.</p>'+
+ '<section id="onlineCreate"><p>Organizza una gara e invita gli altri piloti con un codice o un link privato.</p>'+
  '<label>Pista<select id="onlineTrack"></select></label><label>Giri<select id="onlineLaps"></select></label>'+
  '<label>Posti totali<select id="onlineCapacity"></select></label><label>Avversari IA<select id="onlineDifficulty"><option value="normal">Normale</option><option value="easy">Facile</option></select></label>'+
- '<label>Il tuo veicolo<select id="onlineVehicle"><option value="monoposto">Monoposto</option><option value="t1">T1</option></select></label><button id="onlineCreateButton">Crea gara</button></section>'+
- '<section id="onlineLobby" hidden><p id="onlineRaceInfo"></p><p id="onlineLobbyInfo"></p><p>Conserva il link per rientrare nella gara.</p><label>Link di invito<input id="onlineLink" readonly></label><button id="onlineCopy">Copia link</button>'+
+ '<label>Il tuo veicolo<select id="onlineVehicle"><option value="monoposto">Monoposto</option><option value="t1">T1</option></select></label><button id="onlineCreateButton">Crea gara</button><label>Codice di una gara<input id="onlineCodeInput" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="ABCD-EFGH-JK23"></label><button id="onlineCodeEnter">Apri gara</button></section>'+
+ '<section id="onlineLobby" hidden><p id="onlineRaceInfo"></p><p id="onlineLobbyInfo"></p><p>Conserva il codice o il link per rientrare nella gara.</p><label>Codice di invito<input id="onlineInviteCode" readonly></label><button id="onlineCopyCode">Copia codice</button><label>Link di invito<input id="onlineLink" readonly></label><button id="onlineCopy">Copia link</button>'+
  '<label id="onlineJoinVehicle">Il tuo veicolo<select id="onlineGuestVehicle"><option value="monoposto">Monoposto</option><option value="t1">T1</option></select></label>'+
  '<button id="onlineJoin">ENTRA</button><button id="onlineStart">Avvia gara</button><button id="onlineLeave">Lascia la schermata</button></section>'+
  '<p id="onlineStatus" role="status" aria-live="polite"></p>';
@@ -19,9 +19,9 @@
  $('#onlineLaps').value='3';
  for(let n=2;n<=6;n++)$('#onlineCapacity').add(new Option(n+' piloti',n));
  $('#onlineCapacity').value='3';
- let store,session,id,lastRoom;
- const parse=()=>/^#room=([a-f0-9]{64})$/.exec(location.hash)?.[1];
- function link(key){const u=new URL(location.href);u.hash='room='+key;return u.href}
+ let store,session,id,lastRoom,inviteCode;
+ const parse=()=>{const v=/^#room=([a-zA-Z0-9-]+)$/.exec(location.hash)?.[1];return v&&(/^[a-f0-9]{64}$/.test(v)?{key:v}:{code:v})};
+ function link(key){const u=new URL(location.href);u.hash='room='+(inviteCode?OnlineCode.format(inviteCode):key);return u.href}
  function show(){if(!dialog.open)dialog.showModal()}
  function error(e){status(e?.message||'Connessione non riuscita')}
  async function connect(){return store||(store=await OnlineStore.open())}
@@ -32,6 +32,8 @@
    lastRoom=room;
    $('#onlineCreate').hidden=true;$('#onlineLobby').hidden=false;
    $('#onlineLink').value=link(id);
+   $('#onlineInviteCode').value=inviteCode?OnlineCode.format(inviteCode):'';
+   $('#onlineInviteCode').parentElement.hidden=$('#onlineCopyCode').hidden=!inviteCode;
    $('#onlineRaceInfo').textContent=view.tracks[room.track]?.name+' · '+room.laps+(room.laps===1?' giro':' giri');
    $('#onlineLobbyInfo').textContent=slot<0&&room.phase!=='lobby'?'La gara è già iniziata. Puoi rientrare solo con il browser usato per partecipare.':slot<0&&room.players.length>=room.capacity?'La lobby è completa.':room.players.length+' / '+room.capacity+' piloti umani · Gli altri posti saranno occupati dall’IA.';
    $('#onlineJoin').hidden=slot>=0||room.phase!=='lobby'||room.players.length>=room.capacity;
@@ -50,14 +52,14 @@
      button.title='Gara online · Invito';
    }
  }
- async function attach(key){
-   await connect();session?.close();id=key;
+ async function attach(key,code){
+   await connect();session?.close();id=key;inviteCode=code;
    history.replaceState(null,'',link(key));
-   session=new OnlineSession.Session(store,key,view.tracks,state,error);
+   session=new OnlineSession.Session(store,key,view.tracks,state,e=>{error(e);const tip=document.querySelector('#tip');if(tip)tip.textContent='Errore gara: '+(e.message||'connessione interrotta')+' · Nuovo tentativo automatico'});
    await session.open();
  }
  function leave(){
-   session?.close();session=null;id=null;lastRoom=null;
+   session?.close();session=null;id=null;lastRoom=null;inviteCode=null;
    const u=new URL(location.href);u.hash='';history.replaceState(null,'',u.href);
    if(dialog.open)dialog.close();
    $('#onlineCreate').hidden=false;$('#onlineLobby').hidden=true;status('');
@@ -77,9 +79,23 @@
  });
  $('#onlineCreateButton').onclick=()=>run(async()=>{
    await connect();
-   const key=await store.create({track:Number($('#onlineTrack').value),laps:Number($('#onlineLaps').value),
-     capacity:Number($('#onlineCapacity').value),difficulty:$('#onlineDifficulty').value},$('#onlineVehicle').value);
-   await attach(key);
+   const config={track:Number($('#onlineTrack').value),laps:Number($('#onlineLaps').value),
+     capacity:Number($('#onlineCapacity').value),difficulty:$('#onlineDifficulty').value};
+   for(let i=0;i<5;i++){
+     const code=OnlineCode.generate(),key=await OnlineCode.id(code);
+     try{await store.create(config,$('#onlineVehicle').value,key);await attach(key,code);return}
+     catch(e){if(e.code!=='code-collision')throw e}
+   }
+   throw Error('Impossibile creare un codice, riprova');
+ });
+ $('#onlineCodeEnter').onclick=()=>run(async()=>{
+   const code=OnlineCode.normalize($('#onlineCodeInput').value);
+   await attach(await OnlineCode.id(code),code);
+ });
+ $('#onlineCopyCode').onclick=()=>run(async()=>{
+   const value=OnlineCode.format(inviteCode);
+   try{await navigator.clipboard.writeText(value);status('Codice copiato')}
+   catch{$('#onlineInviteCode').focus();$('#onlineInviteCode').select();status('Seleziona e copia il codice')}
  });
  $('#onlineJoin').onclick=()=>run(async()=>{await store.join(id,$('#onlineGuestVehicle').value);await session.sync()});
  $('#onlineStart').onclick=()=>run(async()=>{await store.start(id);await session.sync()});
@@ -89,5 +105,5 @@
  });
  $('#onlineLeave').onclick=leave;
  const key=parse();
- if(key){show();$('#onlineCreate').hidden=true;$('#onlineLobby').hidden=true;status('Connessione…');run(async()=>{await attach(key);status('')})}
+ if(key){show();$('#onlineCreate').hidden=true;$('#onlineLobby').hidden=true;status('Connessione…');run(async()=>{const code=key.code&&OnlineCode.normalize(key.code);await attach(key.key||await OnlineCode.id(code),code);status('')})}
 })();

@@ -36,19 +36,18 @@
  function walk(grid,gears,moves,turn,partial){
    setup(grid,gears);
    const order=G.rank(grid).filter(c=>c.finish===null).map(c=>c.id);
-   for(let id=0;id<grid.humans;id++)if(moves[id])validateMove(grid.cars[id],gears[id],moves[id]);
    const photo=grid.cars.length>1&&F.possible(grid),steps=[];
    let paths;
    if(photo){
      const declared=[];
      for(const id of order){
        if(id<grid.humans&&!moves[id])break;
+       if(id<grid.humans)validateMove(grid.cars[id],gears[id],moves[id]);
        const move=id<grid.humans?{gear:gears[id],...moves[id]}:null;
        declared[id]=F.declare(grid,grid.cars[id],move,declared);
      }
      if(partial)return {photo,declared,steps,grid};
      paths=F.resolve(grid,declared);
-     steps.push({id:null,paths});
      steps.push({id:null,paths});
      grid.order=order;grid.cursor=0;
      G.settleAll(grid,paths,turn);
@@ -57,6 +56,7 @@
      paths=[];
      for(const id of order){
        if(id<grid.humans&&!moves[id])break;
+       if(id<grid.humans)validateMove(grid.cars[id],gears[id],moves[id]);
        const step=G.step(grid,moves[id],id<grid.humans?id:-1);
        steps.push({id,paths:step});
        paths.push({id,paths:step});
@@ -65,15 +65,16 @@
    }
    return {paths,steps,photo,grid,finished:grid.cars.some(c=>c.finish!==null)};
  }
+ function copyGrid(grid){return {...grid,cars:grid.cars.map(c=>({...c,state:{...c.state},start:{...c.start}}))}}
  function prefix(grid,gears,moves,turn){
-   const copy={...grid,cars:grid.cars.map(c=>({...c,state:{...c.state},start:{...c.start}}))};
+   const copy=copyGrid(grid);
    return walk(copy,gears,moves,turn,true);
  }
  function resolve(grid,gears,moves,turn){
    if(!Array.from({length:grid.humans},(_,i)=>moves[i]).every(Boolean))throw Error('Mosse mancanti');
    return walk(grid,gears,moves,turn,false);
  }
- const api={start,begin,resolve,prefix,gearValid};
+ const api={start,begin,resolve,prefix,gearValid,copyGrid};
  root.OnlineEngine=api;
  if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

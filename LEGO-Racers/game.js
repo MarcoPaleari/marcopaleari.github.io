@@ -169,7 +169,7 @@ function fit(){
    for(let i=0;i<=12;i++)include(pointPosition(course.at(i/12)),.45);
  }
  const guidedSchool=document.body.classList.contains('guided-school');
- const startFrame=!guidedSchool&&state.gear===0&&(room3D?.startFrameForTrack?.(circuit)??room3D?.startFrame);
+ const startFrame=!guidedSchool&&!onlineView&&state.gear===0&&(room3D?.startFrameForTrack?.(circuit)??room3D?.startFrame);
  if(startFrame){
    const available=w-(startFrame.reserve??66);
    autoScale=Math.max(startFrame.minScale??20,Math.min(available/startFrame.width,(bottom-top)/startFrame.depth));
@@ -325,7 +325,19 @@ function drawCars(p,preview){
  }
  for(const {x,y,a,spec,id} of cars.sort((a,b)=>a.y-b.y)){
    if(!room3D)vehicle(x,y,a+viewAngle,1,spec,id===2);
-   if(id===onlineSlot)continue;
+   if(id===onlineSlot){
+     if(onlineView&&!playing&&!finished){
+       ctx.save();ctx.translate(x,y-scale*.67);ctx.rotate(Math.PI/2);
+       const size=Math.max(24,Math.min(38,scale*.75));
+       ctx.beginPath();ctx.moveTo(size*.9,0);ctx.lineTo(size*.15,-size*.48);
+       ctx.lineTo(size*.15,-size*.2);ctx.lineTo(-size*.38,-size*.2);
+       ctx.lineTo(-size*.38,size*.2);ctx.lineTo(size*.15,size*.2);
+       ctx.lineTo(size*.15,size*.48);ctx.closePath();
+       ctx.fillStyle='#ffdf31';ctx.strokeStyle='#302016';ctx.lineWidth=4;
+       ctx.stroke();ctx.fill();ctx.restore();
+     }
+     continue;
+   }
    ctx.save();ctx.translate(x,y-scale*.51);
    ctx.fillStyle=rivalColors[id];ctx.strokeStyle='#20262e';ctx.lineWidth=2;
    if(locked&&!playing&&!finished&&!photo&&!onlineView){
@@ -344,7 +356,9 @@ function drawCars(p,preview){
        ctx.strokeText(label,0,-12);ctx.fillText(label,0,-12);ctx.lineWidth=2;
      }
    }
-   ctx.beginPath();ctx.moveTo(-6,-7);ctx.lineTo(6,-7);ctx.lineTo(0,0);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+   if(!onlineView){ctx.beginPath();ctx.moveTo(-6,-7);ctx.lineTo(6,-7);ctx.lineTo(0,0);ctx.closePath();ctx.fill();ctx.stroke()}
+   else if(playing&&moving===id){ctx.font='bold 12px Arial';ctx.textAlign='center';ctx.strokeText('P'+(id+1),0,-12);ctx.fillText('P'+(id+1),0,-12)}
+   ctx.restore();
  }
 }
 function drawWake(ctx){
@@ -422,7 +436,7 @@ function render(){
    ctx=hud;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
  }
  let preview;
- if(!replayMode&&!playing&&!finished&&!photo?.waiting&&(!onlineView||onlineView.canAim)&&!window.Lesson?.blocksCanvas()){
+ if(!replayMode&&!playing&&!finished&&!photo?.waiting&&(!onlineView||onlineView.canAim||onlineView.stage==='gear'&&!onlineView.gearSubmitted)&&!window.Lesson?.blocksCanvas()){
  ctx.save();
  const l=Drive.limits(state,gear),f=freeLimits(),a=f.wide,b=l.wide;
  const frame=aimFrame(),canAim=!frame||frame.fraction>0;
@@ -901,16 +915,47 @@ function onlineControls(){
  if(v.gearSubmitted||v.stage==='path'||finished)Array.from(gears.children).forEach(b=>b.disabled=true);
  $('#go').disabled=playing||finished||(v.stage==='gear'?v.gearSubmitted:!v.canAim);
  $('#go').textContent=v.stage==='gear'?(v.gearSubmitted?'IN ATTESA':'CONFERMA MARCIA'):(v.canAim?'CONFERMA TRAIETTORIA':'IN ATTESA');
- if(!v.canAim&&v.stage==='path'||v.gearSubmitted&&v.stage==='gear')$('#tip').textContent='In attesa degli altri piloti';
+ if(!v.canAim&&v.stage==='path'||v.gearSubmitted&&v.stage==='gear')$('#tip').textContent='In attesa di '+(v.waiting||[]).map(uid=>'Pilota '+(v.players.indexOf(uid)+1)).join(', ');
+}
+function animateOnline(data){
+ const {before,frame,turn:frameTurn}=data.animation;
+ onlineAnimating=true;onlinePending=null;playing=true;locked=true;finished=false;
+ grid=before;circuit=grid.circuit;grid.order=frame.grid.order;grid.cursor=0;
+ grid.cars.forEach((car,id)=>{car.gear=frame.grid.cars[id].gear});
+ state=localCar().state;next=localCar().next;turn=frameTurn;
+ const steps=frame.steps;let index=0;
+ function step(){
+   if(!onlineAnimating)return;
+   if(index===steps.length){
+     onlineAnimating=false;playing=false;moving=null;pose=null;recoveryPhase=0;
+     const latest=onlinePending||data;onlinePending=null;
+     window.LegoOnlineView.show({...latest,animation:null});return;
+   }
+   const item=steps[index];moving=item.id;paths=item.paths;
+   const start=performance.now(),duration=frame.photo?1200:650;
+   function tick(now){
+     if(!onlineAnimating)return;
+     const t=Math.max(0,Math.min(1,(now-start)/duration));
+     progress=Math.min(1,t/.85);recoveryPhase=Math.max(0,(t-.85)/.15);
+     pose=paths[onlineSlot]?animated(paths[onlineSlot]):localCar().state;render();
+     if(t<1){requestAnimationFrame(tick);return}
+     if(!frame.photo)Grid.settle(grid,paths,frameTurn);
+     index++;step();
+   }
+   requestAnimationFrame(tick);
+ }
+ step();
 }
 window.LegoOnlineView={
  tracks,
  show(data){
+   if(onlineAnimating){onlinePending=data;return}
+   if(data.animation&&onlineView){animateOnline(data);return}
    const {room,grid:nextGrid,slot,turn:nextTurn,ownGear,gearSubmitted,moveSubmitted,nextPilot,confirm}=data;
    if(!nextGrid)return;
    const key=nextTurn+':'+room.stage+':'+slot+':'+(data.nextPilot===room.players[slot]);
    const changed=!onlineView||onlineView.key!==key;
-   onlineSlot=slot;onlineView={key,stage:room.stage,gearSubmitted,confirm,photo:data.preview?.photo,declarations:data.preview?.declared,canAim:room.stage==='path'&&nextPilot===room.players[slot]&&!moveSubmitted};
+   onlineSlot=slot;onlineView={key,stage:room.stage,gearSubmitted,confirm,photo:data.preview?.photo,declarations:data.preview?.declared,waiting:data.waiting,players:room.players,canAim:room.stage==='path'&&nextPilot===room.players[slot]&&!moveSubmitted};
    grid=nextGrid;circuit=grid.circuit;picker.value=String(tracks.indexOf(circuit));window.TrackPicker?.sync();
    state=localCar().state;next=localCar().next;turn=nextTurn;finished=room.phase==='finished';
    playing=false;pose=null;photo=null;photoPanel.hidden=true;locked=room.stage==='path';
@@ -926,7 +971,7 @@ window.LegoOnlineView={
    if(gearSubmitted||locked||finished)Array.from(gears.children).forEach(b=>b.disabled=true);
    $('#go').disabled=finished||(room.stage==='gear'?gearSubmitted:!onlineView.canAim);
    $('#go').textContent=room.stage==='gear'?(gearSubmitted?'IN ATTESA':'CONFERMA MARCIA'):(onlineView.canAim?'CONFERMA TRAIETTORIA':'IN ATTESA');
-   if(!onlineView.canAim&&room.stage==='path'||gearSubmitted&&room.stage==='gear')$('#tip').textContent='In attesa degli altri piloti';
+   if(!onlineView.canAim&&room.stage==='path'||gearSubmitted&&room.stage==='gear')$('#tip').textContent='In attesa di '+(data.waiting||[]).map(uid=>'Pilota '+(room.players.indexOf(uid)+1)).join(', ');
    render();
  },
  leave(){

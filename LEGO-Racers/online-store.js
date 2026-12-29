@@ -17,11 +17,15 @@
    const roomRef=id=>sdk.doc(db,'onlineRaces',id);
    const actions=(id,turn,kind)=>sdk.collection(db,'onlineRaces',id,'turns',String(turn),kind);
    const actionRef=(id,turn,kind)=>sdk.doc(actions(id,turn,kind),uid);
-   async function create(config,vehicle){
-     const id=randomId();
-     await sdk.setDoc(roomRef(id),{version:1,track:config.track,laps:config.laps,capacity:config.capacity,
-       difficulty:config.difficulty,creator:uid,players:[uid],vehicles:[vehicle],phase:'lobby',turn:1,stage:'gear',order:[]});
-     return id;
+   async function create(config,vehicle,key=randomId()){
+     const ref=roomRef(key);
+     await sdk.runTransaction(db,async tx=>{
+       const old=await tx.get(ref);
+       if(old.exists()){const e=Error('Codice già utilizzato');e.code='code-collision';throw e}
+       tx.set(ref,{version:1,track:config.track,laps:config.laps,capacity:config.capacity,
+         difficulty:config.difficulty,creator:uid,players:[uid],vehicles:[vehicle],phase:'lobby',turn:1,stage:'gear',order:[]});
+     });
+     return key;
    }
    async function read(id){
      const snap=await sdk.getDocFromServer(roomRef(id));
