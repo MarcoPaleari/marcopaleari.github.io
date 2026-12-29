@@ -30,6 +30,11 @@ function makeRoom3D(stage){
  floorPaint.width=paint.width;floorPaint.height=paint.height;
  const floorMap=new THREE.CanvasTexture(floorPaint);
  floorMap.colorSpace=THREE.SRGBColorSpace;floorMap.flipY=false;
+ const hallPaint=document.createElement('canvas'),hallInk=hallPaint.getContext('2d');
+ const hallDensity=2;
+ hallPaint.width=870*hallDensity;hallPaint.height=363*hallDensity;
+ const hallMap=new THREE.CanvasTexture(hallPaint);
+ hallMap.colorSpace=THREE.SRGBColorSpace;hallMap.flipY=false;
  let lastMarkings,lastCircuit;
  function markings(next,wake){
    const key=[turn,next,locked,wake?scale:0,finished].join('/');
@@ -59,6 +64,13 @@ function makeRoom3D(stage){
      floorInk.clearRect(s.x-s.w/2-.23,s.y-s.h/2-.13,s.w+.46,s.h+.26);
    }
    floorMap.needsUpdate=true;
+   if(circuit.corridoio){
+     hallInk.setTransform(1,0,0,1,0,0);hallInk.clearRect(0,0,hallPaint.width,hallPaint.height);
+     hallInk.setTransform(density,0,0,density,(circuit.startX-380)*hallDensity,(circuit.startY-177)*hallDensity);
+     drawCourse(hallInk,next,density);
+     if(wake)wake(hallInk);
+     hallMap.needsUpdate=true;
+   }
  }
  function layout(k,shade,track){
    const {T,root,group,box,tex}=k;
@@ -204,6 +216,9 @@ function makeRoom3D(stage){
    buildLayout=track=>layout(k,shade,track);
    const marks=new T.Mesh(new T.PlaneGeometry(roomWidth,roomDepth),new T.MeshBasicMaterial({map:floorMap,transparent:true,depthWrite:false}));
    marks.position.set(roomWidth/2,roomDepth/2,.51);marks.renderOrder=-1;root.add(marks);
+   const hallMarks=new T.Mesh(new T.PlaneGeometry(870,363),new T.MeshBasicMaterial({map:hallMap,transparent:true,depthWrite:false}));
+   hallMarks.position.set(815,358.5,.53);hallMarks.renderOrder=-1;root.add(hallMarks);
+   k.hallMarks=hallMarks;
    box(root,roomWidth/2,roomDepth+1,1.5,roomWidth,2,3,0xba8856,.5);
  }
  function create(k,scene,renderer){
@@ -216,7 +231,8 @@ function makeRoom3D(stage){
    function furniture(shown,track){
      for(const object of k.occluders){
        const {parent,bounds,meshes}=object;
-       if(!parent.visible||(parent.parent!==root&&parent.parent!==activeLayout))continue;
+       if(!parent.visible||(parent.parent===k.passage&&!k.passage.visible)||
+         (parent.parent!==root&&parent.parent!==activeLayout&&parent.parent!==k.passage))continue;
        let opacity=1;
        for(const car of shown){
          if(track.surfaces&&car.position.z>15&&parent.userData.raisedFurniture)continue;
@@ -293,6 +309,8 @@ function makeRoom3D(stage){
        if(activeLayout)activeLayout.visible=false;
        activeLayout=layout;layout.visible=true;
        k.setElevated(Boolean(track.surfaces));
+       k.setPassage(Boolean(track.corridoio));
+       k.hallMarks.visible=Boolean(track.corridoio);
        renderer.shadowMap.needsUpdate=true;
      }
      const ratio=Math.min(dpr,Math.sqrt(1900000/(w*h)));
@@ -341,7 +359,7 @@ function makeRoom3D(stage){
    const rug=Math.hypot((X(q.x,track)-98)/64,(Y(q.y,track)-142)/84.5)<1?.49/unit:0;
    return Math.max(z,rug);
  }
- return {tracks:[Volo,Perimetro,Bedroom,Incrocio],markings,surfaceHeight,frameFloor:true,tilt:.79,
+ return {tracks:[Volo,Perimetro,Bedroom,Incrocio,...Corridoio],markings,surfaceHeight,frameFloor:true,tilt:.79,
    angleForTrack:track=>track===Perimetro ? .07 : -.22,
    startFrameForTrack:track=>track===Volo?{width:310/unit,depth:304/unit,depthOffset:128/unit,offsetX:-18/unit,minScale:12,reserve:24}:null,
    startFrame:{width:300/unit,depth:225/unit,depthOffset:54/unit},

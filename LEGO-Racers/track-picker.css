@@ -74,3 +74,5 @@
  }
  header #vehicle{color:#89e8df}
 }
+
+.track-chapter { grid-column: 1 / -1; margin: 1rem 0 0; }

@@ -6,6 +6,8 @@
  const cards = document.querySelector('#trackPickerCards');
  const descriptions = {
   Cameretta: 'Un giro tra i giochi della stanza.',
+  'Fuori dalla porta': 'Un breve giro dalla cameretta al corridoio e ritorno.',
+  'A tutto gas': 'Un lungo rettilineo nel corridoio per accelerare e sorpassare.',
   Perimetro: 'Un percorso lungo intorno alla cameretta.',
   Incrocio: 'Due passaggi che si incontrano al centro.',
   Volo: 'Salta dalla scrivania e risali sul letto.',
@@ -33,6 +35,7 @@
   current.textContent = select.selectedOptions[0]?.textContent || 'Circuito';
   open.disabled = select.disabled;
   for (const card of cards.children) {
+   if (!card.dataset.value) continue;
    const selected = card.dataset.value === select.value;
    card.setAttribute('aria-pressed', String(selected));
    card.querySelector('.track-card-status').textContent = selected ? '✓ Scelta' : 'Scegli pista';
@@ -40,7 +43,7 @@
   if (select.disabled && dialog.open) dialog.close();
  }
  // The select remains authoritative, including rejected changes and lesson locks.
- const order = ['Cameretta', 'Perimetro', 'Incrocio', 'Volo'];
+ const order = ['Cameretta', 'Perimetro', 'Incrocio', 'Volo', 'Fuori dalla porta', 'A tutto gas'];
  [...select.options].sort((a, b) => {
   const ai = order.indexOf(a.textContent), bi = order.indexOf(b.textContent);
   return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi);
@@ -60,6 +63,10 @@
    select.dispatchEvent(new Event('change', {bubbles: true}));
    sync(); dialog.close();
   });
+  if (data.corridoio && !cards.querySelector('[data-chapter="corridoio"]')) {
+   const title = document.createElement('h4'); title.dataset.chapter = 'corridoio';
+   title.className = 'track-chapter'; title.textContent = 'Corridoio'; cards.append(title);
+  }
   cards.append(card);
  });
  const lessons = document.querySelector('#trackPickerLessons');
