@@ -21,7 +21,16 @@ function makeRoom3D(stage){
  const X=(x,track)=>track.startX+x*unit,Y=(y,track)=>track.startY+y*unit;
  const roomWidth=380,roomDepth=352,pixelsPerCm=3;
  const loading=document.querySelector('#loading');
- let draw,latest,buildLayout;
+ let draw,latest,buildLayout,hallPlane;
+ function houseBounds(track){
+   const floors=track.house.floors;
+   return [
+     Math.min(...floors.map(f=>X(f.x-f.w/2,track))),
+     Math.max(...floors.map(f=>X(f.x+f.w/2,track))),
+     Math.min(...floors.map(f=>Y(f.y-f.h/2,track))),
+     Math.max(...floors.map(f=>Y(f.y+f.h/2,track)))
+   ];
+ }
  const paint=document.createElement('canvas'),ink=paint.getContext('2d');
  paint.width=roomWidth*pixelsPerCm;paint.height=roomDepth*pixelsPerCm;
  const map=new THREE.CanvasTexture(paint);
@@ -65,14 +74,101 @@ function makeRoom3D(stage){
    }
    floorMap.needsUpdate=true;
    if(circuit.corridoio){
+     const [left,right,top,bottom]=houseBounds(circuit);
+     const width=right-left,height=bottom-top;
+     const pw=Math.ceil(width*hallDensity),ph=Math.ceil(height*hallDensity);
+     if(hallPaint.width!==pw||hallPaint.height!==ph){
+       hallPaint.width=pw;hallPaint.height=ph;
+     }
+     if(hallPlane){
+       hallPlane.scale.set(width,height,1);
+       hallPlane.position.set((left+right)/2,(top+bottom)/2,.53);
+     }
      hallInk.setTransform(1,0,0,1,0,0);hallInk.clearRect(0,0,hallPaint.width,hallPaint.height);
-     hallInk.setTransform(density,0,0,density,(circuit.startX-380)*hallDensity,(circuit.startY-177)*hallDensity);
+     hallInk.setTransform(density,0,0,density,(circuit.startX-left)*hallDensity,(circuit.startY-top)*hallDensity);
      drawCourse(hallInk,next,density);
      if(wake)wake(hallInk);
      hallMap.needsUpdate=true;
    }
  }
+ function houseLayout(k,shade,track){
+   const {T,root,group,box,ball,wood,floor}=k;
+   const objects=group(root);
+   const cm=p=>[X(p.x,track),Y(p.y,track),p.w*unit,p.h*unit];
+   for(const f of track.house.floors){
+     const [x,y,w,h]=cm(f),map=floor.clone();
+     map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(w/155,h/176);map.needsUpdate=true;
+     const mat=new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.18,roughness:.48,
+       color:f.type==='hall'?0xe9d5b9:0xfff1dc});
+     box(objects,x,y,-1.5,w,h,3,mat);
+   }
+   const trim=0xfff0d9,lower=0x9ca78a,ivory=0xefdcc3;
+   for(const prop of track.props){
+     const [x,y,w,h]=cm(prop),g=group(objects,x,y);
+     if(prop.type==='wall'){
+       box(g,0,0,43,w,h,86,lower);
+       box(g,0,0,160.5,w,h,149,ivory);
+       box(g,0,0,5,w+1,h+1,10,trim,.35);
+       box(g,0,0,10,w+1.4,h+1.4,1.3,trim,.35);
+       k.occluder(g);
+       continue;
+     }
+     if(!['bed','desk','nightstand','wardrobe','sideboard','chair','box','solid'].includes(prop.type)){
+       g.removeFromParent();continue;
+     }
+     const heights={bed:52,desk:76,nightstand:59.2,wardrobe:190,sideboard:86,chair:46,box:18,solid:20};
+     const height=heights[prop.type],timber=wood(0xb77d48);
+     shade(x,y,.13,w*1.35,h*1.35,.48,0,objects);
+     if(prop.type==='box'){
+       box(g,0,0,height/2,w,h,height,0x297380,.55);
+       box(g,0,0,height-.6,w+.6,h+.6,1.2,0xe89a48,.3);
+     }else if(prop.type==='wardrobe'||prop.type==='sideboard'){
+       box(g,0,0,height/2,w,h,height,timber,.45);
+       box(g,0,0,height-.7,w+1,h+1,1.4,0xc58b50,.35);
+     }else{
+       const thickness=prop.type==='bed'?9:prop.type==='chair'?3:3.5;
+       const supports=prop.supports||[];
+       if(supports.length){
+         for(const s of supports){
+           const sx=(s.x-prop.x)*unit,sy=(s.y-prop.y)*unit;
+           box(g,sx,sy,(height-thickness)/2,s.w*unit,s.h*unit,height-thickness,timber,.25);
+         }
+       }else{
+         for(const a of [-1,1])for(const b of [-1,1])
+           box(g,a*(w/2-2),b*(h/2-2),(height-thickness)/2,3,3,height-thickness,timber,.25);
+       }
+       box(g,0,0,height-thickness/2,w,h,thickness,timber,.45);
+       if(prop.type==='bed'){
+         box(g,0,0,height+.8,w-.9,h-1,2.4,0xe8cda4,.8);
+         box(g,0,-h/2+8,height+2.5,w*.77,13,3,trim,1);
+         box(g,0,h*.15,height+2,w-.7,h*.59,2.1,0x668d91,.7);
+       }else if(prop.type==='chair'){
+         box(g,0,-h/2+1.3,height+11,w,2.6,22,0x829c8c,.6);
+       }
+     }
+     k.occluder(g);
+   }
+   for(const door of track.house.doors){
+     const [x,y,w,h]=cm(door),g=group(objects,x,y);
+     if(door.axis==='y')g.rotation.z=Math.PI/2;
+     const span=door.axis==='y'?h:w,depth=door.axis==='y'?w:h;
+     for(const side of [-1,1])box(g,side*(span/2+1.25),0,104,2.5,depth+1,208,trim,.4);
+     box(g,0,0,210,span+5,depth+1,4,trim,.4);
+     if(door.closed){
+       box(g,0,0,101,span-2,3.8,202,wood(0xb87e4c),.6);
+       if(door.double)box(g,0,-2,101,.65,.5,198,0x71482d);
+       box(g,door.double?3:span/2-5,-2,98,2,2,5,0xb58133,.4);
+     }else{
+       // Pocket door rails stay within the jamb footprint when open.
+       for(const side of [-1,1])box(g,side*(span/2+1.25),-depth/2-.15,104,
+         .7,.4,194,0xb58133,.15);
+     }
+     k.occluder(g);
+   }
+   return objects;
+ }
  function layout(k,shade,track){
+   if(track.corridoio&&track.house)return houseLayout(k,shade,track);
    const {T,root,group,box,tex}=k;
    const objects=group(root);
    for(const prop of track.props){
@@ -215,9 +311,9 @@ function makeRoom3D(stage){
    k.contactMap=ao;
    buildLayout=track=>layout(k,shade,track);
    const marks=new T.Mesh(new T.PlaneGeometry(roomWidth,roomDepth),new T.MeshBasicMaterial({map:floorMap,transparent:true,depthWrite:false}));
-   marks.position.set(roomWidth/2,roomDepth/2,.51);marks.renderOrder=-1;root.add(marks);
-   const hallMarks=new T.Mesh(new T.PlaneGeometry(870,363),new T.MeshBasicMaterial({map:hallMap,transparent:true,depthWrite:false}));
-   hallMarks.position.set(815,358.5,.53);hallMarks.renderOrder=-1;root.add(hallMarks);
+   marks.position.set(roomWidth/2,roomDepth/2,.51);marks.renderOrder=-1;root.add(marks);k.roomMarks=marks;
+   const hallMarks=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:hallMap,transparent:true,depthWrite:false}));
+   hallPlane=hallMarks;hallMarks.renderOrder=-1;root.add(hallMarks);
    k.hallMarks=hallMarks;
    box(root,roomWidth/2,roomDepth+1,1.5,roomWidth,2,3,0xba8856,.5);
  }
@@ -231,8 +327,8 @@ function makeRoom3D(stage){
    function furniture(shown,track){
      for(const object of k.occluders){
        const {parent,bounds,meshes}=object;
-       if(!parent.visible||(parent.parent===k.passage&&!k.passage.visible)||
-         (parent.parent!==root&&parent.parent!==activeLayout&&parent.parent!==k.passage))continue;
+       if(!parent.visible||(parent.parent===k.bedroom&&!k.bedroom.visible)||
+         (parent.parent!==root&&parent.parent!==activeLayout&&parent.parent!==k.bedroom))continue;
        let opacity=1;
        for(const car of shown){
          if(track.surfaces&&car.position.z>15&&parent.userData.raisedFurniture)continue;
@@ -302,7 +398,7 @@ function makeRoom3D(stage){
      }
      return garage.get(key);
    }
-   return ({track,p,origin,scale,angle,tilt,w,h,dpr,cars,preview})=>{
+   return ({track,p,origin,scale,angle,tilt,w,h,dpr,cars,preview,route,target})=>{
      if(!layouts.has(track))layouts.set(track,buildLayout(track));
      const layout=layouts.get(track);
      if(layout!==activeLayout){
@@ -310,7 +406,13 @@ function makeRoom3D(stage){
        activeLayout=layout;layout.visible=true;
        k.setElevated(Boolean(track.surfaces));
        k.setPassage(Boolean(track.corridoio));
+       k.roomMarks.visible=!track.corridoio;
        k.hallMarks.visible=Boolean(track.corridoio);
+       if(track.corridoio){
+         const [left,right,top,bottom]=houseBounds(track);
+         k.hallMarks.scale.set(right-left,bottom-top,1);
+         k.hallMarks.position.set((left+right)/2,(top+bottom)/2,.53);
+       }
        renderer.shadowMap.needsUpdate=true;
      }
      const ratio=Math.min(dpr,Math.sqrt(1900000/(w*h)));
@@ -347,6 +449,11 @@ function makeRoom3D(stage){
      };
      const shown=cars.map(q=>pose(q,q.id));
      if(preview&&cars.length)shown.push(pose({...preview,key:cars[0].key},'ghost'));
+     if(track.corridoio&&route){
+       const sight=q=>({position:new T.Vector3(X(q.x,track),Y(q.y,track),surfaceHeight(q,track)*unit)});
+       for(let i=0;i<=16;i++)shown.push(sight(route.at(i/16)));
+       if(target)shown.push(sight(target));
+     }
      furniture(shown,track);
      renderer.render(scene,cam);
    };
@@ -356,6 +463,7 @@ function makeRoom3D(stage){
  }).catch(e=>{loading.textContent='Impossibile caricare la cameretta 3D. Ricarica la pagina.';console.error(e)});
  function surfaceHeight(q,track){
    const z=track.surfaces&&q.z!=null?q.z:World.height(q,track.props,track.surfaces);
+   if(track.corridoio)return z;
    const rug=Math.hypot((X(q.x,track)-98)/64,(Y(q.y,track)-142)/84.5)<1?.49/unit:0;
    return Math.max(z,rug);
  }

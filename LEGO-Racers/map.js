@@ -28,8 +28,20 @@ function overview(p,next){
  const x0=Math.min(left,p.x-3),x1=Math.max(right,p.x+3),y0=Math.min(top,p.y-3),y1=Math.max(bottom,p.y+3);
  const k=Math.min((vertical?h:w)/(x1-x0),(vertical?w:h)/(y1-y0));
  c.translate(w/2,h/2);c.rotate(angle);c.scale(k,k);c.translate(-(x0+x1)/2,-(y0+y1)/2);
- c.lineJoin='round';c.strokeStyle='#ffffff12';c.lineWidth=2.2;c.stroke(racingLine);
+ c.lineJoin='round';
+ if(circuit.corridoio&&circuit.house){
+   for(const f of circuit.house.floors){
+     c.fillStyle={bedroom:'#a98762',hall:'#b89974',storage:'#977958'}[f.type]||'#a98762';
+     c.fillRect(f.x-f.w/2,f.y-f.h/2,f.w,f.h);
+   }
+ }else{
+   c.strokeStyle='#ffffff12';c.lineWidth=2.2;c.stroke(racingLine);
+ }
  for(const o of circuit.props){
+   if(circuit.corridoio&&o.type==='door')continue;
+   if(circuit.corridoio&&o.type==='wall'){
+     c.fillStyle='#66584c';c.fillRect(o.x-o.w/2,o.y-o.h/2,o.w,o.h);continue;
+   }
    if(o.supports){
      c.fillStyle='#c68c5133';c.fillRect(o.x-o.w/2,o.y-o.h/2,o.w,o.h);
      c.fillStyle='#d5ad76';
@@ -48,13 +60,25 @@ function overview(p,next){
      }
    }else drawProp(c,o,k);
  }
+ if(circuit.corridoio&&circuit.house){
+   for(const d of circuit.house.doors){
+     c.save();c.translate(d.x,d.y);if(d.axis==='y')c.rotate(Math.PI/2);
+     const span=d.axis==='y'?d.h:d.w;
+     c.strokeStyle='#795235';c.lineWidth=.2;c.beginPath();
+     if(d.closed){c.moveTo(-span/2,0);c.lineTo(span/2,0)}
+     else{for(const side of [-1,1]){c.moveTo(side*span/2,-.25);c.lineTo(side*span/2,.25)}}
+     c.stroke();c.restore();
+   }
+ }
  for(const s of circuit.surfaces||[]){
    c.fillStyle={bed:'#93716b',nightstand:'#9a754e',desk:'#b48158',book1:'#587a85',book2:'#a9654e',ramp:'#967853'}[s.kind]||'#967853';
    c.fillRect(s.x-s.w/2,s.y-s.h/2,s.w,s.h);
    c.strokeStyle='#ffebcc70';c.lineWidth=1/k;
    c.strokeRect(s.x-s.w/2,s.y-s.h/2,s.w,s.h);
  }
- c.strokeStyle='#f8efd5';c.lineWidth=2/k;c.setLineDash([6/k,5/k]);c.stroke(racingLine);c.setLineDash([]);
+ if(!circuit.corridoio){
+   c.strokeStyle='#f8efd5';c.lineWidth=2/k;c.setLineDash([6/k,5/k]);c.stroke(racingLine);c.setLineDash([]);
+ }
  for(const [x,y,a] of circuit.arrows){
    c.save();c.translate(x,y);c.rotate(a);c.fillStyle='#fff3d4';c.beginPath();c.moveTo(.45,0);c.lineTo(-.25,.32);c.lineTo(-.25,-.32);c.fill();c.restore();
  }

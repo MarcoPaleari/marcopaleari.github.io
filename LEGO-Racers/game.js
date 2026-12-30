@@ -341,7 +341,7 @@ function drawCars(p,preview){
      cars.push({...playing?(paths[c.id]?animated(paths[c.id]):c.state):c.state,key:c.state.vehicle,id:c.id});
    }
    room3D.draw({track:circuit,p,scale,origin,angle:viewAngle,tilt,w:innerWidth,h:innerHeight,
-     dpr:devicePixelRatio||1,cars,preview:preview?.end});
+     dpr:devicePixelRatio||1,cars,preview:preview?.end,route:preview,target:preview?plan.end:null});
  }
  const cars=[{x:origin[0],y:origin[1],a:p.a,spec:activeVehicle(),id:onlineSlot}];
  for(const car of grid.cars.filter(c=>c.id!==onlineSlot)){

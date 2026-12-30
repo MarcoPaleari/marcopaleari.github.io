@@ -80,8 +80,11 @@ async function buildStudio(canvas,race){
    });
    if(meshes.length)occluders.push({parent,bounds,meshes,opacity:1});
  }
- const k={T,root,box,ball,rod,group,wood,mat,tex,floor,art,race,occluder,occluders,variant,setElevated};
- buildRoom(k);buildBed(k);buildDesk(k);buildShelf(k);
+ const bedroom=group(root);
+ const k={T,root,bedroom,box,ball,rod,group,wood,mat,tex,floor,art,race,occluder,occluders,variant,setElevated,
+   setPassage:enabled=>{bedroom.visible=!enabled}};
+ const bedroomKit={...k,root:bedroom};
+ buildRoom(bedroomKit);buildBed(bedroomKit);buildDesk(bedroomKit);buildShelf(bedroomKit);
  root.traverse(o=>{if(o.isMesh){o.castShadow=!o.userData.noShadow&&!o.material.transparent;o.receiveShadow=true}});
  // Batch static copies of matching geometry and material in room coordinates.
  root.updateMatrixWorld(true);
@@ -95,7 +98,7 @@ async function buildStudio(canvas,race){
  for(const a of batches.values())if(a.length>2){
    const m=new T.InstancedMesh(a[0].geometry,a[0].material,a.length);
    m.castShadow=a[0].castShadow;m.receiveShadow=true;
-   a.forEach((v,i)=>{m.setMatrixAt(i,new T.Matrix4().multiplyMatrices(inv,v.matrixWorld));v.removeFromParent()});root.add(m);
+   a.forEach((v,i)=>{m.setMatrixAt(i,new T.Matrix4().multiplyMatrices(inv,v.matrixWorld));v.removeFromParent()});bedroom.add(m);
  }
  const sky=new T.HemisphereLight(0xfff8ec,0xffd5a5,1.15);sky.position.set(0,0,1);scene.add(sky);
  const fill=new T.DirectionalLight(0xfff5e9,1.45);fill.position.set(130,-310,520);fill.target.position.set(190,-155,0);
