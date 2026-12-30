@@ -13,7 +13,7 @@
   let phase='welcome', lesson=false, stage=0, selected=false, aimed=false, opened=false, flightGuide=false;
   const exercises=[
     {gear:1,distance:2.05,offset:.12,title:'Parti in prima',text:'Porta la freccia verso il bersaglio ad almeno 2 lunghezze per rendere disponibile la seconda.'},
-    {gear:2,distance:3.05,offset:.12,title:'Passa in seconda',text:'Accompagna la curva e raggiungi almeno 3 lunghezze per preparare la terza.'},
+    {gear:2,distance:3.05,offset:.12,title:'Passa in seconda',text:'Accompagna la curva e raggiungi almeno 3 lunghezze per preparare la terza. I bordi curvi mostrano fin dove puoi sterzare a ogni distanza.'},
     {gear:3,distance:3.1,offset:-.35,title:'Passa in terza',text:'Accompagna la curva e resta entro 3,2 lunghezze per poter tornare in seconda.'},
     {gear:2,distance:1.65,offset:0,title:'Frena in seconda',text:'Riduci la distanza sotto il minimo della seconda e tieni premuto brevemente per frenare.'}
   ];

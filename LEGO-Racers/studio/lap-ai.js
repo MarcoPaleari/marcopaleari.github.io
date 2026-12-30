@@ -103,11 +103,11 @@ const LapAI=(()=>{
      const distances=new Set([l.low,l.min,l.max,l.high,(l.min+l.max)/2,(l.max+l.high)/2]);
      for(const d of distances){
        if(d<l.low||d>l.high)continue;
-       const wide=d<l.min?D.plan(state,g,d,l.wide).offset:l.wide;
+       const {angle,wide}=D.offsetLimits(state,g,d);
        const offsets=new Set([0,-wide,wide]);
        for(let i=1;i<=5;i++){
-         offsets.add(-l.angle*i/5);
-         offsets.add(l.angle*i/5);
+         offsets.add(-angle*i/5);
+         offsets.add(angle*i/5);
        }
        for(const angle of offsets){
          const plan=D.plan(state,g,d,angle);
@@ -189,7 +189,7 @@ const LapAI=(()=>{
    return best;
  }
 
- function steer(grid,car,others,contact,near,gear){
+ function steer(grid,car,others,contact,near,gear,accept=()=>true){
    const style=drivers[car.id]||drivers[1+(car.id-1)%2],{state,lap,next}=car;
    const s=project(grid.road,state,next).s;
    // A previous crawl behind another first-gear car calls for finding open
@@ -214,7 +214,7 @@ const LapAI=(()=>{
      if(seen.has(first))continue;
      seen.add(first);
      const path=first.path??R.resolve(first.plan,grid.circuit,next,{lap,laps:grid.laps});
-     if(!path.hit&&!path.missedCurb&&others.every(other=>contact(path,other)===Infinity))return path;
+     if(!path.hit&&!path.missedCurb&&others.every(other=>contact(path,other)===Infinity)&&accept(path))return path;
    }
  }
  return {road,steer};

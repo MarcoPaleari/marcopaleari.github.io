@@ -65,14 +65,19 @@ $('#audio').onclick=()=>{if(Sfx.toggle())Sfx.gear(gear);$('#audio').setAttribute
 let next=0,finished=false,notice='',missedCurb=false;
 const percent=n=>Number(n.toFixed(1)).toLocaleString('it-IT');
 const freeLimits=()=>Drive.limits({...state,fuel:0,tires:0},gear);
+const steering=(s,free=false)=>Drive.offsetLimits(free?{...state,tires:0}:state,gear,s);
 const gears=$('#gears');
 let gearPreview;
 function previewGears(){
  const id=onlineView?onlineSlot:0;
  if(!locked||playing||finished||photo||onlineView?.photo||(onlineView&&!onlineView.canAim)||state.flight||grid.order?.[grid.cursor]!==id)return [];
- if(gearPreview?.grid!==grid||gearPreview.plan!==plan||gearPreview.cursor!==grid.cursor||gearPreview.id!==id){
+ const signature=grid.cars.map(car=>{
+   const s=car.state;
+   return [car.gear,car.finish,s.x,s.y,s.a,s.z,s.gear,s.lastDistance,s.fuel,s.tires,s.draft].join('/');
+ }).join('|');
+ if(gearPreview?.grid!==grid||gearPreview.plan!==plan||gearPreview.cursor!==grid.cursor||gearPreview.id!==id||gearPreview.signature!==signature){
    const path=Grid.step(grid,plan,id)[id];
-   gearPreview={grid,plan,id,cursor:grid.cursor,end:path?.end};
+   gearPreview={grid,plan,id,signature,cursor:grid.cursor,end:path?.end};
  }
  return gearPreview.end?Drive.allowedGears(gearPreview.end):[];
 }
@@ -104,7 +109,9 @@ function update(){
    b.classList.toggle('next-gear',nextGears.includes(i+1));
    b.setAttribute('aria-pressed',gear===i+1&&!(window.Lesson?.active()&&['intro','gear'].includes(window.Lesson.phase())));
  });
- $('#turn').textContent='Giro '+localCar().lap+'/'+grid.laps+' · T'+turn+' · '+position()+'°/'+grid.cars.length;
+ if(!window.RaceHud)$('#turn').textContent='Giro '+localCar().lap+'/'+grid.laps+' · T'+turn+' · '+position()+'°/'+grid.cars.length;
+ document.body.classList.toggle('race-live',raceStarted());
+ window.RaceHud?.sync(localCar().lap,grid.laps,position(),grid.cars.length,turn,raceStarted());
  $('#go').textContent=playing?'IN GARA':photo?.waiting?'IN ATTESA':automatic?'CONTINUA':locked?(photo?'TRAIETTORIA':'MUOVI'):'MARCIA '+gear;
  $('#go').disabled=playing||finished||Boolean(photo?.waiting)||(window.Lesson?.allowsGo&&!window.Lesson.allowsGo({locked,plan,state,gear}));$('#reset').disabled=playing||Boolean(photo?.waiting)||Boolean(window.Lesson?.active());
  dial('#fuel','BENZINA',state.fuel,plan.fuelCost);
@@ -163,7 +170,7 @@ function fit(){
    up=Math.min(y-pad,up);down=Math.max(y+pad,down);
  };
  if(!frame||frame.start.t<1)for(let i=0;i<=40;i++){
-   const offset=l.wide*(i/20-1);
+   const offset=steering(l.high).wide*(i/20-1);
    const a=heading+offset;
    const chord=Drive.chord(l.high,offset);
    include(frame?aimPosition(l.high,offset,frame):[chord*Math.cos(a),chord*Math.sin(a)*tilt]);
@@ -173,7 +180,7 @@ function fit(){
    // Fit actual reachable touch-downs before aiming so the camera stays put during a drag.
    for(const distance of new Set([l.min,l.max,l.high])){
      for(let i=0;i<=12;i++){
-       const candidate=Drive.plan(state,gear,distance,l.wide*(i/6-1));
+       const candidate=Drive.plan(state,gear,distance,steering(distance).wide*(i/6-1));
        if(Math.max(candidate.end.y,candidate.at(.5).y)<jump.y)continue;
        const path=Race.resolve(candidate,circuit,next,{lap:localCar().lap,laps:grid.laps});
        if(path.flightStart==null)continue;
@@ -301,12 +308,13 @@ function aimHandle(){
  return targetPoint(plan.distance,plan.offset);
 }
 function sector(a,b,from,to,color,edge,frame){
- if(b<=a||to<=from)return;
+ const low=typeof from==='function'?from:()=>from,high=typeof to==='function'?to:()=>to;
+ if(b<=a||high(b)<=low(b))return;
  ctx.beginPath();
- for(let i=0;i<=60;i++)ctx.lineTo(...targetPoint(b,from+(to-from)*i/60,frame));
- for(let i=1;i<=20;i++)ctx.lineTo(...targetPoint(b+(a-b)*i/20,to,frame));
- for(let i=60;i>=0;i--)ctx.lineTo(...targetPoint(a,from+(to-from)*i/60,frame));
- for(let i=1;i<=20;i++)ctx.lineTo(...targetPoint(a+(b-a)*i/20,from,frame));
+ for(let i=0;i<=60;i++)ctx.lineTo(...targetPoint(b,low(b)+(high(b)-low(b))*i/60,frame));
+ for(let i=1;i<=40;i++){const s=b+(a-b)*i/40;ctx.lineTo(...targetPoint(s,high(s),frame))}
+ for(let i=60;i>=0;i--)ctx.lineTo(...targetPoint(a,low(a)+(high(a)-low(a))*i/60,frame));
+ for(let i=1;i<=40;i++){const s=a+(b-a)*i/40;ctx.lineTo(...targetPoint(s,low(s),frame))}
  ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.strokeStyle=edge;ctx.lineWidth=2;ctx.stroke();
 }
 function vehicle(x,y,angle,alpha,spec=activeVehicle(),tint=false){
@@ -456,24 +464,28 @@ function render(){
  let preview;
  if(!replayMode&&!playing&&!finished&&!photo?.waiting&&(!onlineView||onlineView.canAim||onlineView.stage==='gear'&&!onlineView.gearSubmitted)&&!window.Lesson?.blocksCanvas()){
  ctx.save();
- const l=Drive.limits(state,gear),f=freeLimits(),a=f.wide,b=l.wide;
+ const l=Drive.limits(state,gear),f=freeLimits();
+ const freeAngle=s=>steering(s,true).angle,wideAngle=s=>steering(s).wide;
+ const negative=fn=>s=>-fn(s);
  const frame=aimFrame(),canAim=!frame||frame.fraction>0;
  const collision=aimCollision();
  preview=collisionPreview.route;
  const draftStart=f.high-l.draftBonus;
  if(canAim){
- sector(f.low,draftStart,-a,a,'#ffe13966','#fff3a8',frame);
+ sector(f.low,draftStart,negative(freeAngle),freeAngle,'#ffe13966','#fff3a8',frame);
  if(l.draftBonus){
-   sector(draftStart,f.high,-a,a,'#31ffce99','#86ffe4',frame);
+   sector(draftStart,f.high,negative(freeAngle),freeAngle,'#31ffce99','#86ffe4',frame);
    ctx.save();ctx.translate(...targetPoint(draftStart+l.draftBonus/2,0,frame));
    ctx.font='bold 12px Arial';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#103a38';ctx.fillStyle='#87ffdf';
    ctx.strokeText('SCIA',0,-22);ctx.fillText('SCIA',0,-22);ctx.restore();
  }
  // Reveal only the extension the player is actually exploring.
- if(boundary.includes('turbo')||plan.fuelCost>1e-8)sector(f.high,l.high,-a,a,'#016baa45','#b3f2ff',frame);
+ if(boundary.includes('turbo')||plan.fuelCost>1e-8)sector(f.high,l.high,negative(freeAngle),freeAngle,'#016baa45','#b3f2ff',frame);
  if(boundary.includes('gomme')||plan.tireCost>1e-8){
-   sector(l.low,f.low,-a,a,'#f3521b42','#ffdfb6',frame);
-   for(const sign of [-1,1])sector(f.low,f.high,sign>0?a:-b,sign>0?b:-a,'#f3521b42','#ffdfb6',frame);
+   sector(l.low,f.low,negative(wideAngle),wideAngle,'#f3521b42','#ffdfb6',frame);
+   const reach=boundary.includes('turbo')||plan.fuelCost>1e-8?l.high:f.high;
+   sector(f.low,reach,freeAngle,wideAngle,'#f3521b42','#ffdfb6',frame);
+   sector(f.low,reach,negative(wideAngle),negative(freeAngle),'#f3521b42','#ffdfb6',frame);
  }
  }
  const launch=preview.flightStart;
@@ -585,7 +597,8 @@ function aim(point){
    }
  }
  const raw=Drive.plan(state,gear,d,a);
- const freeD=Math.max(f.low,Math.min(f.high,d)),freeA=Math.max(-f.wide,Math.min(f.wide,a));
+ const freeD=Math.max(f.low,Math.min(f.high,d)),freeWide=steering(freeD,true).wide;
+ const freeA=Math.max(-freeWide,Math.min(freeWide,a));
  const kind=(raw.fuelCost>1e-8?'T':'')+(raw.tireCost>1e-8?'G':'');
  if(!kind){
    releaseLimit();plan=raw;
@@ -630,7 +643,7 @@ canvas.onpointerdown=e=>{
  const arrow=circuit.surfaces?aimHandle():null;
  const near=arrow?Math.hypot(point[0]-arrow[0],point[1]-arrow[1])<18:
    Math.hypot(Drive.chord(d,Math.max(-Math.PI/2,Math.min(Math.PI/2,a)))*Math.cos(a)-plan.chord*Math.cos(plan.offset),Drive.chord(d,Math.max(-Math.PI/2,Math.min(Math.PI/2,a)))*Math.sin(a)-plan.chord*Math.sin(plan.offset))*scale<24;
- const inside=d>=l.low&&d<=l.high&&Math.abs(a)<=l.wide;
+ const inside=d>=l.low&&d<=l.high&&Math.abs(a)<=steering(d).wide;
  if(window.Lesson?.guided()&&!near&&!inside){aim(point);clearGesture();return}
  action=(!onlineView||onlineView.canAim)&&e.button===0&&(near||inside)&&(!window.Lesson?.active()||!['intro','gear','lock','moving','vehicle','done'].includes(window.Lesson.phase()))?'aim':'pan';
  if(window.Lesson?.guided()&&action!=='aim'){clearGesture();return}
@@ -671,7 +684,8 @@ function beginTurn(defaultGear){
    while(photo.order[photo.cursor]!==0)declareRival();
    showDeclarations();
  }
- select(defaultGear);
+ const allowed=Drive.allowedGears(state);
+ select(allowed.reduce((best,g)=>Math.abs(g-defaultGear)<Math.abs(best-defaultGear)?g:best));
  window.dispatchEvent(new CustomEvent('lego-race-turn',{detail:{turn,locked,gear}}));
 }
 function showDeclarations(){
@@ -983,7 +997,9 @@ window.LegoOnlineView={
    state=localCar().state;next=localCar().next;turn=nextTurn;finished=room.phase==='finished';
    playing=false;pose=null;photo=null;photoPanel.hidden=true;locked=room.stage==='path';
    if(changed){
-     clearGesture();manual=false;gear=ownGear||Math.max(1,state.gear);
+     clearGesture();manual=false;
+     const allowed=Drive.allowedGears(state),preferred=ownGear||Math.max(1,state.gear);
+     gear=allowed.reduce((best,g)=>Math.abs(g-preferred)<Math.abs(best-preferred)?g:best);
      const l=Drive.limits(state,gear);plan=Drive.plan(state,gear,(l.min+l.max)/2,0);
      buildGears();fit();
    }

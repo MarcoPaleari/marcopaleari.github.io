@@ -143,7 +143,7 @@ const Race=(()=>{
        const change=reflected-start.a;
        const turn=Math.abs(Math.atan2(Math.sin(change),Math.cos(change)));
        const tooShort=traveled+1e-6<plan.recovery.min;
-       const tooSharp=turn>plan.recovery.turn+1e-6;
+       const tooSharp=turn>plan.recovery.turnPerLength*traveled+1e-6;
        const frontal=dot<=-Math.SQRT1_2||tooShort||tooSharp;
        impact=frontal?'frontal':'glancing';
        const tangent=Math.atan2(n.y,n.x)+(vy*n.x-vx*n.y>=0?1:-1)*Math.PI/2;

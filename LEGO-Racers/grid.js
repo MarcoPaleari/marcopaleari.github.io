@@ -174,10 +174,12 @@ const Grid=(()=>{
    if(!grid.guideGates)return L.steer(grid,car,others,contact,near,gear);
    const guide={...grid,circuit:{...grid.circuit,gates:grid.guideGates}};
    const next=Math.min(car.guideNext??0,grid.guideGates.length-1);
-   const path=L.steer(guide,{...car,next},others,contact,near,gear);
-   if(!path)return;
-   const actual=R.resolve(D.plan(car.state,path.gear,path.distance,path.offset),grid.circuit,car.next,{lap:car.lap,laps:grid.laps});
-   if(!actual.hit&&!actual.missedCurb&&others.every(other=>contact(actual,other)===Infinity))return actual;
+   let actual;
+   const path=L.steer(guide,{...car,next},others,contact,near,gear,candidate=>{
+     actual=R.resolve(D.plan(car.state,candidate.gear,candidate.distance,candidate.offset),grid.circuit,car.next,{lap:car.lap,laps:grid.laps});
+     return !actual.hit&&!actual.missedCurb&&others.every(other=>contact(actual,other)===Infinity);
+   });
+   if(path)return actual;
  }
  function choose(grid,car,others){
    if(grid.road){
@@ -200,7 +202,8 @@ const Grid=(()=>{
      const forward=dx*Math.cos(p.a)+dy*Math.sin(p.a);
      return forward>0&&forward<=l.high+1.1&&Math.abs(dy*Math.cos(p.a)-dx*Math.sin(p.a))<1.1;
    });
-   const angles=[aim,heading,(aim+heading)/2,0,aim-.16,aim+.16,-l.wide,l.wide];
+   const wide=D.offsetLimits(state,g,l.high).wide;
+   const angles=[aim,heading,(aim+heading)/2,0,aim-.16,aim+.16,-wide,wide];
    if(passing)angles.push(.21,-.21,.28,-.28,.35,-.35);
    for(const a of angles){
      for(const length of new Set([D.arc(d,a),l.min,l.max,l.low,l.high,(l.min+l.max)/2])){
@@ -310,7 +313,7 @@ const Grid=(()=>{
    if(path.finished||path.push||time>=1)return;
    if(path.end.flight){
      if(!path.waiting||path.end.flight.elapsed<path.end.flight.duration)return;
-     const end={...path.end,gear:1};
+     const end={...path.end,gear:1,lastDistance:null};
      delete end.flight;
      Object.assign(end,R.ground(end,circuit));
      path={...path,end,at:()=>end};

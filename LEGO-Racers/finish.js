@@ -34,7 +34,8 @@ const Finish=(()=>{
      const remaining=grid.circuit.gates.slice(car.next).reverse();
      for(const g of D.allowedGears(p)){
        const limits=D.limits(p,g);
-       if(remaining.every(gate=>reachable(gate,p,limits)))return true;
+       const reach={...limits,wide:D.offsetLimits(p,g,limits.high).wide};
+       if(remaining.every(gate=>reachable(gate,p,reach)))return true;
      }
      return false;
    });
@@ -65,8 +66,9 @@ const Finish=(()=>{
        const planned=car.planned?.path.gear===g?car.planned:null;
        consider(G.choose(grid,{...car,gear:g,planned},others));
      }
-     if(laps.lap!==laps.laps||!reachable(gate,p,limits))continue;
-     const move=D.plan(p,g,limits.high,limits.wide);
+     const reach={...limits,wide:D.offsetLimits(p,g,limits.high).wide};
+     if(laps.lap!==laps.laps||!reachable(gate,p,reach))continue;
+     const move=D.plan(p,g,limits.high,reach.wide);
      const angles=[0,move.offset,-move.offset,move.offset/2,-move.offset/2];
      for(const side of [-.5,0,.5]){
        const x=gate.x-side*gate.width*gate.dy-p.x,y=gate.y+side*gate.width*gate.dx-p.y;

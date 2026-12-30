@@ -40,6 +40,19 @@
       wide: angle + available(steer, state.tires) * radians
     };
   }
+  function offsetLimits(state, gear, distance) {
+    const { gears, brake, steer } = profile(state);
+    const [, top] = gears[gearNumber(gear, gears.length) - 1];
+    const l = limits(state, gear);
+    const s = clamp(distance, l.low, l.high);
+    const brakeCost = expense(brake, Math.max(0, l.min - s));
+    const scale = s / top;
+    const maxOffset = 89.9 * radians;
+    return {
+      angle: Math.min(maxOffset, l.angle * scale),
+      wide: Math.min(maxOffset, (l.angle + available(steer, state.tires - brakeCost) * radians) * scale)
+    };
+  }
   function plan(state, gear, distance, offset) {
     const { gears, turbo, brake, steer } = profile(state);
     const allowed = allowedGears(state);
@@ -50,10 +63,10 @@
     const fuelCost = expense(turbo, Math.max(0, d - l.max));
     const brakeCost = expense(brake, Math.max(0, l.min - d));
     // Braking uses the tire reserve before extra steering.
-    const extraAngle = available(steer, state.tires - brakeCost) * radians;
-    const maxAngle = l.angle + extraAngle;
+    const maxAngle = offsetLimits(state, g, d).wide;
     const o = clamp(offset, -maxAngle, maxAngle);
-    const steerCost = expense(steer, Math.max(0, Math.abs(o) - l.angle) / radians);
+    const top = gears[g - 1][1];
+    const steerCost = expense(steer, Math.max(0, Math.abs(o) * top / d - l.angle) / radians);
     const tireCost = brakeCost + steerCost;
     function at(t, origin = state) {
       const u = clamp(t, 0, 1);
@@ -71,10 +84,11 @@
     if (state.vehicle !== undefined) end.vehicle = vehicleId(state.vehicle);
     // An impact cannot spend tyres on behalf of the driver.
     const lower = limits(state, Math.max(1, g - 1));
-    const recovery = { min: lower.min, turn: lower.angle * 2 };
+    const lowerTop = gears[Math.max(1, g - 1) - 1][1];
+    const recovery = { min: lower.min, turnPerLength: lower.angle * 2 / lowerTop };
     return { start: state, distance: d, chord: chord(d, o), offset: o, fuelCost, tireCost, end, at, recovery };
   }
-  const Drive = { initial, gearCount, allowedGears, limits, plan, chord, arc };
+  const Drive = { initial, gearCount, allowedGears, limits, offsetLimits, plan, chord, arc };
   root.Drive = Drive;
   if (typeof module !== "undefined" && module.exports) module.exports = Drive;
 })(globalThis);
