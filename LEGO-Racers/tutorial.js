@@ -12,9 +12,9 @@
   }
   let phase='welcome', lesson=false, stage=0, selected=false, aimed=false, opened=false, flightGuide=false;
   const exercises=[
-    {gear:1,distance:1.75,offset:.12,title:'Parti in prima',text:'Scegli una traiettoria breve verso la curva.'},
-    {gear:2,distance:2.65,offset:.12,title:'Passa in seconda',text:'Aumenta la distanza e accompagna la curva.'},
-    {gear:3,distance:3.55,offset:-.35,title:'Passa in terza',text:'Allunga la traiettoria sul tratto davanti a te.'},
+    {gear:1,distance:2.05,offset:.12,title:'Parti in prima',text:'Porta la freccia verso il bersaglio ad almeno 2 lunghezze per rendere disponibile la seconda.'},
+    {gear:2,distance:3.05,offset:.12,title:'Passa in seconda',text:'Accompagna la curva e raggiungi almeno 3 lunghezze per preparare la terza.'},
+    {gear:3,distance:3.1,offset:-.35,title:'Passa in terza',text:'Accompagna la curva e resta entro 3,2 lunghezze per poter tornare in seconda.'},
     {gear:2,distance:1.65,offset:0,title:'Frena in seconda',text:'Riduci la distanza sotto il minimo della seconda e tieni premuto brevemente per frenare.'}
   ];
   function show(title,body,options=''){content.innerHTML=`<span class="eyebrow">Scuola di guida ${lesson&&['gear','lock','aim','move','moving'].includes(phase)?' · '+String(stage+1).padStart(2,'0')+' / 04':''}</span><h2>${title}</h2><p>${body}</p>${options}`;panel.hidden=false}
@@ -28,9 +28,13 @@
     try{window.LegoRace.start({track:'Cameretta',laps:1,vehicle:'monoposto',players:1,singleModel:true,draft:false,solo:true})}catch(_){lesson=false;document.body?.classList.remove('guided-school');show('Un momento','Attendi la fine della mossa e riprova.','<button class="action" data-do="first">RIPROVA</button>');return}
     lesson=true;stage=0;beginExercise();
   }
-  function beginExercise(){selected=false;aimed=false;phase='gear';const g=exercises[stage].gear;show('Tocca la '+g+'� marcia','Prepara la prossima mossa con la '+g+'� marcia.');view('#gears button:nth-child('+g+')');refresh()}
   function aimPrompt(){const e=exercises[stage];phase='aim';show(stage===1?'Imposta la curva':e.title,e.text+' Trascina verso il bersaglio.');view('canvas',true);refresh()}
-  function isValid(plan){if(!plan)return false;const e=exercises[stage];return Math.abs(plan.distance-e.distance)<.19&&Math.abs(plan.offset-e.offset)<.10&&(stage!==3||plan.tireCost>0)}
+  function isValid(plan){
+    if(!plan)return false;
+    const e=exercises[stage],d=plan.distance;
+    const nextShift=stage===0?d>=2:stage===1?d>=3:stage===2?d<=3.2:true;
+    return nextShift&&Math.abs(d-e.distance)<.19&&Math.abs(plan.offset-e.offset)<.10&&(stage!==3||plan.tireCost>0);
+  }
   function flight(){
     restoreVehicle();document.body.classList.remove('guided-school','vehicle-selection');
     lesson=false;window.LegoRace.start({track:'Volo',laps:1,vehicle:'monoposto',players:2});

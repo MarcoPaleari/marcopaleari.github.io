@@ -66,6 +66,16 @@ let next=0,finished=false,notice='',missedCurb=false;
 const percent=n=>Number(n.toFixed(1)).toLocaleString('it-IT');
 const freeLimits=()=>Drive.limits({...state,fuel:0,tires:0},gear);
 const gears=$('#gears');
+let gearPreview;
+function previewGears(){
+ const id=onlineView?onlineSlot:0;
+ if(!locked||playing||finished||photo||onlineView?.photo||(onlineView&&!onlineView.canAim)||state.flight||grid.order?.[grid.cursor]!==id)return [];
+ if(gearPreview?.grid!==grid||gearPreview.plan!==plan||gearPreview.cursor!==grid.cursor||gearPreview.id!==id){
+   const path=Grid.step(grid,plan,id)[id];
+   gearPreview={grid,plan,id,cursor:grid.cursor,end:path?.end};
+ }
+ return gearPreview.end?Drive.allowedGears(gearPreview.end):[];
+}
 function buildGears(){
  const count=Drive.gearCount(state);
  if(gears.children.length===count)return;
@@ -87,7 +97,13 @@ function dial(id,label,value,cost){
 }
 function update(){
  const automatic=state.flight&&Race.controlStart(state).t>=1;
- Array.from(gears.children).forEach((b,i)=>{b.disabled=finished||playing||locked||automatic||Math.abs(i+1-state.gear)>1||(window.Lesson?.allowsGear&&!window.Lesson.allowsGear(i+1));b.setAttribute('aria-pressed',gear===i+1&&!(window.Lesson?.active()&&['intro','gear'].includes(window.Lesson.phase())))});
+ const allowed=Drive.allowedGears(state);
+ const nextGears=!automatic?previewGears():[];
+ Array.from(gears.children).forEach((b,i)=>{
+   b.disabled=finished||playing||locked||automatic||!allowed.includes(i+1)||(window.Lesson?.allowsGear&&!window.Lesson.allowsGear(i+1));
+   b.classList.toggle('next-gear',nextGears.includes(i+1));
+   b.setAttribute('aria-pressed',gear===i+1&&!(window.Lesson?.active()&&['intro','gear'].includes(window.Lesson.phase())));
+ });
  $('#turn').textContent='Giro '+localCar().lap+'/'+grid.laps+' · T'+turn+' · '+position()+'°/'+grid.cars.length;
  $('#go').textContent=playing?'IN GARA':photo?.waiting?'IN ATTESA':automatic?'CONTINUA':locked?(photo?'TRAIETTORIA':'MUOVI'):'MARCIA '+gear;
  $('#go').disabled=playing||finished||Boolean(photo?.waiting)||(window.Lesson?.allowsGo&&!window.Lesson.allowsGo({locked,plan,state,gear}));$('#reset').disabled=playing||Boolean(photo?.waiting)||Boolean(window.Lesson?.active());
@@ -101,18 +117,18 @@ function update(){
  const gate=circuit.gates[next];
  if(!playing&&!finished&&!boundary&&gate?.curb){
    const away=(state.x-gate.x)*gate.dx+(state.y-gate.y)*gate.dy;
-   const length=plan.distance*(plan.offset?plan.offset/Math.sin(plan.offset):1);
+   const length=Drive.chord(plan.distance,plan.offset);
    if(Math.abs(away)<=length&&Race.resolve(plan,circuit,next).missedCurb)
      costs.push('Taglio previsto · Passa fuori dal cordolo');
  }
  const warning=missedCurb?[notice,'Curva saltata · Passa fuori dal cordolo'].filter(Boolean).join(' · '):'';
  $('#tip').dataset.kind=playing?'':boundary?'limit':plan.fuelCost>1e-8?'turbo':plan.tireCost>1e-8?'tires':'';
  const draft=Drive.limits(state,gear).draftBonus;
- $('#tip').textContent=finished?'Gara conclusa':playing?(photo?'Tutti in movimento':moving?'AI '+moving+' · '+grid.cars[moving].gear+'ª marcia':'In movimento'):boundary?'Limite · tieni premuto per '+boundary:[...costs,warning].filter(Boolean).join('  ·  ')||(photo?.waiting?'Dichiarazioni in corso':notice)||(automatic?'Volo in corso':state.flight?'Scegli la traiettoria dopo l’atterraggio':'')||(draft?'Scia · +'+percent(draft)+' lunghezza gratis':'')||(locked?'Scegli la traiettoria · '+gear+'ª':state.gear===0?'Conferma la prima marcia':next===gateCount()?(localCar().lap===grid.laps?'Traguardo':'Fine giro')+' · Scegli la marcia':circuit.gates[next]?.turn?checkpointLabel(next):'Scegli la marcia · '+checkpointLabel(next));
+ $('#tip').textContent=finished?'Gara conclusa':playing?(photo?'Tutti in movimento':moving?'AI '+moving+' · '+grid.cars[moving].gear+'ª marcia':'In movimento'):boundary?'Limite · tieni premuto per '+boundary:[...costs,warning].filter(Boolean).join('  ·  ')||(photo?.waiting?'Dichiarazioni in corso':notice)||(automatic?'Volo in corso':state.flight?'Scegli la traiettoria dopo l’atterraggio':'')||(draft?'Scia · +'+percent(draft)+' lunghezza gratis':'')||(locked?'Scegli la traiettoria · '+gear+'ª':state.gear===0?'Prima marcia · Puoi già trascinare la traiettoria':next===gateCount()?(localCar().lap===grid.laps?'Traguardo':'Fine giro')+' · Scegli la marcia':circuit.gates[next]?.turn?checkpointLabel(next):'Scegli la marcia · '+checkpointLabel(next));
  if(onlineView)onlineControls();
 }
 function select(g){
- if(replayMode||finished||playing||locked||g<1||g>Drive.gearCount(state)||Math.abs(state.gear-g)>1)return;
+ if(replayMode||finished||playing||locked||!Drive.allowedGears(state).includes(g))return;
  releaseLimit();gear=g;const l=Drive.limits(state,g);
  plan=Drive.plan(state,g,(l.min+l.max)/2,0);
  update();fit();render();
@@ -149,7 +165,8 @@ function fit(){
  if(!frame||frame.start.t<1)for(let i=0;i<=40;i++){
    const offset=l.wide*(i/20-1);
    const a=heading+offset;
-   include(frame?aimPosition(l.high,offset,frame):[l.high*Math.cos(a),l.high*Math.sin(a)*tilt]);
+   const chord=Drive.chord(l.high,offset);
+   include(frame?aimPosition(l.high,offset,frame):[chord*Math.cos(a),chord*Math.sin(a)*tilt]);
  }
  const jump=circuit.jump;
  if(jump&&frame?.surface?.kind==='desk'&&!state.flight&&state.y<=jump.y&&Math.hypot(Math.max(0,Math.abs(state.x-jump.x)-jump.width/2),jump.y-state.y)<l.high){
@@ -244,7 +261,6 @@ function transitionHeight(s,coordinate){
  const part=Math.max(0,Math.min(1,(coordinate-s[s.axis])/span+.5));
  return s.z[0]+(s.z[1]-s.z[0])*part;
 }
-const chordRatio=(a,f)=>Math.abs(a)<1e-8?f:Math.sin(a*f)/Math.sin(a);
 function aimVector(x,y,frame){
  const across=x*frame.cos-y*frame.sin,depth=x*frame.sin+y*frame.cos;
  const s=frame.transition;
@@ -254,7 +270,7 @@ function aimVector(x,y,frame){
 }
 function aimPosition(d,a,frame){
  const fraction=frame?.fraction??1,angle=(frame?.start.a??state.a)+a*fraction;
- const span=d*chordRatio(a,fraction),x=span*Math.cos(angle),y=span*Math.sin(angle);
+ const span=Drive.chord(d*fraction,a*fraction),x=span*Math.cos(angle),y=span*Math.sin(angle);
  if(!frame)return pointPosition({x:state.x+x,y:state.y+y});
  return aimVector(x,y,frame).map((value,i)=>value+frame.base[i]);
 }
@@ -263,7 +279,7 @@ function targetPoint(d,a,frame=aimFrame()){
 }
 function markerAngle(a,frame){
  const fraction=frame.fraction,angle=frame.start.a+plan.offset*fraction;
- const distance=plan.distance*chordRatio(plan.offset,fraction);
+ const distance=Drive.chord(plan.distance*fraction,plan.offset*fraction);
  const x=distance*Math.cos(angle),y=distance*Math.sin(angle);
  const [u,v]=aimVector(x,y,frame),[nextU,nextV]=aimVector(x+.01*Math.cos(a),y+.01*Math.sin(a),frame);
  return Math.atan2(nextV-v,nextU-u);
@@ -288,7 +304,9 @@ function sector(a,b,from,to,color,edge,frame){
  if(b<=a||to<=from)return;
  ctx.beginPath();
  for(let i=0;i<=60;i++)ctx.lineTo(...targetPoint(b,from+(to-from)*i/60,frame));
+ for(let i=1;i<=20;i++)ctx.lineTo(...targetPoint(b+(a-b)*i/20,to,frame));
  for(let i=60;i>=0;i--)ctx.lineTo(...targetPoint(a,from+(to-from)*i/60,frame));
+ for(let i=1;i<=20;i++)ctx.lineTo(...targetPoint(a+(b-a)*i/20,from,frame));
  ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.strokeStyle=edge;ctx.lineWidth=2;ctx.stroke();
 }
 function vehicle(x,y,angle,alpha,spec=activeVehicle(),tint=false){
@@ -517,7 +535,7 @@ function polar([x,y]){
    const bearing=Math.atan2(dy,dx)-frame.start.a;
    const angle=Math.atan2(Math.sin(bearing),Math.cos(bearing))/frame.fraction;
    const offset=Math.min(Math.PI/2,Math.max(-Math.PI/2,angle));
-   return [Math.hypot(dx,dy)/chordRatio(offset,frame.fraction),angle];
+   return [Drive.arc(Math.hypot(dx,dy),offset*frame.fraction)/frame.fraction,angle];
  }
  const u=x-origin[0],base=(y-origin[1])/tilt;
  let v=base;
@@ -531,7 +549,8 @@ function polar([x,y]){
    for(let i=0;i<(bridge?10:6);i++)v=base+surfaceHeight(at(v))*rise;
  }
  const a=Math.atan2(v,u)-heading;
- return [Math.hypot(u,v)/scale,Math.atan2(Math.sin(a),Math.cos(a))];
+ const offset=Math.atan2(Math.sin(a),Math.cos(a));
+ return [Drive.arc(Math.hypot(u,v)/scale,Math.max(-Math.PI/2,Math.min(Math.PI/2,offset))),offset];
 }
 function zoom(factor,anchor=origin,to=anchor){
  if(window.Lesson?.blocksCanvas()||window.Lesson?.guided())return;
@@ -610,7 +629,7 @@ canvas.onpointerdown=e=>{
  const [d,a]=polar(point),l=Drive.limits(state,gear);
  const arrow=circuit.surfaces?aimHandle():null;
  const near=arrow?Math.hypot(point[0]-arrow[0],point[1]-arrow[1])<18:
-   Math.hypot(d*Math.cos(a)-plan.distance*Math.cos(plan.offset),d*Math.sin(a)-plan.distance*Math.sin(plan.offset))*scale<24;
+   Math.hypot(Drive.chord(d,Math.max(-Math.PI/2,Math.min(Math.PI/2,a)))*Math.cos(a)-plan.chord*Math.cos(plan.offset),Drive.chord(d,Math.max(-Math.PI/2,Math.min(Math.PI/2,a)))*Math.sin(a)-plan.chord*Math.sin(plan.offset))*scale<24;
  const inside=d>=l.low&&d<=l.high&&Math.abs(a)<=l.wide;
  if(window.Lesson?.guided()&&!near&&!inside){aim(point);clearGesture();return}
  action=(!onlineView||onlineView.canAim)&&e.button===0&&(near||inside)&&(!window.Lesson?.active()||!['intro','gear','lock','moving','vehicle','done'].includes(window.Lesson.phase()))?'aim':'pan';

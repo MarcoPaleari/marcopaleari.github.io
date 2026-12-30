@@ -43,8 +43,7 @@ const Race=(()=>{
  }
  function resolve(plan,circuit,next,{lap=1,laps=1,until=1}={}){
    const jump=circuit.jump;
-   const offset=plan.offset??0;
-   const speed=offset===0?plan.distance:plan.distance*offset/Math.sin(offset);
+   const speed=plan.distance;
    const steps=Math.ceil(Math.max(speed,plan.start?.flight?.speed??0)*80);
    const drivingAt=circuit.surfaces?(t,origin)=>ground(plan.at(t,origin),circuit):plan.at;
    let flight=plan.start?.flight,flightStart=flight?0:undefined;
@@ -137,17 +136,19 @@ const Race=(()=>{
        const vx=Math.cos(prev.a),vy=Math.sin(prev.a),dot=vx*n.x+vy*n.y;
 
        const reflected=Math.atan2(vy-2*dot*n.y,vx-2*dot*n.x);
-       // Before pushing the car clear, compare the effective chord and
+       // Before pushing the car clear, compare the distance traveled and
        // reflected heading with the normal limits of one gear lower.
-       const chord=Math.hypot(prev.x-start.x,prev.y-start.y);
+       const carry=flight?Math.max(0,Math.min(before,controlResume)-flightStart):0;
+       const traveled=speed*(before-carry)+(flight?.speed??0)*carry;
        const change=reflected-start.a;
        const turn=Math.abs(Math.atan2(Math.sin(change),Math.cos(change)));
-       const tooShort=chord+1e-6<plan.recovery.min;
+       const tooShort=traveled+1e-6<plan.recovery.min;
        const tooSharp=turn>plan.recovery.turn+1e-6;
        const frontal=dot<=-Math.SQRT1_2||tooShort||tooSharp;
        impact=frontal?'frontal':'glancing';
        const tangent=Math.atan2(n.y,n.x)+(vy*n.x-vx*n.y>=0?1:-1)*Math.PI/2;
        end={...plan.end,...prev,gear:frontal?1:Math.max(1,plan.end.gear-2),a:frontal?tangent:reflected};
+       end.lastDistance=null;
        delete end.flight;
        // Rebound away from the surface, leaving clearance to steer next turn.
        for(let j=1;j<=16;j++){

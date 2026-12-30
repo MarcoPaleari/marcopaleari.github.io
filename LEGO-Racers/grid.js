@@ -123,7 +123,8 @@ const Grid=(()=>{
      const target=car.returning?{x:gate.x-3*gate.dx,y:gate.y-3*gate.dy,a:Math.atan2(gate.dy,gate.dx),g:1}:line[k];
      const angle=Math.abs(wrap(Math.atan2(target.y-p.y,target.x-p.x)-p.a));
      const gearCount=D.gearCount(p);
-     car.gear=Math.max(1,p.gear-1,Math.min(angle>1?1:target.g,p.gear+1,gearCount));
+     const allowed=D.allowedGears(p),desired=angle>1?1:target.g;
+     car.gear=allowed.reduce((best,g)=>Math.abs(g-desired)<Math.abs(best-desired)?g:best);
      car.target=target;
      car.holdLane=false;
      // Count down the gears needed before the next bend. Spend spare fuel
@@ -136,11 +137,12 @@ const Grid=(()=>{
        // Find a legal gear envelope for the shortest run to the apex.
        // The last gear must allow a downshift into the bend.
        for(let n=1;n<=14;n++){
-         const gears=Array.from({length:n},(_,i)=>Math.min(gearCount,p.gear+1+i,finish?gearCount:n+1-i));
-         const g=gears[0];
-         if(g<p.gear-1)continue;
-         let reserve=p,reach=0,followingMin=0;
-         for(const [i,gear] of gears.entries()){
+         let reserve=p,reach=0,followingMin=0,g;
+         for(let i=0;i<n;i++){
+           const desired=Math.min(gearCount,finish?gearCount:n+1-i);
+           const possible=D.allowedGears(reserve);
+           const gear=possible.reduce((best,k)=>Math.abs(k-desired)<Math.abs(best-desired)?k:best);
+           if(i===0)g=gear;
            const l=D.limits(reserve,gear);
            // Within the projected sequence the current draft applies to the first move.
            const move=D.plan(reserve,gear,l.high,0);
@@ -200,8 +202,8 @@ const Grid=(()=>{
    });
    const angles=[aim,heading,(aim+heading)/2,0,aim-.16,aim+.16,-l.wide,l.wide];
    if(passing)angles.push(.21,-.21,.28,-.28,.35,-.35);
-   for(const length of new Set([d,l.min,l.max,l.low,l.high,(l.min+l.max)/2])){
-     for(const a of angles){
+   for(const a of angles){
+     for(const length of new Set([D.arc(d,a),l.min,l.max,l.low,l.high,(l.min+l.max)/2])){
        const move=D.plan(state,g,length,a),q=state.flight?move.at(1-p.t,p):move.end;
        const facing=Math.abs(aim)>1.25?p.a+aim:target.a;
        const score=(passing ? .55*(l.high-move.distance):0)+Math.hypot(q.x-x,q.y-y)+1.4*Math.abs(wrap(q.a-facing))+0.03*(move.tireCost+move.fuelCost);
@@ -231,6 +233,7 @@ const Grid=(()=>{
      const prefix=R.resolve(plan,circuit,car.next,{lap:car.lap,laps,until:t});
      const p=prefix.end;
      const end={...p,gear:1};
+     end.lastDistance=null;
      if(!p.flight||p.flight.elapsed>=p.flight.duration){
        delete end.flight;
        if(p.flight)Object.assign(end,R.ground(end,circuit));
@@ -252,7 +255,7 @@ const Grid=(()=>{
      }
      prev=q;
    }
-   return {...path,at:u=>path.at(Math.min(t,u)),end:{...path.end,...p,gear:1},lap,next,
+   return {...path,at:u=>path.at(Math.min(t,u)),end:{...path.end,...p,gear:1,lastDistance:null},lap,next,
      hit:true,impact:'car',missedCurb,finished:next===circuit.gates.length,time:t,stopped:true};
  }
  // At rest, clear the contact and give the driver a viable first-gear exit.

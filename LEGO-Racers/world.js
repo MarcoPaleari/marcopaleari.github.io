@@ -60,7 +60,7 @@ const World=(()=>{
    if(d<radius+r)return {x:d?dx/d:1,y:d?dy/d:0};
  }
  function jumpOpening(p,jump){
-   return jump&&Math.sin(p.a)>.7&&p.y<=jump.y+1e-8&&
+   return jump&&Math.sin(p.a)>0&&p.y<=jump.y+1e-8&&
      Math.abs(p.x-jump.x)+carReach(p.a,0,1)<=jump.width/2;
  }
  function edgeContact(p,surfaces,jump){

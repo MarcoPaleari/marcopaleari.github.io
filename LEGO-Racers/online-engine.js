@@ -19,7 +19,7 @@
    return G.rank(grid).filter(c=>c.finish===null).map(c=>c.id);
  }
  function gearValid(car,g){
-   return Number.isInteger(g)&&g>=1&&g<=D.gearCount(car.state)&&Math.abs(g-car.state.gear)<=1;
+   return Number.isInteger(g)&&D.allowedGears(car.state).includes(g);
  }
  function setup(grid,gears){
    for(let id=0;id<grid.humans;id++){

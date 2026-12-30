@@ -4,7 +4,7 @@ const Finish=(()=>{
  const G=typeof module==='undefined'?Grid:require('./grid');
  const lapOf=(grid,car)=>({lap:car.lap??1,laps:grid.laps??1});
 
- // Every point along a legal arc lies within its chord distance and within
+ // Every point along a legal arc lies within its arc length and within
  // its steering angle from the starting heading. Clip each remaining gate
  // to that sector before testing its nearest point.
  function reachable(gate,p,limits){
@@ -31,9 +31,8 @@ const Finish=(()=>{
    return grid.cars.some(car=>{
      const {lap,laps}=lapOf(grid,car),p=car.state;
      if(car.finish!==null||lap!==laps)return false;
-     const first=Math.max(1,p.gear-1),last=Math.min(D.gearCount(p),p.gear+1);
      const remaining=grid.circuit.gates.slice(car.next).reverse();
-     for(let g=first;g<=last;g++){
+     for(const g of D.allowedGears(p)){
        const limits=D.limits(p,g);
        if(remaining.every(gate=>reachable(gate,p,limits)))return true;
      }
@@ -48,7 +47,6 @@ const Finish=(()=>{
    }
    const others=declared.filter(Boolean).map(physical);
    const p=car.state,gate=grid.circuit.gates.at(-1),target=car.target;
-   const first=Math.max(1,p.gear-1),last=Math.min(D.gearCount(p),p.gear+1);
    let best,bestTier=Infinity,bestCost=Infinity;
    function consider(path){
      const candidate=physical(path);
@@ -61,7 +59,7 @@ const Finish=(()=>{
      }
    }
    const laps=lapOf(grid,car);
-   for(let g=first;g<=last;g++){
+   for(const g of D.allowedGears(p)){
      const limits=D.limits(p,g);
      if(bestTier>0){
        const planned=car.planned?.path.gear===g?car.planned:null;

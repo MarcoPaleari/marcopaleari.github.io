@@ -96,8 +96,9 @@ const LapAI=(()=>{
    const options=[],seen=new Set();
    const limit=others.length?75:52;
    const control=state.flight?R.controlStart(state):null;
-   const first=gear??Math.max(1,state.gear-1),last=gear??Math.min(D.gearCount(state),state.gear+1);
-   for(let g=first;g<=last;g++){
+   const allowed=D.allowedGears(state);
+   for(const g of allowed){
+     if(gear!=null&&g!==gear)continue;
      const l=D.limits(state,g);
      const distances=new Set([l.low,l.min,l.max,l.high,(l.min+l.max)/2,(l.max+l.high)/2]);
      for(const d of distances){

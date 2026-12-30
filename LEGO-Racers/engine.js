@@ -9,6 +9,20 @@
   const gearNumber = (n, count) => clamp(Math.round(n), 1, count);
   const available = ({ extra, cost }, reserve) => extra * (cost === 0 ? 1 : clamp(reserve / cost, 0, 1));
   const expense = ({ extra, cost }, used) => extra === 0 ? 0 : cost * (used / extra);
+  const sinc = angle => Math.abs(angle) < 1e-10 ? 1 : Math.sin(angle) / angle;
+  const chord = (arcLength, offset) => arcLength * sinc(offset);
+  const arc = (chordLength, offset) => chordLength / sinc(offset);
+  function allowedGears(state) {
+    const gears = profile(state).gears;
+    const current = clamp(Math.round(state.gear || 0), 0, gears.length);
+    if (!current) return [1];
+    // An interrupted move restarts in its forced gear only.
+    if (state.lastDistance === null) return [current];
+    // States without a recorded arc use the previous gear's minimum.
+    const d = Number.isFinite(state.lastDistance) ? state.lastDistance : gears[current - 1][0];
+    const v = clamp(d, gears[0][0], gears.at(-1)[1]);
+    return gears.flatMap(([min, max], i) => v >= min - 1e-9 && v <= max + 1e-9 ? [i + 1] : []);
+  }
   function initial(vehicle) {
     const state = { x: 0, y: 0, a: 0, gear: 0, fuel: 100, tires: 100 };
     if (vehicle !== undefined) state.vehicle = vehicleId(vehicle);
@@ -28,8 +42,9 @@
   }
   function plan(state, gear, distance, offset) {
     const { gears, turbo, brake, steer } = profile(state);
-    const current = clamp(Math.round(state.gear), 0, gears.length);
-    const g = clamp(gearNumber(gear, gears.length), Math.max(1, current - 1), Math.min(gears.length, current + 1));
+    const allowed = allowedGears(state);
+    const requested = gearNumber(gear, gears.length);
+    const g = allowed.reduce((best, n) => Math.abs(n - requested) < Math.abs(best - requested) ? n : best);
     const l = limits(state, g);
     const d = clamp(distance, l.low, l.high);
     const fuelCost = expense(turbo, Math.max(0, d - l.max));
@@ -43,7 +58,7 @@
     function at(t, origin = state) {
       const u = clamp(t, 0, 1);
       const turn = 2 * o * u;
-      const radius = Math.abs(o) < 1e-10 ? 0 : d / (2 * Math.sin(o));
+      const radius = Math.abs(o) < 1e-10 ? 0 : d / (2 * o);
       const localX = radius === 0 ? d * u : radius * Math.sin(turn);
       const localY = radius === 0 ? 0 : radius * (1 - Math.cos(turn));
       return {
@@ -52,14 +67,14 @@
         a: origin.a + turn
       };
     }
-    const end = { ...at(1), gear: g, fuel: Math.max(0, state.fuel - fuelCost), tires: Math.max(0, state.tires - tireCost) };
+    const end = { ...at(1), gear: g, lastDistance: d, fuel: Math.max(0, state.fuel - fuelCost), tires: Math.max(0, state.tires - tireCost) };
     if (state.vehicle !== undefined) end.vehicle = vehicleId(state.vehicle);
     // An impact cannot spend tyres on behalf of the driver.
     const lower = limits(state, Math.max(1, g - 1));
     const recovery = { min: lower.min, turn: lower.angle * 2 };
-    return { start: state, distance: d, offset: o, fuelCost, tireCost, end, at, recovery };
+    return { start: state, distance: d, chord: chord(d, o), offset: o, fuelCost, tireCost, end, at, recovery };
   }
-  const Drive = { initial, gearCount, limits, plan };
+  const Drive = { initial, gearCount, allowedGears, limits, plan, chord, arc };
   root.Drive = Drive;
   if (typeof module !== "undefined" && module.exports) module.exports = Drive;
 })(globalThis);
