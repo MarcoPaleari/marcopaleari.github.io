@@ -76,3 +76,9 @@
 }
 
 .track-chapter { grid-column: 1 / -1; margin: 1rem 0 0; }
+@media(max-width:630px){
+ .track-picker-lessons{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ #trackPicker .lesson-card{min-height:62px;padding:7px;gap:4px}
+ #trackPicker .lesson-card strong{font-size:13px}
+ #trackPicker .lesson-card span{font-size:11px}
+}

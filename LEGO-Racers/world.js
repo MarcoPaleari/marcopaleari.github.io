@@ -100,6 +100,11 @@ const World=(()=>{
    for(const o of props){
      if(surfaces&&o.driveSurface)continue;
      if(!(o.w>0&&o.h>0)||Math.abs(p.x-o.x)>o.w/2+.6||Math.abs(p.y-o.y)>o.h/2+.6)continue;
+     if(o.type==='solid'){
+       const z=p.z??height(p,props,surfaces);
+       // The vehicle can pass below or above a raised object.
+       if(z>=o.z1-1e-9||z+.36<=o.z0+1e-9)continue;
+     }
      const supports=o.supports??((o.type==='table'||o.type==='chair')?legs(o):null);
      for(const shift of [carAxle,0,-carAxle]){
        const x=p.x+shift*Math.cos(p.a),y=p.y+shift*Math.sin(p.a);
@@ -114,7 +119,7 @@ const World=(()=>{
          const side=o.y+(y>=o.y?1:-1)*o.h/2;
          if(x>o.x-o.w/2&&x<o.x+o.w/2&&Math.abs(y-side)<carRadius)
            return {x:0,y:(p.y>=o.y?1:-1)*(Math.abs(p.y-o.y)>o.h/2?1:-1)};
-       }else if(['clay','ball','bear'].includes(o.type)){
+       }else if(['clay','ball','bear'].includes(o.type)||(o.type==='solid'&&o.radius)){
          n=circle(x,y,o,carRadius);
        }else n=rect(x,y,o,carRadius);
        if(n)return n;

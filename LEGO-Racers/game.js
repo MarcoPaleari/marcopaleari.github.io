@@ -12,7 +12,7 @@ try{
 const floor=new Image(),  pi=Math.PI;
 floor.src='floor.png';
 const tracks=room3D?.tracks||[Circuit,Eight];
-let circuit=tracks[0],grid,paths,locked=false,moving=null,photo=null;
+let circuit=tracks.find(t=>t.name==='Cameretta')||tracks[0],grid,paths,locked=false,moving=null,photo=null;
 let onlineView=null,onlineSlot=0,onlineSeenTurn=0,onlineSeen=0,onlineAnimating=false,onlinePending=null,onlineQueue=[];
 const localCar=()=>grid.cars[onlineSlot];
 function place(car,ordered=Grid.rank(grid)){
@@ -33,7 +33,7 @@ function checkpointLabel(i){
 }
 const picker=$('#track');
 for(const [i,trackData] of tracks.entries())picker.add(new Option(trackData.name,i));
-picker.value='0';
+picker.value=String(tracks.indexOf(circuit));
 picker.onchange=()=>{
  if(playing||(!finished&&(turn>1||locked)&&!confirm('Cambiare pista e ricominciare la gara?'))){
    picker.value=String(tracks.indexOf(circuit));return;
@@ -132,6 +132,9 @@ function update(){
  $('#tip').dataset.kind=playing?'':boundary?'limit':plan.fuelCost>1e-8?'turbo':plan.tireCost>1e-8?'tires':'';
  const draft=Drive.limits(state,gear).draftBonus;
  $('#tip').textContent=finished?'Gara conclusa':playing?(photo?'Tutti in movimento':moving?'AI '+moving+' · '+grid.cars[moving].gear+'ª marcia':'In movimento'):boundary?'Limite · tieni premuto per '+boundary:[...costs,warning].filter(Boolean).join('  ·  ')||(photo?.waiting?'Dichiarazioni in corso':notice)||(automatic?'Volo in corso':state.flight?'Scegli la traiettoria dopo l’atterraggio':'')||(draft?'Scia · +'+percent(draft)+' lunghezza gratis':'')||(locked?'Scegli la traiettoria · '+gear+'ª':state.gear===0?'Prima marcia · Puoi già trascinare la traiettoria':next===gateCount()?(localCar().lap===grid.laps?'Traguardo':'Fine giro')+' · Scegli la marcia':circuit.gates[next]?.turn?checkpointLabel(next):'Scegli la marcia · '+checkpointLabel(next));
+ if(circuit.name==='Perimetro'&&state.vehicle==='monoposto'&&!raceStarted()&&!onlineView&&!window.Lesson?.active()&&!boundary&&!costs.length){
+   $('#tip').textContent='Perimetro · VW T1 consigliato nel selettore veicolo';
+ }
  if(onlineView)onlineControls();
 }
 function select(g){

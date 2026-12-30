@@ -5,7 +5,7 @@
   vehicle.before(vehicleHome);
   function restoreVehicle(){vehicleHome.after(vehicle);document.querySelector('.lesson-vehicle-field')?.remove()}
   function showVehicle(){
-    show('Scegli il VW T1','Scegli VW T1 qui sotto. Ha 5 marce: le velocità di due marce vicine si sovrappongono di più.');
+    show('Scegli il VW T1','Il T1 ha 5 marce contro le 6 della F1 e meno velocità di punta. A 4,8 lunghezze scegli 4ª o 5ª. In 4ª puoi sterzare di più. Seleziona VW T1 qui sotto.');
     const label=document.createElement('label');label.className='lesson-vehicle-field';
     const caption=document.createElement('span');caption.textContent='Veicolo';
     label.append(caption,vehicle);content.append(label);view('#vehicle');

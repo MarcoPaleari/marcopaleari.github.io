@@ -2,6 +2,7 @@
 // map and the local planner. Driving arcs are generated from each car's state.
 const Volo=(()=>{
  const base=typeof module==='undefined'?Bedroom:require('./track');
+ const bedside=typeof module==='undefined'?bedsideGeometry(true):require('./desk').bedsideGeometry(true);
  const unit=base.unit,startX=207,startY=42;
  const x=cm=>(cm-startX)/unit,y=cm=>(cm-startY)/unit,z=cm=>cm/unit;
  const rad=Math.PI/180;
@@ -39,6 +40,20 @@ const Volo=(()=>{
    guideGates.at(-1)
  ];
  const elevated=['bed','nightstand','desk'];
+ const solid=(cx,cy,w,h,lo,hi,radius)=>({
+   type:'solid',x:x(cx),y:y(cy),w:z(w),h:z(h),z0:z(lo),z1:z(hi),
+   ...(radius?{radius:z(radius)}:{})
+ });
+ const c=bedside.clock,l=bedside.lamp;
+ const bedsideSolids=[
+   solid(c.x,c.y,c.w,c.d,c.z,c.z+c.h),
+   // The front panel projects beyond the case.
+   solid(c.x,c.y+6.3,20.7,.65,c.z+.5,c.z+7.3),
+   solid(l.x,l.y,2*l.base,2*l.base,l.z,l.z+3.1,l.base),
+   solid(l.x,l.y,1.38,1.38,l.z+3.1,l.z+21,.69),
+   solid(l.shadeX,l.shadeY,2*l.shadeRadius,2*l.shadeRadius,l.shadeZ,l.shadeZ+5.4,l.shadeRadius),
+   solid(l.shadeX,l.shadeY,10,10,l.shadeZ+5.4,l.shadeZ+9.1,5)
+ ];
  const props=base.props
    .filter(({type})=>!['bridge','stack','ball','box','book','basket'].includes(type))
    .map(o=>{
@@ -49,7 +64,7 @@ const Volo=(()=>{
        ...(elevated.includes(o.type)?{driveSurface:true}:{}),
        ...(o.supports?{supports:o.supports.map(relocate)}:{})
      };
-   });
+   }).concat(bedsideSolids);
 
  const lineAI=[],commands=[],arrows=[];
  let cx=startX,cy=startY,heading=0;

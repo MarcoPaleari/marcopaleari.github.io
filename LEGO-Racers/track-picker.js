@@ -4,11 +4,13 @@
  const current = document.querySelector('#trackPickerCurrent');
  const dialog = document.querySelector('#trackPicker');
  const cards = document.querySelector('#trackPickerCards');
+ document.querySelector('#trackPickerTitle').textContent = 'Selezione gara';
+ document.querySelector('#freeRaceTitle').textContent = 'Gare libere';
  const descriptions = {
   Cameretta: 'Un giro tra i giochi della stanza.',
   'Fuori dalla porta': 'Un breve giro dalla cameretta al corridoio e ritorno.',
   'A tutto gas': 'Un lungo rettilineo nel corridoio per accelerare e sorpassare.',
-  Perimetro: 'Un percorso lungo intorno alla cameretta.',
+  Perimetro: 'Giro intorno alla cameretta. Consigliato VW T1.',
   Incrocio: 'Due passaggi che si incontrano al centro.',
   Volo: 'Salta dalla scrivania e risali sul letto.',
   Parquet: 'Un circuito veloce sul pavimento.',
@@ -47,12 +49,12 @@
  [...select.options].sort((a, b) => {
   const ai = order.indexOf(a.textContent), bi = order.indexOf(b.textContent);
   return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi);
- }).forEach(option => {
+ }).forEach((option, index) => {
   const data = tracks[Number(option.value)];
   const card = document.createElement('button');
   card.type = 'button'; card.className = 'track-card'; card.dataset.value = option.value;
   const art = document.createElement('div'); art.className = 'track-card-art'; art.append(preview(data));
-  const name = document.createElement('strong'); name.textContent = data.name;
+  const name = document.createElement('strong'); name.textContent = String(index + 1).padStart(2, '0') + ' · ' + data.name;
   const description = document.createElement('span'); description.className = 'track-card-description'; description.textContent = descriptions[data.name] || '';
   const status = document.createElement('span'); status.className = 'track-card-status';
   card.append(art, name, description, status);
@@ -72,9 +74,9 @@
  const lessons = document.querySelector('#trackPickerLessons');
  if (lessons) {
   const choices = [
-   ['01', 'Tutorial — Guida di base', 'Cameretta · Parti, sterza, usa il turbo e frena.'],
-   ['02', 'VW T1 e scia', 'Perimetro · Scegli il furgoncino e scopri la scia.'],
-   ['03', 'Il salto', 'Volo · Impara ad affrontare il salto dalla scrivania.']
+   ['01', 'Guida di base', 'Cameretta'],
+   ['02', 'VW T1 e scia', 'Perimetro'],
+   ['03', 'Il salto', 'Volo']
   ];
   choices.forEach(([number, title, description], index) => {
    const button = document.createElement('button');

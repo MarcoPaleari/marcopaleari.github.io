@@ -1,3 +1,11 @@
+// Dimensions in room centimetres, shared with the driving collision geometry.
+function bedsideGeometry(elevated) {
+  const y=elevated?14:34;
+  return {
+    clock:{x:122,y,z:59.2,w:22,d:12,h:8.155},
+    lamp:{x:142.5,y:18.5,z:59.2,base:6.3,shadeX:129.5,shadeY:20.5,shadeZ:83.2,shadeRadius:8.4}
+  };
+}
 function buildDesk(k) {
   const { T, root, box, ball, rod, group, wood, mat, tex } = k;
   const honey = wood(0xc18443);
@@ -77,23 +85,23 @@ function buildDesk(k) {
   pedestal(bedside, 129, 44.6, 7.6, 47.8, 8.4, 56.9);
   box(bedside, 129, 28, 57.8, 48, 44, 2.8, honey, .65);
 
-  function lamp(parent, x, y, z, tall, shadeMaterial) {
-    const base = tall ? 8.2 : 6.3;
+  function lamp(parent, x, y, z, tall, shadeMaterial, shape={}) {
+    const base = shape.base ?? (tall ? 8.2 : 6.3);
     lathe(parent, x, y, z, [[0, 0], [base - .3, 0], [base, .45], [base, 1.14],
       [base - .55, 1.55], [base - 1.2, 1.85], [base - 2.25, 2.25], [2, 3.1], [0, 3.1]], brass);
     const pole = tall ? 31 : 25;
     const reach = tall ? 12 : 13;
-    const sx = x - reach;
+    const sx = shape.shadeX ?? x - reach;
     lathe(parent, x, y, z + 2.5, [[0, 0], [1.7, 0], [1.5, .9], [1.05, 2.15], [.65, 2.15]], brass);
     rod(parent, [x, y, z + 4.1], [x, y, z + pole - 5], .69, brass);
     tube(parent, [[x, y, z + pole - 8], [x - .3, y, z + pole - 1],
       [x - 2.25, y, z + pole + 4.2], [x - 6.7, y, z + pole + 7.2],
       [sx, y + 1.7, z + pole + 6.7]], .63, brass);
     ball(parent, x, y, z + pole - 6.6, 1.19, 1.19, 1.35, darkBrass);
-    const tilt = group(parent, sx, y + 2, z + pole - 1);
+    const tilt = group(parent, sx, shape.shadeY ?? y + 2, shape.shadeZ ?? z + pole - 1);
     tilt.rotation.y = tall ? -.32 : -.21;
     tilt.rotation.x = -.20;
-    const radius = tall ? 12 : 8.4;
+    const radius = shape.shadeRadius ?? (tall ? 12 : 8.4);
     lathe(tilt, 0, 0, 0, [[radius * .94, 0], [radius, .20], [radius, .56], [radius * .92, 3.05],
       [radius * .76, 5.65], [radius * .57, 7.75], [radius * .31, 8.65], [2, 9.05],
       [0, 9.1], [0, 8.65], [2, 8.6], [radius * .3, 8.15], [radius * .54, 7.25],
@@ -103,10 +111,13 @@ function buildDesk(k) {
       [1.3, 2], [.9, 2.7], [0, 2.7]], brass);
   }
   lamp(desk, 290.2, 25.3, 76, true, mat(0x3e4a29));
-  lamp(bedside, 142.5, 18.5, 59.2, false, brass);
+  const bedsideLamp = group(root);
+  const bedsideShape=bedsideGeometry(false), lampShape=bedsideShape.lamp;
+  lamp(bedsideLamp, lampShape.x, lampShape.y, lampShape.z, false, brass, lampShape);
 
-  const clock = group(bedside, 122, 34, 59.2);
-  box(clock, 0, 0, 4, 22, 12, 8, walnut, .65);
+  const clockShape=bedsideShape.clock;
+  const clock = group(root, clockShape.x, clockShape.y, clockShape.z);
+  box(clock, 0, 0, 4, clockShape.w, clockShape.d, 8, walnut, .65);
   box(clock, 0, .15, 7.92, 21.8, 11.6, .47, edge, .24);
   box(clock, 0, 6, 3.9, 20.7, .85, 6.8, mat(0x21201b), .44);
   box(clock, -3.4, 6.43, 4.36, 12.35, .29, 3.75, mat(0x49302a), .18);
@@ -115,14 +126,15 @@ function buildDesk(k) {
     ctx.font = 'bold 62px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = '#f77935'; ctx.fillText('4:27', w / 2, h / 2 + 6);
   });
+  digitsTex.flipY = true;
   const clockDisplay = new T.Mesh(new T.PlaneGeometry(10.9, 2.9),
-    new T.MeshBasicMaterial({ map: digitsTex, side: T.DoubleSide }));
-  clockDisplay.rotation.x = Math.PI / 2;
+    new T.MeshBasicMaterial({ map: digitsTex }));
+  clockDisplay.rotation.set(Math.PI / 2, Math.PI, 0);
   clockDisplay.position.set(-3.4, 6.62, 4.36);
   clock.add(clockDisplay);
   for (let i = 0; i < 5; i++) box(clock, 6.9, 6.49, 2.1 + .68 * i, 4.8, .19, .13, darkBrass);
   for (const x of [2.5, 4.1, 6.2]) box(clock, x, -.9, 8.21, 1.25, 1.9, .3, darkBrass, .1);
-  if(k.race)k.variant(clock,(o,elevated)=>{o.position.y=elevated?14:34});
+  if(k.race)k.variant(clock,(o,elevated)=>{o.position.y=bedsideGeometry(elevated).clock.y});
 
   const globe = group(desk, 187.4, 25.8, 76);
   lathe(globe, 0, 0, 0, [[0, 0], [8.6, 0], [9, .42], [9, 1.15], [8.35, 1.65],
@@ -275,6 +287,9 @@ function buildDesk(k) {
   }
   k.occluder(desk,feet);
   k.occluder(bedside,feet);
+  k.occluder(bedsideLamp);
+  k.occluder(clock);
   if(k.race)k.variant(chair,(o,elevated)=>{o.position.set(elevated?228:232,elevated?88:94,0)});
   k.occluder(chair,legs);
 }
+if(typeof module!=='undefined')module.exports={buildDesk,bedsideGeometry};
