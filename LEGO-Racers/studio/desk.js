@@ -17,6 +17,9 @@ function buildDesk(k) {
   const brass = new T.MeshStandardMaterial({ color: 0xc18a35, metalness: 0.65, roughness: 0.33 });
   const darkBrass = new T.MeshStandardMaterial({ color: 0x80602c, metalness: 0.63, roughness: 0.47 });
   const ivory = mat(0xf6e2b4);
+  const petrolEnamel = new T.MeshStandardMaterial({
+    color: 0x23756c, metalness: .18, roughness: .34
+  });
   const feet = [];
 
   function lathe(parent, x, y, z, profile, material) {
@@ -85,7 +88,7 @@ function buildDesk(k) {
   pedestal(bedside, 129, 44.6, 7.6, 47.8, 8.4, 56.9);
   box(bedside, 129, 28, 57.8, 48, 44, 2.8, honey, .65);
 
-  function lamp(parent, x, y, z, tall, shadeMaterial, shape={}) {
+  function lamp(parent, x, y, z, tall, shadeMaterial, shape={}, innerMaterial) {
     const base = shape.base ?? (tall ? 8.2 : 6.3);
     lathe(parent, x, y, z, [[0, 0], [base - .3, 0], [base, .45], [base, 1.14],
       [base - .55, 1.55], [base - 1.2, 1.85], [base - 2.25, 2.25], [2, 3.1], [0, 3.1]], brass);
@@ -102,10 +105,19 @@ function buildDesk(k) {
     tilt.rotation.y = tall ? -.32 : -.21;
     tilt.rotation.x = -.20;
     const radius = shape.shadeRadius ?? (tall ? 12 : 8.4);
-    lathe(tilt, 0, 0, 0, [[radius * .94, 0], [radius, .20], [radius, .56], [radius * .92, 3.05],
-      [radius * .76, 5.65], [radius * .57, 7.75], [radius * .31, 8.65], [2, 9.05],
-      [0, 9.1], [0, 8.65], [2, 8.6], [radius * .3, 8.15], [radius * .54, 7.25],
-      [radius * .73, 5.4], [radius * .89, 2.8], [radius * .94, 0]], shadeMaterial);
+    const outside=[[radius * .94, 0], [radius, .20], [radius, .56], [radius * .92, 3.05],
+      [radius * .76, 5.65], [radius * .57, 7.75], [radius * .31, 8.65], [2, 9.05], [0, 9.1]];
+    const inside=[[0, 8.65], [2, 8.6], [radius * .3, 8.15], [radius * .54, 7.25],
+      [radius * .73, 5.4], [radius * .89, 2.8], [radius * .94, 0]];
+    if(innerMaterial){
+      lathe(tilt, 0, 0, 0, outside, shadeMaterial);
+      lathe(tilt, 0, 0, 0, [outside.at(-1), ...inside], innerMaterial);
+      // A narrow brass rim separates the enamel from the ivory lining.
+      lathe(tilt, 0, 0, 0, [[radius * .942, -.02], [radius * .985, .08],
+        [radius + .025, .21], [radius + .025, .53]], brass);
+    }else{
+      lathe(tilt, 0, 0, 0, [...outside, ...inside], shadeMaterial);
+    }
     lathe(tilt, 0, 0, -.07, [[0, .12], [radius * .94, .12], [radius * .97, .35]], ivory);
     lathe(tilt, 0, 0, 8.75, [[0, 0], [2.4, 0], [2.5, .43], [2, .88], [1.4, 1.15],
       [1.3, 2], [.9, 2.7], [0, 2.7]], brass);
@@ -113,7 +125,7 @@ function buildDesk(k) {
   lamp(desk, 290.2, 25.3, 76, true, mat(0x3e4a29));
   const bedsideLamp = group(root);
   const bedsideShape=bedsideGeometry(false), lampShape=bedsideShape.lamp;
-  lamp(bedsideLamp, lampShape.x, lampShape.y, lampShape.z, false, brass, lampShape);
+  lamp(bedsideLamp, lampShape.x, lampShape.y, lampShape.z, false, petrolEnamel, lampShape, ivory);
 
   const clockShape=bedsideShape.clock;
   const clock = group(root, clockShape.x, clockShape.y, clockShape.z);
