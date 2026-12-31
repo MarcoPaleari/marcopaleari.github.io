@@ -1,5 +1,5 @@
 'use strict';
-// Original brick-scale Carrera body. +X is the nose, Z is height.
+// Original brick-scale early 911 coupé. The filename retains the saved vehicle ID.
 function buildPorsche964({face}){
  const red=0xdedbd2,bright=0xf3eee2,darkRed=0x918b82,black=0x22252b,
    tire=0x171a20,rim=0xb7bdc3,metal=0x707982,glass=0x243b50,shine=0x557485,
@@ -8,7 +8,8 @@ function buildPorsche964({face}){
    const a=v[1].map((x,i)=>x-v[0][i]),b=v[2].map((x,i)=>x-v[0][i]);
    const cross=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
    if(cross.reduce((s,x,i)=>s+x*n[i],0)<0)v=v.slice().reverse();
-   face(v,c);
+   // Match the physical half-width of .235 world units at unit=12.
+   face(v.map(([x,y,z])=>[x,y*1.175,z]),c);
  };
  const box=(x,y,z,w,d,h,c)=>{
    const p=(a,b,k)=>[x+a*w/2,y+b*d/2,z+k*h];
@@ -25,11 +26,11 @@ function buildPorsche964({face}){
    for(let i=0;i<12;i++){const j=(i+1)%12;poly([a[i],a[j],b[j],b[i]],c,[a[i][0]-x,a[i][1]-y,0])}
  };
  box(0,0,.62,10.6,3.8,.72,black);
- // Cross sections follow the wide rear hips and the lower front hood.
- const stations=[[-5.85,2.25,2.1,2.1],[-5.4,2.65,2.5,2.3],[-4.3,2.94,2.8,2.4],
-   [-3.6,3.02,2.9,2.45],[-2.4,2.86,2.65,2.4],[-1.4,2.56,2.4,2.35],
-   [0,2.5,2.35,2.3],[1.5,2.57,2.4,2.25],[3.3,2.76,2.65,2.2],
-   [4.5,2.65,2.5,2.05],[5.35,2.32,2.12,1.9],[5.8,1.95,1.8,1.7]];
+ // Narrow first-series wings rise above the low central hood.
+ const stations=[[-5.85,1.85,1.93,1.91],[-5.4,2.12,2.23,2.10],[-4.3,2.32,2.48,2.29],
+   [-3.6,2.38,2.56,2.35],[-2.4,2.29,2.44,2.33],[-1.4,2.16,2.38,2.32],
+   [0,2.13,2.38,2.31],[1.5,2.18,2.42,2.29],[3.3,2.31,2.61,2.14],
+   [4.5,2.28,2.67,1.99],[5.35,2.08,2.44,1.83],[5.8,1.83,2.13,1.74]];
  const sample=x=>{
    let i=1;while(i<stations.length-1&&stations[i][0]<x)i++;
    const a=stations[i-1],b=stations[i],t=(x-a[0])/(b[0]-a[0]);
@@ -62,7 +63,7 @@ function buildPorsche964({face}){
  }
  // Tires, inset alloy rims, five spokes and central hubs.
  for(const x of wheels)for(const side of [-1,1]){
-   const y=side*2.33,r=1.1;
+   const y=side*1.94,r=1.1;
    const ring=(depth,radius)=>Array.from({length:24},(_,i)=>{
      const a=2*Math.PI*i/24;return [x+radius*Math.cos(a),y+side*depth,wheelZ+radius*Math.sin(a)];
    });
@@ -82,9 +83,9 @@ function buildPorsche964({face}){
    poly(ring(.45,.24),rim,[0,side,0]);poly(ring(.46,.11),darkRed,[0,side,0]);
  }
  // Cabin sections. The rear glass follows the falling 911 roofline.
- const cabin=[[-4.05,1.62,2.44,2.5],[-3.4,1.52,2.46,2.75],[-1.8,1.31,2.46,3.56],
-   [-.65,1.25,2.44,3.68],[.55,1.22,2.4,3.55],[1.9,1.65,2.34,2.48]];
- const cabinRing=([x,top,base,z])=>[[x,-base,2.35],[x,-top,z],[x,0,z+.07],[x,top,z],[x,base,2.35]];
+ const cabin=[[-4.25,1.55,2.12,2.36],[-3.65,1.46,2.10,2.67],[-2.25,1.29,2.08,3.35],
+   [-1.2,1.23,2.05,3.65],[.15,1.19,2.04,3.68],[.75,1.2,2.02,3.52],[2,1.59,2.0,2.38]];
+ const cabinRing=([x,top,base,z])=>[[x,-base,2.31],[x,-top,z],[x,0,z+.07],[x,top,z],[x,base,2.31]];
  for(let i=1;i<cabin.length;i++){
    const a=cabinRing(cabin[i-1]),b=cabinRing(cabin[i]);
    for(let j=0;j<4;j++){
@@ -92,33 +93,37 @@ function buildPorsche964({face}){
      poly(q,red,[0,side,1]);
      if(side){
        // Continuous side glazing, with a single pillar between door and quarter light.
-       const start=i===1?.40:i===3?.09:0,end=i===2?.91:i===5?.78:1;
+       const start=i===1?.40:i===4?.07:0,end=i===3?.93:i===6?.82:1;
        const at=(t,v)=>{
          const low=side<0?lerp(a[0],b[0],t):lerp(a[4],b[4],t);
          const high=side<0?lerp(a[1],b[1],t):lerp(a[3],b[3],t);
          const p=lerp(low,high,v);p[1]+=side*.018;p[2]+=.012;return p;
        };
        poly([at(start,.15),at(end,.15),at(end,.88),at(start,.88)],glass,[0,side,1]);
-     }else if(i===2||i===5){
+     }else if(i===2||i===3||i===6){
        const center=q.reduce((v,p)=>v.map((n,k)=>n+p[k]/4),[0,0,0]);
-       const inset=q.map(p=>lerp(center,p,side?.81:.91).map((v,k)=>v+(k===2?.014:k===1?side*.012:0)));
+       const inset=q.map(p=>lerp(center,p,.94).map((v,k)=>v+(k===2?.014:0)));
        poly(inset,glass,[0,side,1]);
      }
    }
  }
  // Door handles, sill strips and engine grille.
  for(const side of [-1,1]){
-   box(-.8,side*2.58,1.06,5.4,.13,.16,darkRed);
-   box(-1.5,side*2.55,2.2,.72,.16,.13,metal);
-   box(.8,side*2.54,2.08,.12,.08,.28,darkRed);
+   box(-.8,side*2.18,1.06,5.4,.10,.12,rim);
+   box(-1.5,side*2.18,2.18,.72,.14,.12,rim);
+   box(.8,side*2.17,2.08,.07,.07,.24,darkRed);
  }
- for(let x=-5.15;x<-4.1;x+=.21)box(x,0,2.4,.095,3.15,.055,black);
- box(-5.84,0,1.22,.13,3.9,.26,black);
- box(-5.86,0,1.65,.12,3.75,.28,tail);
- box(5.78,0,1.12,.15,3.65,.27,black);
+ for(let x=-5.15;x<-4.3;x+=.17)box(x,0,sample(x)[3]+.07,.075,2.65,.035,black);
+ box(-5.92,0,1.26,.19,3.72,.20,rim);
+ box(5.9,0,1.22,.21,3.75,.20,rim);
+ for(const side of [-1,1]){
+   box(-5.88,side*1.26,1.61,.12,.83,.26,tail);
+   box(-5.65,side*1.96,1.26,.62,.15,.18,rim);
+   box(5.57,side*1.97,1.22,.66,.15,.18,rim);
+ }
  // Round headlamps set into the raised front wings.
  for(const side of [-1,1]){
-   const x=5.1,y=side*1.76,z=2.19;
+   const x=5.12,y=side*1.62,z=2.40;
    const lampRing=(r,off)=>Array.from({length:24},(_,i)=>{
      const a=i*Math.PI/12,u=r*Math.cos(a),v=r*Math.sin(a);
      return [x-.76*v+.65*off,y+u,z+.65*v+.76*off];
@@ -126,9 +131,9 @@ function buildPorsche964({face}){
    const outer=lampRing(.48,0),inner=lampRing(.37,.035);
    for(let i=0;i<24;i++){const j=(i+1)%24;poly([outer[i],outer[j],inner[j],inner[i]],metal,[.65,0,.76])}
    poly(inner,lamp,[.65,0,.76]);
-   box(5.55,side*1.65,1.85,.22,.59,.19,0xf28a25);
+   box(5.65,side*1.53,1.73,.19,.44,.17,0xf28a25);
  }
- box(4.35,0,2.13,.24,.18,.045,0xe8b84c);
+ box(4.35,0,2.06,.24,.18,.045,0xe8b84c);
  for(const x of [-.85,.1])for(const y of [-.65,.65])stud(x,y,3.66,.25,.13,red);
 }
 

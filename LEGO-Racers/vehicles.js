@@ -33,7 +33,7 @@
       }
     },
     porsche964: {
-      name: "Porsche 911 Carrera 964",
+      name: "Porsche 911",
       get model() { return porscheModel ??= buildVehicle(buildPorsche964); },
       audio: "porsche964",
       drive: {

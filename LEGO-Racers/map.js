@@ -96,10 +96,13 @@ function overview(p,next){
  function porscheMarker(x,y,a,outline){
    c.save();c.translate(x,y);c.rotate(a);c.scale(1/k,1/k);
    c.fillStyle='#dedbd2';c.strokeStyle=outline;c.lineWidth=1.5;
-   c.beginPath();c.moveTo(9,-2.5);c.quadraticCurveTo(10,0,9,2.5);
-   c.lineTo(3,4);c.lineTo(-7,4);c.lineTo(-9,2.5);c.lineTo(-9,-2.5);
-   c.lineTo(-7,-4);c.lineTo(3,-4);c.closePath();c.fill();c.stroke();
-   c.fillStyle='#31495d';c.fillRect(-3,-2.7,5.5,5.4);c.restore();
+   c.beginPath();c.moveTo(10,-2);c.quadraticCurveTo(11,0,10,2);
+   c.lineTo(4,3.4);c.lineTo(-5,3.4);c.lineTo(-9.5,2.3);c.lineTo(-9.5,-2.3);
+   c.lineTo(-5,-3.4);c.lineTo(4,-3.4);c.closePath();c.fill();c.stroke();
+   c.fillStyle='#31495d';c.beginPath();c.moveTo(2.5,-2.4);c.lineTo(3.5,2.4);
+   c.lineTo(-2,2.4);c.lineTo(-4,-2.4);c.closePath();c.fill();
+   c.strokeStyle='#ff3034';c.lineWidth=1;c.beginPath();c.moveTo(-9,-2.2);c.lineTo(-9,-1);
+   c.moveTo(-9,1);c.lineTo(-9,2.2);c.stroke();c.restore();
  }
  for(const car of grid.cars.slice(1)){
    if(car.finish!==null)continue;
