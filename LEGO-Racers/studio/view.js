@@ -83,7 +83,7 @@ async function buildStudio(canvas,race){
  const bedroom=group(root);
  const k={T,root,bedroom,box,ball,rod,group,wood,mat,tex,floor,art,race,occluder,occluders,variant,setElevated,
    setPassage:enabled=>{bedroom.visible=!enabled}};
- const bedroomKit={...k,root:bedroom};
+ const bedroomKit={...k,root:bedroom,sceneKit:k};
  buildRoom(bedroomKit);buildBed(bedroomKit);buildDesk(bedroomKit);buildShelf(bedroomKit);
  root.traverse(o=>{if(o.isMesh){o.castShadow=!o.userData.noShadow&&!o.material.transparent;o.receiveShadow=true}});
  // Batch static copies of matching geometry and material in room coordinates.

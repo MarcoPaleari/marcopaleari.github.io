@@ -106,7 +106,7 @@ function buildRoom(k){
    shade(232+x*.971+y*.238,94+y*.971-x*.238,.09,12,10,.8,0,chairShadow);
  }
  if(k.race)k.variant(chairShadow,(o,elevated)=>{o.position.set(elevated?-4:0,elevated?-6:0,0)});
- if(k.race){k.race.furnish(k,shade,ao);return}
+ if(k.race){k.race.furnish(k.sceneKit??k,shade,ao);return}
  shade(111,250,.1,49,32,.65);
  const ramp=group(root,111,250);ramp.rotation.z=-.22;
  const cover=.23,pages=2,bookHeight=pages+2*cover,edge=14;

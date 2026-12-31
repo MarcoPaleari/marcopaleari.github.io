@@ -315,7 +315,7 @@ function makeRoom3D(stage){
    const hallMarks=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:hallMap,transparent:true,depthWrite:false}));
    hallPlane=hallMarks;hallMarks.renderOrder=-1;root.add(hallMarks);
    k.hallMarks=hallMarks;
-   box(root,roomWidth/2,roomDepth+1,1.5,roomWidth,2,3,0xba8856,.5);
+   box(k.bedroom,roomWidth/2,roomDepth+1,1.5,roomWidth,2,3,0xba8856,.5);
  }
  function create(k,scene,renderer){
    const {T,root}=k,cam=new T.OrthographicCamera(-1,1,1,-1,.1,1800);
