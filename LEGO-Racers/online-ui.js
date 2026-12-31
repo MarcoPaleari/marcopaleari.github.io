@@ -4,7 +4,7 @@
   const dialog=document.createElement('dialog');
  dialog.id='onlineDialog';dialog.setAttribute('aria-labelledby','onlineTitle');
  dialog.innerHTML='<header><strong id="onlineTitle">GARA ONLINE</strong><button id="onlineClose" aria-label="Chiudi">×</button></header>'+
- '<section id="onlineCreate"><p>Organizza una gara e invita gli altri piloti con un codice o un link privato.</p>'+
+ '<section id="onlineCreate"><p>Organizza una gara e invita gli altri piloti con un codice o un link privato.</p><p>La Porsche 964 è disponibile nelle gare locali.</p>'+
  '<label>Pista<select id="onlineTrack"></select></label><label>Giri<select id="onlineLaps"></select></label>'+
  '<label>Posti totali<select id="onlineCapacity"></select></label><label>Avversari IA<select id="onlineDifficulty"><option value="normal">Normale</option><option value="easy">Facile</option></select></label>'+
  '<label>Il tuo veicolo<select id="onlineVehicle"><option value="monoposto">Monoposto</option><option value="t1">T1</option></select></label><button id="onlineCreateButton">Crea gara</button><label>Codice di una gara<input id="onlineCodeInput" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="ABCD-EFGH-JK23"></label><button id="onlineCodeEnter">Apri gara</button></section>'+

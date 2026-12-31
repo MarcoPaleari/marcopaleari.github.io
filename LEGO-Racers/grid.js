@@ -24,7 +24,9 @@ const Grid=(()=>{
    const cars=Array.from({length:count},(_,id)=>{
      const staggered=count>=4;
      const lane=staggered?(id%2?1:-1):[0,1,-1][id];
-     const vehicle=singleModel||id%2===0?selected:rival;
+     const vehicle=singleModel?selected:selected==='porsche964'
+       ?['porsche964','t1','monoposto'][id%3]
+       :id%2===0?selected:rival;
      const x=staggered?-Math.floor(id/2)*1.25:0;
      const y=staggered?lane*.6:lane*laneSpacing;
      return {id,lane,state:R.ground({...D.initial(vehicle),x,y},circuit),lap:1,next:0,finish:null};

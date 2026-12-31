@@ -93,10 +93,26 @@ function overview(p,next){
    c.fillStyle=active?'#ffcf31':i<next?'#93dcca':'#fff9ec';c.beginPath();c.arc(0,0,active?13:10,0,Math.PI*2);c.fill();
    c.fillStyle='#131b25';c.font='bold 14px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText(i===gateCount()?'🏁':g.displayTurn??i+1,0,1);c.restore();
  });
+ function porscheMarker(x,y,a,outline){
+   c.save();c.translate(x,y);c.rotate(a);c.scale(1/k,1/k);
+   c.fillStyle='#c91e25';c.strokeStyle=outline;c.lineWidth=1.5;
+   c.beginPath();c.moveTo(9,-2.5);c.quadraticCurveTo(10,0,9,2.5);
+   c.lineTo(3,4);c.lineTo(-7,4);c.lineTo(-9,2.5);c.lineTo(-9,-2.5);
+   c.lineTo(-7,-4);c.lineTo(3,-4);c.closePath();c.fill();c.stroke();
+   c.fillStyle='#31495d';c.fillRect(-3,-2.7,5.5,5.4);c.restore();
+ }
  for(const car of grid.cars.slice(1)){
    if(car.finish!==null)continue;
+   if(car.state.vehicle==='porsche964'){
+     porscheMarker(car.state.x,car.state.y,car.state.a,rivalColors[car.id]);continue;
+   }
    c.beginPath();c.arc(car.state.x,car.state.y,5/k,0,Math.PI*2);
    c.fillStyle=rivalColors[car.id];c.fill();c.strokeStyle='#20262e';c.lineWidth=1/k;c.stroke();
+ }
+ if(grid.cars[0].state.vehicle==='porsche964'){
+   porscheMarker(p.x,p.y,p.a,'#ffdf31');
+   document.querySelector('#mapNext').textContent=next<gateCount()?checkpointLabel(next):next===gateCount()?(grid.cars[0].lap===grid.laps?'Traguardo':'Fine giro'):'Gara conclusa';
+   return;
  }
  c.translate(p.x,p.y);c.rotate(p.a);c.scale(1/k,1/k);c.lineWidth=2;c.strokeStyle='#fff';c.fillStyle=rivalColors[0];
  c.beginPath();c.moveTo(12,0);c.lineTo(-8,-8);c.lineTo(-5,0);c.lineTo(-8,8);c.closePath();c.fill();c.stroke();

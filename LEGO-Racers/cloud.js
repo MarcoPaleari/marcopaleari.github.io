@@ -2,7 +2,7 @@
  'use strict';
  const maxBytes=700000, maxDecoded=4*1024*1024;
  const keys=new Set(('turn grid cars id lane state lap laps next finish tow draft gear target holdLane returning lastOffset lastDistance order cursor x y z a fuel tires vehicle flight speed duration settle landingZ elapsed g length samples event distance offset time hit impact finished missedCurb push pushTime stopped waiting start kind paths declarations flightStart touchdown').split(' '));
- const vehicles=new Set(['monoposto','t1']);
+ const vehicles=new Set(['monoposto','t1','porsche964']);
  const impacts=new Set(['car','frontal','glancing']);
  function project(value,key=''){
    if(value===null||typeof value==='boolean'||Number.isFinite(value))return value;

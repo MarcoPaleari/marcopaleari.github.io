@@ -124,6 +124,14 @@ function makeRoom3D(stage){
        parts.forEach((part,i)=>{part.userData.wallNeighbors=[parts[i-1],parts[i+1]].filter(Boolean)});
        continue;
      }
+     if(prop.type==='book'){
+       box(g,0,0,.13,w+1,h+1,.26,0x68472f,.12);
+       box(g,0,0,1.15,w-.7,h-.8,1.8,0xe9d8b5,.2);
+       box(g,0,0,2.18,w,h,.32,0x39717b,.15);
+       box(g,-w/2+.5,0,1.15,1,h,2.3,0x28505b,.2);
+       for(const y of [-h*.31,h*.31])box(g,0,y,2.36,w*.8,.18,.05,0xd4b371);
+       k.occluder(g);continue;
+     }
      if(!['bed','desk','nightstand','wardrobe','sideboard','chair','box','solid'].includes(prop.type)){
        g.removeFromParent();continue;
      }

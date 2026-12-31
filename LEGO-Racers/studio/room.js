@@ -141,6 +141,7 @@ function buildRoom(k){
  }
 }
 function studioCar(T,name,s,tint=false){
+   if(name==='porsche964')return porsche964Car(T,s,tint);
    const raw=atob(CarShells[name]),data=new DataView(Uint8Array.from(raw,c=>c.charCodeAt(0)).buffer);
    const count=raw.length/21,pos=new Float32Array(count*9),colors=new Float32Array(count*9),color=new T.Color();
    for(let i=0;i<count;i++){

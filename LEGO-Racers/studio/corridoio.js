@@ -35,6 +35,7 @@ const Corridoio=(()=>{
  function make(name,turnX,long){
    const sx=long?750:200,sy=long?485:335;
    const turnBox={type:'box',x:turnX,y:532,w:20,h:20};
+   const roomBook={type:'book',x:285,y:375,w:38,h:28};
    const out=[
      [[200,335],[260,335],[350,390],[378,440]],
      [[378,440],[400,480],[450,485],[turnX-50,485]]
@@ -53,7 +54,11 @@ const Corridoio=(()=>{
        turn,...back,
        out[0],[[378,440],[400,480],[450,485],[750,485]]
      ];
-   }else segments=[...out,turn,...back];
+   }else segments=[
+     [[200,335],[260,335],[310,325],[335,370]],
+     [[335,370],[353,402.4],[364,415],[378,440]],
+     out[1],turn,...back
+   ];
    const x=n=>(n-sx)/unit,y=n=>(n-sy)/unit;
    const project=o=>({...o,x:x(o.x),y:y(o.y),w:o.w/unit,h:o.h/unit});
    const house={walls:walls.map(project),doors:doors.map(project),floors:floors.map(project)};
@@ -73,7 +78,10 @@ const Corridoio=(()=>{
      curb:W.cornerCurb(project(turnBox),0,1,unit)};
    const roomGate={x:x(190),y:y(270),dx:-1,dy:0,turn:-1,name:'Scatola in cameretta',
      curb:W.cornerCurb(project(bedroomBox),-1,0,unit)};
-   const gates=[turnGate,roomGate,{x:0,y:0,dx:1,dy:0,width:77.5/unit,name:'Traguardo'}];
+   const bookGate={x:x(roomBook.x),y:y(roomBook.y),dx:0,dy:1,turn:1,
+     name:'Libro in cameretta',curb:W.cornerCurb(project(roomBook),0,1,unit)};
+   const gates=[...long?[]:[bookGate],turnGate,roomGate,{x:0,y:0,dx:1,dy:0,width:77.5/unit,name:'Traguardo'}];
+   if(!long)props.push(project(roomBook));
    const line=segments.map((s,i)=>`${i?'':'M'+x(s[0][0])+' '+y(s[0][1])+' '}C${s.slice(1).map(p=>x(p[0])+' '+y(p[1])).join(' ')}`).join(' ');
    return {name,corridoio:true,unit,startX:sx,startY:sy,house,
      bounds:[x(-8),x(1212),y(-8),y(624)],props,gates,lineAI:anchors,line,

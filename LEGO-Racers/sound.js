@@ -14,6 +14,7 @@ globalThis.Sfx=(()=>{
          const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
          buffers[id]=ctx.decodeAudioData(bytes.buffer).catch(()=>null);
        }
+       buffers.porsche964=buffers.monoposto;
      }
      if(ctx.state!=='running')ctx.resume().catch(()=>{});
      return true;
