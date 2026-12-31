@@ -416,9 +416,12 @@ function makeRoom3D(stage){
        const body=templates.get(model).clone(),car=k.group(root);
        body.position.z=-body.geometry.boundingBox.min.z;
        if(id==='ghost'){
-         body.material=body.material.clone();body.material.transparent=true;
-         body.material.opacity=.45;body.material.depthWrite=false;body.material.forceSinglePass=true;
-         body.renderOrder=10;
+         body.traverse(mesh=>{
+           if(!mesh.isMesh)return;
+           mesh.material=mesh.material.clone();mesh.material.transparent=true;
+           mesh.material.opacity*=.45;mesh.material.depthWrite=false;mesh.material.forceSinglePass=true;
+           mesh.renderOrder=10+(mesh===body?0:1);
+         });
        }else{
          const shadow=new T.Mesh(new T.PlaneGeometry(unit*1.36,unit*.68),new T.MeshBasicMaterial({map:k.contactMap,transparent:true,color:0x160c08,opacity:.93,depthWrite:false}));
          shadow.position.z=.14;car.add(shadow);

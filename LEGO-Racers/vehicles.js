@@ -33,8 +33,8 @@
       }
     },
     porsche964: {
-      name: "Porsche 911",
-      get model() { return porscheModel ??= buildVehicle(buildPorsche964); },
+      name: "Porsche 911 Turbo",
+      get model() { return porscheModel ??= sheetModel('turbo-race.webp',buildPorsche964); },
       audio: "porsche964",
       drive: {
         gears: [
