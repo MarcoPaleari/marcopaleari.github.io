@@ -148,7 +148,7 @@ function restart(){
  window.TrackPicker?.sync();
  currentReplay=null;
  clearGesture();
- viewAngle=cameraAngle();
+ viewAngle=cameraAngle();rotatedView=false;
  Sfx.reset();locked=false;moving=null;pose=null;next=0;finished=false;notice='';missedCurb=false;
  $('#result').hidden=true;grid=Grid.start(circuit,Number(lapPicker.value),vehiclePicker.value,soloSchool?1:Number(playersPicker?.value||3),singleModel,soloSchool);paths=[];
  if(window.Lesson?.vehiclePhase()&&vehiclePicker.value==='t1')Object.assign(grid.cars[1].state,{x:2.4,y:0});
@@ -156,7 +156,7 @@ function restart(){
 }
 const tilt=room3D?.tilt??.68;
 const cameraAngle=()=>room3D?.angleForTrack?.(circuit)??room3D?.angle??(innerHeight>innerWidth?-1.2:-.48);
-let viewAngle=cameraAngle();
+let viewAngle=cameraAngle(),rotatedView=false;
 let recoveryPhase=0,progress=0,manual=false,scroll=[0,0],autoOrigin,autoScale,pose;
 function fit(){
  const l=Drive.limits(state,gear),w=innerWidth;
@@ -576,13 +576,26 @@ function zoom(factor,anchor=origin,to=anchor){
 }
 $('#plus').onclick=()=>zoom(1.25);
 $('#minus').onclick=()=>zoom(.8);
-$('#center').onclick=()=>{if(!playing&&!finished&&!photo?.waiting){clearGesture();manual=false;fit();render()}};
+$('#center').onclick=()=>{if(!playing&&!finished&&!photo?.waiting){clearGesture();viewAngle=cameraAngle();rotatedView=false;manual=false;fit();render()}};
 canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),[e.clientX,e.clientY])};
 const pointers=new Map();
-let action,previous;
+let action,previous,twistAngle;
 function pinch(){
  const [a,b]=pointers.values();
- return {mid:a.map((x,i)=>(x+b[i])/2),dist:Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1]))};
+ return {mid:a.map((x,i)=>(x+b[i])/2),dist:Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1])),
+   angle:Math.atan2((b[1]-a[1])/tilt,b[0]-a[0])};
+}
+const angleDelta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
+function twistZoom(before,after){
+ if(window.Lesson?.blocksCanvas()||window.Lesson?.guided()||playing||finished||photo?.waiting)return;
+ const delta=angleDelta(after.angle,twistAngle);
+ const turn=Math.abs(delta)>=.10?delta:0;
+ if(turn){twistAngle=after.angle;viewAngle=angleDelta(viewAngle+turn,0);rotatedView=true}
+ const next=Math.max(4,Math.min(550,scale*after.dist/before.dist)),ratio=next/scale;
+ const dx=before.mid[0]-origin[0],dy=(before.mid[1]-origin[1])/tilt;
+ const c=Math.cos(turn),s=Math.sin(turn);
+ origin=[after.mid[0]-ratio*(dx*c-dy*s),after.mid[1]-ratio*tilt*(dx*s+dy*c)];
+ scale=next;remember();render();
 }
 let boundary='',held='',timer,latest,paid='';
 function releaseLimit(){
@@ -625,7 +638,7 @@ function aim(point){
 }
 function clearGesture(){
  const flash=boundary;
- releaseLimit();pointers.clear();previous=null;action=null;
+ releaseLimit();pointers.clear();previous=null;action=null;twistAngle=null;
  if(flash&&plan&&!playing){update();render()}
 }
 canvas.onpointerdown=e=>{
@@ -639,7 +652,7 @@ canvas.onpointerdown=e=>{
  if(pointers.size>=2)return;
  try{canvas.setPointerCapture(e.pointerId)}catch{}
  const point=[e.clientX,e.clientY];pointers.set(e.pointerId,point);
- if(pointers.size>=2){releaseLimit();plan=previous;update();render();action='pan';return}
+ if(pointers.size>=2){releaseLimit();plan=previous;twistAngle=pinch().angle;update();render();action='pan';return}
  previous=plan;Sfx.unlock();
  if(state.flight&&Race.controlStart(state).t>=1){action='pan';return}
  const [d,a]=polar(point),l=Drive.limits(state,gear);
@@ -656,13 +669,14 @@ canvas.onpointermove=e=>{
  const last=pointers.get(e.pointerId);if(!last||playing)return;
  const point=[e.clientX,e.clientY],before=pointers.size>=2?pinch():null;
  pointers.set(e.pointerId,point);
- if(before){const after=pinch();zoom(after.dist/before.dist,before.mid,after.mid)}
+ if(before){twistZoom(before,pinch())}
  else if(action==='aim'){if(!window.Lesson?.guided()||Math.hypot(point[0]-last[0],point[1]-last[1])>0)aim(point)}
  else if(!window.Lesson?.guided()&&!window.Lesson?.blocksCanvas()){origin=origin.map((v,i)=>v+point[i]-last[i]);remember();render()}
 };
 canvas.oncontextmenu=e=>e.preventDefault();
 function endPointer(e){
  if(!pointers.delete(e.pointerId))return;
+ if(pointers.size<2)twistAngle=null;
  const flash=boundary;
  releaseLimit();
  if(flash){update();render()}
@@ -1037,7 +1051,7 @@ ReplayStore.subscribe(replayChanged);
 function resizeView(){
  clearGesture();
  const angle=cameraAngle();
- if(angle!==viewAngle){manual=false;viewAngle=angle}
+ if(!rotatedView&&angle!==viewAngle){manual=false;viewAngle=angle}
  if(mapDialog.open)overview(state,next);
  if(!playing){fit();render()}
 }
