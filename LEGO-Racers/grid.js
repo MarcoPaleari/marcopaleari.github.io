@@ -57,7 +57,9 @@ const Grid=(()=>{
    return {index,s};
  }
  function rank(grid){
-   const scores=grid.cars.map(c=>locate(grid.line,c.state,c.next).s);
+   if(grid.cars.every(c=>c.state.gear===0&&c.next===0&&c.lap===1&&c.finish===null))
+     return [...grid.cars].sort((a,b)=>a.id-b.id);
+   const scores=new Map(grid.cars.map(c=>[c.id,R.distanceToGate(c.state,grid.circuit.gates[c.next],grid.circuit)]));
    return [...grid.cars].sort((a,b)=>{
      if(a.finish===null&&b.finish!==null)return 1;
      if(a.finish!==null&&b.finish===null)return -1;
@@ -65,7 +67,7 @@ const Grid=(()=>{
        const gap=a.finish-b.finish;
        return Math.abs(gap)<1e-6?a.id-b.id:gap;
      }
-     return b.lap-a.lap||b.next-a.next||scores[b.id]-scores[a.id]||a.id-b.id;
+     return b.lap-a.lap||b.next-a.next||scores.get(a.id)-scores.get(b.id)||a.id-b.id;
    });
  }
  function near(a,b,margin=0){

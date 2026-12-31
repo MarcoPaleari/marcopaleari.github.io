@@ -21,6 +21,36 @@ const Race=(()=>{
    }
  }
  function crosses(a,b,g){return gateEvent(a,b,g)==='crossed'}
+ // Planar distance to the closure of the section accepted by gateEvent.
+ // For a curb the smallest possible footprint across the gate is carRadius.
+ function distanceToGate(p,g,circuit){
+   if(!g)return Infinity;
+   const ux=g.dy,uy=-g.dx;
+   let low=-Infinity,high=Infinity;
+   if(g.curb||g.turn){
+     const edge=g.curb?g.curb.outer+W.carReach(Math.atan2(g.dy,g.dx),g.dx,g.dy):0;
+     if(g.turn>0)low=edge;
+     else high=-edge;
+   }else{
+     low=-g.width/2;high=g.width/2;
+   }
+   if(g.requiresJump&&circuit?.jump){
+     const jump=circuit.jump;
+     // jumpOpening requires the whole footprint to fit across the opening.
+     const half=jump.width/2-W.carReach(Math.PI/2,0,1);
+     if(half<0)return Infinity;
+     if(Math.abs(ux)<1e-10){
+       if(Math.abs(g.x-jump.x)>half)return Infinity;
+     }else{
+       const a=(jump.x-half-g.x)/ux,b=(jump.x+half-g.x)/ux;
+       low=Math.max(low,Math.min(a,b));high=Math.min(high,Math.max(a,b));
+     }
+   }
+   if(low>high)return Infinity;
+   const dx=p.x-g.x,dy=p.y-g.y;
+   const side=Math.max(low,Math.min(high,dx*ux+dy*uy));
+   return Math.hypot(dx-side*ux,dy-side*uy);
+ }
  function ground(p,circuit){
    return circuit.surfaces&&!p.flight?{...p,z:W.height(p,circuit.props,circuit.surfaces)}:p;
  }
@@ -181,6 +211,6 @@ const Race=(()=>{
      ...(flightStart===undefined?{}:{flightStart,controlResume}),
      ...(touchdown>=0&&touchdown<=stop?{touchdown}:{})};
  }
- return {resolve,crosses,gateEvent,contact,ground,controlStart};
+ return {resolve,crosses,gateEvent,distanceToGate,contact,ground,controlStart};
 })();
 if(typeof module!=='undefined')module.exports=Race;
