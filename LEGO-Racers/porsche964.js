@@ -1,7 +1,7 @@
 'use strict';
 // Original brick-scale Carrera body. +X is the nose, Z is height.
 function buildPorsche964({face}){
- const red=0xc91e25,bright=0xe52b30,darkRed=0x8c141c,black=0x22252b,
+ const red=0xdedbd2,bright=0xf3eee2,darkRed=0x918b82,black=0x22252b,
    tire=0x171a20,rim=0xb7bdc3,metal=0x707982,glass=0x243b50,shine=0x557485,
    lamp=0xffe6a3,tail=0xff3034;
  const poly=(v,c,n)=>{
@@ -133,12 +133,10 @@ function buildPorsche964({face}){
 }
 
 function porsche964Car(T,unit,tint=false){
- const positions=[],colors=[],color=new T.Color(),bodyReds=new Set([0xc91e25,0xe52b30,0x8c141c]);
+ const positions=[],colors=[],color=new T.Color();
  buildPorsche964({face(vertices,c){
-   if(tint&&bodyReds.has(c)){
-     color.setHex(tint===true?0x9a37cd:tint);
-     if(c===0x8c141c)color.multiplyScalar(.63);
-   }else color.setHex(c);
+   // The Carrera keeps its warm white paint for every driver.
+   color.setHex(c);
    for(let i=2;i<vertices.length;i++)for(const p of [vertices[0],vertices[i-1],vertices[i]]){
      positions.push(p[0]*unit/12,p[1]*unit/12,p[2]*unit/12);
      colors.push(color.r,color.g,color.b);

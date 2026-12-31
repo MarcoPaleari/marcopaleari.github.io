@@ -95,7 +95,7 @@ function overview(p,next){
  });
  function porscheMarker(x,y,a,outline){
    c.save();c.translate(x,y);c.rotate(a);c.scale(1/k,1/k);
-   c.fillStyle='#c91e25';c.strokeStyle=outline;c.lineWidth=1.5;
+   c.fillStyle='#dedbd2';c.strokeStyle=outline;c.lineWidth=1.5;
    c.beginPath();c.moveTo(9,-2.5);c.quadraticCurveTo(10,0,9,2.5);
    c.lineTo(3,4);c.lineTo(-7,4);c.lineTo(-9,2.5);c.lineTo(-9,-2.5);
    c.lineTo(-7,-4);c.lineTo(3,-4);c.closePath();c.fill();c.stroke();

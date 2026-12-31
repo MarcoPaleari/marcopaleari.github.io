@@ -325,7 +325,7 @@ function vehicle(x,y,angle,alpha,spec=activeVehicle(),tint=false){
  const bitmap=spec.model.paint(angle,tilt,Math.max(160,Math.min(950,Math.round(scale*3.35))));
  ctx.shadowBlur=scale*.055;ctx.shadowOffsetX=-scale*.032;ctx.shadowOffsetY=scale*.052;ctx.shadowColor='#220c00b0';
  const span=scale*20/12;
- if(tint)ctx.filter=spec===Vehicles.monoposto?"hue-rotate(275deg)":"hue-rotate(95deg)";
+ if(tint&&spec!==Vehicles.porsche964)ctx.filter=spec===Vehicles.monoposto?"hue-rotate(275deg)":"hue-rotate(95deg)";
  ctx.drawImage(bitmap,-span/2,-span/2,span,span);
  ctx.restore();
 }
