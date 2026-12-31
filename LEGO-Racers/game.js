@@ -42,7 +42,7 @@ picker.onchange=()=>{
 };
 lapPicker.onchange=()=>restart();
 if(playersPicker)playersPicker.onchange=()=>restart();
-let state,gear,plan,turn,playing=false,origin,scale,heading,track=[];
+let state,gear,plan,turn,playing=false,origin,scale,track=[];
 const vehiclePicker=$('#vehicle');
 for(const [id,spec] of Object.entries(Vehicles))vehiclePicker.add(new Option(spec.name,id));
 vehiclePicker.value='monoposto';
@@ -163,7 +163,7 @@ function fit(){
  const frame=aimFrame();
  const top=trackTop(),bottom=$('#tip').getBoundingClientRect().top-10;
  const right=w-66;
- heading=state.a+viewAngle;
+ const heading=state.a+viewAngle;
  let left=-.62,rightmost=.62,up=-.55,down=.55;
  if(state.gear===0&&!document.body.classList.contains('guided-school')){
    left=-1.52;up=-1.12;down=1.12;
@@ -514,7 +514,7 @@ function render(){
  const [x,y]=targetPoint(plan.distance,plan.offset,frame);
  const a=(frame?.start.a??state.a)+2*plan.offset*(frame?.fraction??1);
  const screenA=frame?markerAngle(a,frame):Math.atan2(tilt*Math.sin(a+viewAngle),Math.cos(a+viewAngle));
- if(!room3D)vehicle(x,y,heading+2*plan.offset,.36);
+ if(!room3D)vehicle(x,y,state.a+viewAngle+2*plan.offset,.36);
  ctx.save();ctx.translate(x,y);ctx.rotate(screenA);
  ctx.beginPath();ctx.arc(0,0,17,0,2*pi);
  ctx.fillStyle=collision?'#db1529':l.draftBonus&&plan.distance>draftStart?'#57ffcd':'#ffcf21';ctx.fill();
@@ -563,7 +563,7 @@ function polar([x,y]){
    if(bridge)v+=(bridge.z??1)*rise;
    for(let i=0;i<(bridge?10:6);i++)v=base+surfaceHeight(at(v))*rise;
  }
- const a=Math.atan2(v,u)-heading;
+ const a=Math.atan2(v,u)-(state.a+viewAngle);
  const offset=Math.atan2(Math.sin(a),Math.cos(a));
  return [Drive.arc(Math.hypot(u,v)/scale,Math.max(-Math.PI/2,Math.min(Math.PI/2,offset))),offset];
 }
@@ -656,9 +656,8 @@ canvas.onpointerdown=e=>{
  previous=plan;Sfx.unlock();
  if(state.flight&&Race.controlStart(state).t>=1){action='pan';return}
  const [d,a]=polar(point),l=Drive.limits(state,gear);
- const arrow=circuit.surfaces?aimHandle():null;
- const near=arrow?Math.hypot(point[0]-arrow[0],point[1]-arrow[1])<18:
-   Math.hypot(Drive.chord(d,Math.max(-Math.PI/2,Math.min(Math.PI/2,a)))*Math.cos(a)-plan.chord*Math.cos(plan.offset),Drive.chord(d,Math.max(-Math.PI/2,Math.min(Math.PI/2,a)))*Math.sin(a)-plan.chord*Math.sin(plan.offset))*scale<24;
+ const arrow=aimHandle();
+ const near=Math.hypot(point[0]-arrow[0],point[1]-arrow[1])<24;
  const inside=d>=l.low&&d<=l.high&&Math.abs(a)<=steering(d).wide;
  if(window.Lesson?.guided()&&!near&&!inside){aim(point);clearGesture();return}
  action=(!onlineView||onlineView.canAim)&&e.button===0&&(near||inside)&&(!window.Lesson?.active()||!['intro','gear','lock','moving','vehicle','done'].includes(window.Lesson.phase()))?'aim':'pan';

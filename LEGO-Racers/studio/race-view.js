@@ -85,8 +85,9 @@ function makeRoom3D(stage){
        hallPlane.position.set((left+right)/2,(top+bottom)/2,.53);
      }
      hallInk.setTransform(1,0,0,1,0,0);hallInk.clearRect(0,0,hallPaint.width,hallPaint.height);
-     hallInk.setTransform(density,0,0,density,(circuit.startX-left)*hallDensity,(circuit.startY-top)*hallDensity);
-     drawCourse(hallInk,next,density);
+     const hallScale=unit*hallDensity;
+     hallInk.setTransform(hallScale,0,0,hallScale,(circuit.startX-left)*hallDensity,(circuit.startY-top)*hallDensity);
+     drawCourse(hallInk,next,hallScale);
      if(wake)wake(hallInk);
      hallMap.needsUpdate=true;
    }
@@ -106,11 +107,21 @@ function makeRoom3D(stage){
    for(const prop of track.props){
      const [x,y,w,h]=cm(prop),g=group(objects,x,y);
      if(prop.type==='wall'){
-       box(g,0,0,43,w,h,86,lower);
-       box(g,0,0,160.5,w,h,149,ivory);
-       box(g,0,0,5,w+1,h+1,10,trim,.35);
-       box(g,0,0,10,w+1.4,h+1.4,1.3,trim,.35);
-       k.occluder(g);
+       // Keep a continuous low skirting board visible when the wall fades.
+       box(g,0,0,.8,w+.5,h+.5,1.6,trim);
+       const horizontal=w>=h,length=horizontal?w:h,count=Math.ceil(length/52),parts=[];
+       for(let i=0;i<count;i++){
+         const span=length/count,along=-length/2+(i+.5)*span;
+         const part=group(objects,x+(horizontal?along:0),y+(horizontal?0:along));
+         const pw=horizontal?span:w,ph=horizontal?h:span;
+         box(part,0,0,43.8,pw,ph,84.4,lower);
+         box(part,0,0,160.5,pw,ph,149,ivory);
+         box(part,0,0,5.8,pw+(horizontal?0:1),ph+(horizontal?1:0),8.4,trim);
+         box(part,0,0,10,pw+(horizontal?0:1.4),ph+(horizontal?1.4:0),1.3,trim);
+         parts.push(part);
+         k.occluder(part);
+       }
+       parts.forEach((part,i)=>{part.userData.wallNeighbors=[parts[i-1],parts[i+1]].filter(Boolean)});
        continue;
      }
      if(!['bed','desk','nightstand','wardrobe','sideboard','chair','box','solid'].includes(prop.type)){
@@ -325,6 +336,7 @@ function makeRoom3D(stage){
    const sightline=new T.Ray(),hit=new T.Vector3(),probe=new T.Vector3(),
      envelope=new T.Box3(),screen=new T.Vector3(),padding=new T.Vector3();
    function furniture(shown,track){
+     const desired=new Map();
      for(const object of k.occluders){
        const {parent,bounds,meshes}=object;
        if(!parent.visible||(parent.parent===k.bedroom&&!k.bedroom.visible)||
@@ -348,6 +360,15 @@ function makeRoom3D(stage){
          }
          const t=(near-4)/7;
          opacity=Math.min(opacity,.055+.945*t*t*(3-2*t));
+       }
+       desired.set(parent,{object,opacity});
+     }
+     for(const [parent,{object,opacity:raw}] of desired){
+       const {meshes}=object;
+       let opacity=raw;
+       // Fade the adjacent wall sections partway to keep the upper wall coherent.
+       for(const neighbor of parent.userData.wallNeighbors||[]){
+         opacity=Math.min(opacity,(1+(desired.get(neighbor)?.opacity??1))/2);
        }
        if(opacity===object.opacity)continue;
        object.opacity=opacity;
