@@ -579,7 +579,7 @@ $('#minus').onclick=()=>zoom(.8);
 $('#center').onclick=()=>{if(!playing&&!finished&&!photo?.waiting){clearGesture();viewAngle=cameraAngle();rotatedView=false;manual=false;fit();render()}};
 canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),[e.clientX,e.clientY])};
 const pointers=new Map();
-let action,previous,twistAngle;
+let action,previous,twistAngle,aimTouch=false;
 function pinch(){
  const [a,b]=pointers.values();
  return {mid:a.map((x,i)=>(x+b[i])/2),dist:Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1])),
@@ -601,10 +601,19 @@ let boundary='',held='',timer,latest,paid='';
 function releaseLimit(){
  clearTimeout(timer);held='';boundary='';paid='';
 }
+// Small screen-space attraction leaves the original gesture untouched outside the bands.
+function snapAim(d,a,free,project=targetPoint){
+ if(!Number.isFinite(d)||!Number.isFinite(a)||d<=0||Math.abs(a)>Math.PI/2)return [d,a];
+ const gap=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
+ if(Math.abs(a)<=.10&&gap(project(d,a),project(d,0))<=6)a=0;
+ if(Math.abs(d-free.high)<=.15&&gap(project(d,a),project(free.high,a))<=6)d=free.high;
+ return [d,a];
+}
 function aim(point){
  const guided=window.Lesson?.target?.();
  latest=point;
  let [d,a]=polar(point);const f=freeLimits(),lessonStage=window.Lesson?.aimStage?.();
+ if(aimTouch&&!window.Lesson?.active()) [d,a]=snapAim(d,a,f);
  if(guided&&lessonStage!==null&&lessonStage!==undefined){
    // Snap in screen space so the target has a generous touch area at any zoom.
    const [tx,ty]=targetPoint(guided.distance,guided.offset);
@@ -638,7 +647,7 @@ function aim(point){
 }
 function clearGesture(){
  const flash=boundary;
- releaseLimit();pointers.clear();previous=null;action=null;twistAngle=null;
+ releaseLimit();pointers.clear();previous=null;action=null;twistAngle=null;aimTouch=false;
  if(flash&&plan&&!playing){update();render()}
 }
 canvas.onpointerdown=e=>{
@@ -653,7 +662,7 @@ canvas.onpointerdown=e=>{
  try{canvas.setPointerCapture(e.pointerId)}catch{}
  const point=[e.clientX,e.clientY];pointers.set(e.pointerId,point);
  if(pointers.size>=2){releaseLimit();plan=previous;twistAngle=pinch().angle;update();render();action='pan';return}
- previous=plan;Sfx.unlock();
+ previous=plan;aimTouch=e.pointerType==='touch';Sfx.unlock();
  if(state.flight&&Race.controlStart(state).t>=1){action='pan';return}
  const [d,a]=polar(point),l=Drive.limits(state,gear);
  const arrow=aimHandle();
