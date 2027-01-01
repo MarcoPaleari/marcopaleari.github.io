@@ -56,7 +56,7 @@ const Perimetro=(()=>{
 
  const landmarks=[
    ['stack',297,135,32,24,45,'Pila di libri'],
-   ['ball',325,301,23,23,135,'Palla'],
+   ['blocks',325,301,23,23,135,'Secchiello'],
    ['box',67,296,45,33,225,'Scatola'],
    ['book',80,253,29,22,315,'Quaderno']
  ];

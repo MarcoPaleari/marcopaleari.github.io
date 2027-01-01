@@ -13,6 +13,6 @@ const ReplayStore=(()=>{
  function read(){return records.map(clean)}
  function notify(){for(const fn of listeners)try{fn()}catch(e){console.error(e)}}
  function save(record){if(!validate(record))throw Error('Replay non valido o troppo grande');records=read().filter(r=>r.id!==record.id);records.unshift(clean(record));notify();return clean(record)}
- return {validate,save,import:save,list:()=>read().map(({frames,...info})=>({...info,moves:frames.length-1})),load:id=>read().find(r=>r.id===id)||null,remove(id){records=read().filter(r=>r.id!==id);notify()},subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn)}};
+ return {validate,save,import:save,list:()=>read().map(({frames,...info})=>({...info,moves:frames.length-1})).sort((a,b)=>(Date.parse(b.createdAt)||0)-(Date.parse(a.createdAt)||0)||b.id.localeCompare(a.id)),load:id=>read().find(r=>r.id===id)||null,remove(id){records=read().filter(r=>r.id!==id);notify()},subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn)}};
 })();
 if(typeof module!=='undefined')module.exports=ReplayStore;

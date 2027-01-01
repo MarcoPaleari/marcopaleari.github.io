@@ -192,7 +192,7 @@ function makeRoom3D(stage){
    const objects=group(root);
    for(const prop of track.props){
      const {type}=prop;
-     if(!['stack','book','box','ball','bridge'].includes(type))continue;
+     if(!['stack','book','box','ball','blocks','bridge'].includes(type))continue;
      const x=X(prop.x,track),y=Y(prop.y,track),w=unit*prop.w,h=unit*prop.h;
      const g=group(objects,x,y,0);
      shade(x,y,.18,w*1.6,h*1.6,.6,0,objects);
@@ -217,7 +217,7 @@ function makeRoom3D(stage){
            k.rod(g,[side*deck/2,edge*(h/2-.16),z+.04],[side*(w/2-.8),edge*(h/2-.16),.25],.14,0xffddb1);
          }
        }
-     }else if(type==='ball'){
+     }else if(type==='ball'||type==='blocks'){
        g.add(toy3D({type,w,h},k));
      }else if(type==='box'){
        const blue=0x1a6470;

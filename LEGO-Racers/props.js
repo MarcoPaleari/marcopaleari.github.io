@@ -42,6 +42,19 @@ globalThis.drawProp = function(ctx, obj, scale) {
     c.restore();return;
   }
   c.translate(obj.x,obj.y);
+  if(obj.type==='blocks'){
+    const r=Math.min(obj.w,obj.h)/2;
+    c.scale(r,r);
+    for(const [rad,color] of [[1,'#e43b2c'],[.93,'#fff0df'],[.82,'#e23d2e'],[.75,'#ffca28']]){
+      c.beginPath();c.arc(0,0,rad,0,Math.PI*2);c.fillStyle=color;c.fill();
+    }
+    for(let i=0;i<7;i++){
+      const a=i*Math.PI*2/7;
+      c.save();c.translate(.46*Math.cos(a),.46*Math.sin(a));c.rotate(a+.4);
+      round(-.21,-.11,.42,.22,.025,['#3688ca','#5cae56','#f26430','#ffe8a6'][i%4],'#a35422');c.restore();
+    }
+    c.restore();return;
+  }
   if(obj.type==='bridge'){
     c.fillStyle='#ffdc7344';c.fillRect(-obj.w/2,-obj.h/2,obj.w,obj.h);
     for(const sign of [-1,1])line([[-obj.w/2,sign*obj.h/2],[obj.w/2,sign*obj.h/2]],'#ffdd8a',.09);

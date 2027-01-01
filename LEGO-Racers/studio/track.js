@@ -26,7 +26,7 @@ const Bedroom=(()=>{
  const bridge={...rect('bridge',165,130,70,22),z:5.4/unit};
  const landmarks=[
    ['stack',291,202,32,24,45,'Pila di libri'],
-   ['ball',286,264,23,23,135,'Palla'],
+   ['blocks',286,264,23,23,135,'Secchiello'],
    ['box',165,260,45,33,225,'Scatola'],
    ['book',166,203,29,22,315,'Quaderno']
  ];

@@ -23,7 +23,7 @@
       const item = document.createElement('li');
       const title = document.createElement('strong');
       const date = new Date(record.createdAt);
-      const track = document.querySelector('#track').options[record.track]?.textContent || `Circuito ${record.track + 1}`;
+      const track = record.trackName || `Circuito ${record.track + 1}`;
       title.textContent = `${track} · ${Number.isNaN(date.getTime()) ? '' : date.toLocaleString('it-IT')}`;
       item.append(title,
         button('RIVEDI', () => { api.play(record.id); dialog.close(); }));
@@ -37,27 +37,32 @@
   }
   const pause = button('PAUSA', () => { const s = api.status(); s.paused ? api.resume() : api.pause(); });
   const seek = document.createElement('input'); seek.type = 'range'; seek.min = '0'; seek.setAttribute('aria-label', 'Scegli movimento');
-  const pilot = document.createElement('select'); pilot.setAttribute('aria-label','Pilota da seguire');
-  pilot.addEventListener('change',()=>api.follow(Number(pilot.value)));
-  const follow = button('SEGUI PILOTA',()=>api.follow(Number(pilot.value)));
+  const pilot = document.createElement('select'); pilot.setAttribute('aria-label','Camera replay');
+  const followTarget=()=>pilot.value==='leader'?'leader':Number(pilot.value);
+  pilot.addEventListener('change',()=>api.follow(followTarget()));
+  const follow = button('SEGUI',()=>api.follow(followTarget()));
   seek.addEventListener('input', () => api.seek(Number(seek.value)));
   controls.insertBefore(pilot, controls.lastElementChild);
   controls.insertBefore(follow, controls.lastElementChild);
   controls.insertBefore(pause, controls.lastElementChild); controls.insertBefore(seek, controls.lastElementChild);
+  let selectedTarget;
   const update = status => {
     render();
     controls.hidden = !status.playing;
     document.querySelector('#replayNotice').hidden = status.backup !== 'error';
     if (status.backup === 'error') say('Salvataggio online non riuscito.');
     pause.textContent = status.paused ? 'RIPRENDI' : 'PAUSA';
-    if(pilot.options.length!==status.pilots){
+    if(pilot.options.length!==status.pilots+1){
       pilot.replaceChildren();
+      const leader=document.createElement('option');leader.value='leader';leader.textContent='Leader';pilot.append(leader);
       for(let i=0;i<status.pilots;i++){
         const option=document.createElement('option');option.value=String(i);
-        option.textContent=i===0?'Pilota umano':'Pilota '+(i+1);pilot.append(option);
+        option.textContent=i===0?'Giocatore':'Pilota '+(i+1);pilot.append(option);
       }
     }
-    pilot.value=String(status.pilot);follow.disabled=status.follow;
+    const target=status.mode==='leader'?'leader':String(status.pilot);
+    if(selectedTarget!==target||!status.playing){pilot.value=target;selectedTarget=target}
+    follow.disabled=!status.playing;
     seek.max = String(Math.max(0, status.total - 1)); seek.value = String(status.index);
   };
   api.onChange(update);
@@ -77,7 +82,9 @@
   if (match && window.LegoCloud?.available()) {
     render(); dialog.showModal(); say('Hai ricevuto una gara condivisa.');
     const importButton = button('IMPORTA GARA CONDIVISA', async () => {
-      const record = await window.LegoCloud.importLink(location.href); api.import(record);
+      const record = await window.LegoCloud.importLink(location.href);
+      api.import(record);
+      await window.LegoCloud.backup(record);
       history.replaceState(null, '', location.pathname + location.search); importButton.remove(); render(); say('Gara importata.');
     });
     document.querySelector('.replay-actions').append(importButton);

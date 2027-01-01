@@ -10,11 +10,8 @@ const Race=(()=>{
    if(z<g.minZ||z>g.maxZ)return;
    const side=(a.y-g.y+(b.y-a.y)*f)*g.dx-(a.x-g.x+(b.x-a.x)*f)*g.dy;
    if(g.curb){
-     const heading=Math.atan2(g.dy,g.dx);
-     const a0=a.a??heading,a1=b.a??heading,change=a1-a0;
-     const angle=a0+f*Math.atan2(Math.sin(change),Math.cos(change));
      const outside=-side*g.turn;
-     if(outside>=g.curb.outer+W.carReach(angle,g.dx,g.dy))return 'crossed';
+     if(outside>=g.curb.outer)return 'crossed';
      if(outside>0)return 'missedCurb';
    }else if(g.turn?side*g.turn<0:Math.abs(side)<=g.width/2){
      return 'crossed';
@@ -22,13 +19,13 @@ const Race=(()=>{
  }
  function crosses(a,b,g){return gateEvent(a,b,g)==='crossed'}
  // Planar distance to the closure of the section accepted by gateEvent.
- // For a curb the smallest possible footprint across the gate is carRadius.
+ // Curb validation uses the centre of the car.
  function distanceToGate(p,g,circuit){
    if(!g)return Infinity;
    const ux=g.dy,uy=-g.dx;
    let low=-Infinity,high=Infinity;
    if(g.curb||g.turn){
-     const edge=g.curb?g.curb.outer+W.carReach(Math.atan2(g.dy,g.dx),g.dx,g.dy):0;
+     const edge=g.curb?g.curb.outer:0;
      if(g.turn>0)low=edge;
      else high=-edge;
    }else{

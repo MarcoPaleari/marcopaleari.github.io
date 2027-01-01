@@ -5,7 +5,7 @@ const World=(()=>{
    return carRadius+carAxle*Math.abs(Math.sin(angle)*dx-Math.cos(angle)*dy);
  }
  function cornerCurb(o,dx,dy,unit){
-   const inner=o.type==='ball'?Math.min(o.w,o.h)/2:
+   const inner=['ball','blocks'].includes(o.type)?Math.min(o.w,o.h)/2:
      Math.min(o.w/(2*Math.abs(dy)),o.h/(2*Math.abs(dx)));
    return {inner,outer:inner+3/unit};
  }
@@ -119,7 +119,7 @@ const World=(()=>{
          const side=o.y+(y>=o.y?1:-1)*o.h/2;
          if(x>o.x-o.w/2&&x<o.x+o.w/2&&Math.abs(y-side)<carRadius)
            return {x:0,y:(p.y>=o.y?1:-1)*(Math.abs(p.y-o.y)>o.h/2?1:-1)};
-       }else if(['clay','ball','bear'].includes(o.type)||(o.type==='solid'&&o.radius)){
+       }else if(['clay','ball','blocks','bear'].includes(o.type)||(o.type==='solid'&&o.radius)){
          n=circle(x,y,o,carRadius);
        }else n=rect(x,y,o,carRadius);
        if(n)return n;

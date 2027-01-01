@@ -2,12 +2,16 @@ function toy3D(o, kit) {
   const group = new THREE.Group();
   const { w, h, type } = o;
   const s = Math.min(w, h);
-  const sphere = (x, y, z, rx, ry, rz, color) =>
-    kit.sphere(group, x, y, z, rx, ry, rz, color);
+  const sphere = (x, y, z, rx, ry, rz, color) =>{
+    const m=new THREE.Mesh(new THREE.SphereGeometry(1,16,10),kit.mat(color));
+    m.position.set(x,y,z);m.scale.set(rx,ry,rz);group.add(m);return m;
+  };
   const box = (x, y, z, width, depth, height, color, radius) =>
     kit.box(group, x, y, z, width, depth, height, color, radius);
-  const cylinder = (x, y, z, top, bottom, height, color, sides) =>
-    kit.cylinder(group, x, y, z, top, bottom, height, color, sides);
+  const cylinder = (x, y, z, top, bottom, height, color, sides=32) =>{
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(top,bottom,height,sides),kit.mat(color));
+    m.rotation.x=Math.PI/2;m.position.set(x,y,z);group.add(m);return m;
+  };
   function horizontalCylinder(x, y, z, top, bottom, height, color, sides) {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(top, bottom, height, sides), kit.mat(color));
     mesh.position.set(x, y, z);
@@ -21,6 +25,35 @@ function toy3D(o, kit) {
     return mesh;
   }
 
+  if(type==='blocks'){
+    const red=0xe6382b,white=0xf5ebdf,yellow=0xffcb26;
+    cylinder(0,0,.32*s,.475*s,.43*s,.64*s,red,48);
+    cylinder(0,0,.045*s,.436*s,.43*s,.07*s,yellow,48);
+    cylinder(0,0,.655*s,.492*s,.49*s,.085*s,white,48);
+    cylinder(0,0,.701*s,.43*s,.43*s,.012*s,red,48);
+    const label=kit.tex(512,256,(c,W,H)=>{
+      c.fillStyle='#e6382b';c.fillRect(0,0,W,H);
+      c.fillStyle='#ffcb26';c.fillRect(0,H-22,W,22);
+      for(let j=0;j<4;j++){
+        const x=64+j*128;
+        c.fillStyle='#fff0c8';c.font='bold 17px sans-serif';c.textAlign='center';c.fillText('BLOCCHI',x,35);
+        for(let i=0;i<5;i++){
+          c.save();c.translate(x+Math.sin(i*2.4)*34,80+i*24);c.rotate((i%3-1)*.32);
+          c.fillStyle=['#ffd539','#5ebd62','#377fc6','#f5e1af','#ff8e27'][i];
+          c.fillRect(-18,-10,36,20);c.fillStyle='#563a2244';c.fillRect(-18,6,36,4);c.restore();
+        }
+      }
+    });
+    const skin=new THREE.Mesh(new THREE.CylinderGeometry(.479*s,.436*s,.55*s,48,1,true),
+      new THREE.MeshStandardMaterial({map:label,roughness:.65,side:THREE.DoubleSide}));
+    skin.rotation.x=Math.PI/2;skin.position.z=.34*s;group.add(skin);
+    const pts=Array.from({length:13},(_,i)=>{
+      const a=i*Math.PI/12;return [Math.cos(a)*.47*s,0,(.59+Math.sin(a)*.40)*s];
+    });
+    tube(pts,.021*s,white,24);
+    for(const side of [-1,1])sphere(side*.46*s,0,.59*s,.03*s,.03*s,.03*s,white);
+    return group;
+  }
   if (type === 'bear') {
     const fur = 0xb77b4a;
     const lightFur = 0xd79c65;

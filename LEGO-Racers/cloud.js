@@ -118,7 +118,9 @@
    const {db,sdk,uid}=await owner();
    const recent=sdk.query(sdk.collection(db,'users',uid,'replays'),sdk.orderBy('updatedAt','desc'),sdk.limit(30));
    const snapshot=await sdk.getDocs(recent);
-   return Promise.all(snapshot.docs.map(d=>unpack(d.data().payload)));
+   const results=await Promise.allSettled(snapshot.docs.map(d=>unpack(d.data().payload)));
+   for(const result of results)if(result.status==='rejected')console.error('Replay cloud non valido',result.reason);
+   return results.filter(result=>result.status==='fulfilled').map(result=>result.value);
  }
  async function share(record){
    if(!['https:','http:'].includes(root.location?.protocol))throw Error('Per condividere serve un indirizzo web HTTP o HTTPS');

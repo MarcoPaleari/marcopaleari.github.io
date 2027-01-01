@@ -55,7 +55,7 @@ const Volo=(()=>{
    solid(l.shadeX,l.shadeY,10,10,l.shadeZ+5.4,l.shadeZ+9.1,5)
  ];
  const props=base.props
-   .filter(({type})=>!['bridge','stack','ball','box','book','basket'].includes(type))
+   .filter(({type})=>!['bridge','stack','ball','blocks','box','book','basket'].includes(type))
    .map(o=>{
      const [dx,dy]=o.type==='chair'?[-4,-6]:[0,0];
      const relocate=p=>({...p,x:x(p.x*unit+base.startX+dx),y:y(p.y*unit+base.startY+dy)});
