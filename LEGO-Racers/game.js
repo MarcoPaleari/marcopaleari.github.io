@@ -12,6 +12,7 @@ try{
 const floor=new Image(),  pi=Math.PI;
 floor.src='floor.png';
 const tracks=room3D?.tracks||[Circuit,Eight];
+const trackIndex=track=>tracks.findIndex(t=>t===track||t.legacy===track);
 let circuit=tracks.find(t=>t.name==='Cameretta')||tracks[0],grid,paths,locked=false,moving=null,photo=null;
 let onlineView=null,onlineSlot=0,onlineSeenTurn=0,onlineSeen=0,onlineAnimating=false,onlinePending=null,onlineQueue=[];
 const localCar=()=>grid.cars[onlineSlot];
@@ -33,10 +34,10 @@ function checkpointLabel(i){
 }
 const picker=$('#track');
 for(const [i,trackData] of tracks.entries())picker.add(new Option(trackData.name,i));
-picker.value=String(tracks.indexOf(circuit));
+picker.value=String(trackIndex(circuit));
 picker.onchange=()=>{
  if(playing||(!finished&&(turn>1||locked)&&!confirm('Cambiare pista e ricominciare la gara?'))){
-   picker.value=String(tracks.indexOf(circuit));return;
+   picker.value=String(trackIndex(circuit));return;
  }
  circuit=tracks[Number(picker.value)];restart();
 };
@@ -45,7 +46,7 @@ if(playersPicker)playersPicker.onchange=()=>restart();
 let state,gear,plan,turn,playing=false,origin,scale,track=[];
 const vehiclePicker=$('#vehicle');
 for(const [id,spec] of Object.entries(Vehicles))vehiclePicker.add(new Option(spec.name,id));
-vehiclePicker.value='monoposto';
+vehiclePicker.value='t1';
 const activeVehicle=()=>Vehicles[localCar().state.vehicle];
 const raceStarted=()=>locked||playing||turn>1;
 for(const type of ['pointerdown','keydown'])vehiclePicker.addEventListener(type,()=>window.dispatchEvent(new CustomEvent('lego-race-vehicle-open')));
@@ -926,7 +927,7 @@ function dynamicGrid(){const {circuit:_,line:__,continuation:___,road:____,...da
 function snapshot(){return {turn,grid:dynamicGrid()}}
 function startRecording(){
  if(currentReplay)return;
- currentReplay={version:1,id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10),createdAt:new Date().toISOString(),track:tracks.indexOf(circuit),trackName:circuit.name,gateLayout:circuit.name==='Volo'?'volo-2-turns':undefined,laps:grid.laps,vehicle:localCar().state.vehicle,frames:[snapshot()]};
+ currentReplay={version:1,id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10),createdAt:new Date().toISOString(),track:tracks.findIndex(t=>t===circuit||t.legacy===circuit),trackName:circuit.name,gateLayout:circuit.name==='Volo'?'volo-2-turns':circuit.layoutId,laps:grid.laps,vehicle:localCar().state.vehicle,frames:[snapshot()]};
 }
 function captureMove(kind,movePaths,declarations){
  if(!currentReplay)return;
@@ -963,7 +964,7 @@ function applyReplayFrame(frame){
 function stopReplay(){
  if(!replayMode)return;
  const saved=replayMode.saved;replayMode=null;({grid,circuit,state,gear,plan,turn,playing,locked,moving,photo,next,finished,notice,missedCurb,paths,pose,track,manual}=saved);
- picker.value=String(tracks.indexOf(circuit));window.TrackPicker?.sync();photoPanel.hidden=!photo;$('#result').hidden=!finished;buildGears();update();fit();render();replayChanged();
+ picker.value=String(trackIndex(circuit));window.TrackPicker?.sync();photoPanel.hidden=!photo;$('#result').hidden=!finished;buildGears();update();fit();render();replayChanged();
 }
 function disableReplayFollow(){if(replayMode?.follow){replayMode.follow=false;replayMode.focus=null;replayChanged()}}
 function replayMissedLap(previous,frame,pilot,track){
@@ -1032,7 +1033,7 @@ function playReplay(id){
  const record=ReplayStore.load(id);if(!record||tracks[record.track]?.name!==record.trackName||!Vehicles[record.vehicle]||record.frames.some(f=>f.grid.cars.some(c=>!Vehicles[c.state.vehicle])))throw Error('Replay incompatibile');
  if(replayMode)stopReplay();
  const saved={grid,circuit,state,gear,plan,turn,playing,locked,moving,photo,next,finished,notice,missedCurb,paths,pose,track,manual};
- clearGesture();replayMode={record,saved,index:0,paused:false,start:0,token:0,follow:true,pilot:0};circuit=tracks[record.track];picker.value=String(record.track);window.TrackPicker?.sync();picker.disabled=true;lapPicker.disabled=true;vehiclePicker.disabled=true;$('#go').disabled=true;$('#reset').disabled=true;photo=null;photoPanel.hidden=true;finished=false;$('#result').hidden=true;applyReplayFrame(record.frames[0]);scale*=.72;replayMode.viewReady=true;replayChanged();requestAnimationFrame(now=>replayTick(now,0));
+ clearGesture();replayMode={record,saved,index:0,paused:false,start:0,token:0,follow:true,pilot:0};circuit=tracks[record.track];if(circuit.legacy&&record.gateLayout!=='corridoio-2')circuit=circuit.legacy;picker.value=String(record.track);window.TrackPicker?.sync();picker.disabled=true;lapPicker.disabled=true;vehiclePicker.disabled=true;$('#go').disabled=true;$('#reset').disabled=true;photo=null;photoPanel.hidden=true;finished=false;$('#result').hidden=true;applyReplayFrame(record.frames[0]);scale*=.72;replayMode.viewReady=true;replayChanged();requestAnimationFrame(now=>replayTick(now,0));
 }
 function importReplay(record){if(!ReplayStore.validate(record)||tracks[record.track]?.name!==record.trackName||!Vehicles[record.vehicle])throw Error('Replay incompatibile con questa pista');return ReplayStore.import(record)}
 function onlineControls(){
@@ -1086,7 +1087,7 @@ window.LegoOnlineView={
    const key=nextTurn+':'+room.stage+':'+slot+':'+(data.nextPilot===room.players[slot]);
    const changed=!onlineView||onlineView.key!==key;
    onlineSlot=slot;onlineView={key,stage:room.stage,gearSubmitted,confirm,photo:data.preview?.photo,declarations:data.preview?.declared,waiting:data.waiting,players:room.players,canAim:room.stage==='path'&&nextPilot===room.players[slot]&&!moveSubmitted};
-   grid=nextGrid;circuit=grid.circuit;picker.value=String(tracks.indexOf(circuit));window.TrackPicker?.sync();
+   grid=nextGrid;circuit=grid.circuit;picker.value=String(trackIndex(circuit));window.TrackPicker?.sync();
    state=localCar().state;next=localCar().next;turn=nextTurn;finished=room.phase==='finished';
    playing=false;pose=null;photo=null;photoPanel.hidden=true;locked=room.stage==='path';
    if(changed){

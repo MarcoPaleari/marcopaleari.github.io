@@ -34,7 +34,7 @@
    $('#onlineLink').value=link(id);
    $('#onlineInviteCode').value=inviteCode?OnlineCode.format(inviteCode):'';
    $('#onlineInviteCode').parentElement.hidden=$('#onlineCopyCode').hidden=!inviteCode;
-   $('#onlineRaceInfo').textContent=view.tracks[room.track]?.name+' · '+room.laps+(room.laps===1?' giro':' giri');
+   $('#onlineRaceInfo').textContent=view.tracks[room.track===20&&view.tracks[5]?.layoutId==='corridoio-2'?5:room.track]?.name+' · '+room.laps+(room.laps===1?' giro':' giri');
    $('#onlineLobbyInfo').textContent=slot<0&&room.phase!=='lobby'?'La gara è già iniziata. Puoi rientrare solo con il browser usato per partecipare.':slot<0&&room.players.length>=room.capacity?'La lobby è completa.':room.players.length+' / '+room.capacity+' piloti umani · Gli altri posti saranno occupati dall’IA.';
    $('#onlineJoin').hidden=slot>=0||room.phase!=='lobby'||room.players.length>=room.capacity;
    $('#onlineJoinVehicle').hidden=$('#onlineJoin').hidden;

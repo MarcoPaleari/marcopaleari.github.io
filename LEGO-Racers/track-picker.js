@@ -5,7 +5,8 @@
  const dialog = document.querySelector('#trackPicker');
  const cards = document.querySelector('#trackPickerCards');
  document.querySelector('#trackPickerTitle').textContent = 'Selezione gara';
- document.querySelector('#freeRaceTitle').textContent = 'Gare libere';
+ const freeTitle=document.querySelector('#freeRaceTitle');
+ if(freeTitle)freeTitle.textContent='Gare libere';
  const descriptions = {
   Cameretta: 'Un giro tra i giochi della stanza.',
   'Fuori dalla porta': 'Un breve giro dalla cameretta al corridoio e ritorno.',

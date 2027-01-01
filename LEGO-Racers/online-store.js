@@ -22,7 +22,7 @@
      await sdk.runTransaction(db,async tx=>{
        const old=await tx.get(ref);
        if(old.exists()){const e=Error('Codice già utilizzato');e.code='code-collision';throw e}
-       tx.set(ref,{version:1,track:config.track,laps:config.laps,capacity:config.capacity,
+       tx.set(ref,{version:1,track:config.track===5?20:config.track,laps:config.laps,capacity:config.capacity,
          difficulty:config.difficulty,creator:uid,players:[uid],vehicles:[vehicle],phase:'lobby',turn:1,stage:'gear',order:[]});
      });
      return key;
