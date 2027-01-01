@@ -29,7 +29,7 @@
   }
   function flight(){
     restoreVehicle();document.body.classList.remove('guided-school','vehicle-selection');
-    lesson=false;window.LegoRace.start({track:'Volo',laps:1,vehicle:'ferrari288gto',players:2});
+    lesson=false;window.LegoRace.start({track:'Volo',laps:1,vehicle:'porsche964',players:2});
     lesson=true;phase='flight';flightGuide=true;
     show('Verso il salto','Prima del bordo trascina la freccia verso la zona di atterraggio, puntando oltre il bordo. Avvicinati con una marcia adeguata. Durante il volo la macchina prosegue nella direzione scelta.','<button class="action" data-do="flight-start">INIZIA</button>');refresh();
   }
@@ -59,7 +59,6 @@
   document.addEventListener('click',e=>{
     const action=e.target.closest('[data-do]')?.dataset.do;
     if(action==='third')third();
-    if(action==='flight-start')window.dispatchEvent(new CustomEvent('lego-race-discovery',{detail:{track:'Volo'}}));
   });
   content.addEventListener('click',e=>{const action=e.target.closest('[data-do]')?.dataset.do;if(action==='intro-gears'){show('Le cinque marce','Il VW T1 ha cinque marce. Alla partenza scegli la prima.','<button class="action" data-do="begin">CONTINUA</button>')}if(action==='intro-aim'){show('Scegli la traiettoria','Dopo la conferma della marcia, usa la freccia per scegliere la traiettoria.','<button class="action" data-do="begin">CONTINUA</button>')}if(action==='flight-start'){lesson=false;phase='race';panel.hidden=true;window.TutorialView?.clear();refresh()}if(action==='begin')beginExercise();if(action==='flight-lesson')flight();if(action==='first')first();if(action==='free')close();if(action==='second')second();if(action==='hide'){panel.hidden=true;window.TutorialView?.clear()}if(action==='flight'){flightGuide=true;show('Verso il salto','Prima del bordo trascina la freccia verso la zona di atterraggio, puntando oltre il bordo. La velocità e la distanza scelte determinano la traiettoria: avvicinati e prova una marcia adeguata.','<button class="action" data-do="hide">HO CAPITO</button>')}});
   window.addEventListener('lego-race-gear',e=>{if(!lesson||phase!=='gear'||e.detail.gear!==exercises[stage].gear)return;selected=true;phase='lock';show(exercises[stage].title,'Hai scelto la 1ª. Ora premi il pulsante giallo per confermarla.');view('#go');refresh()});
@@ -75,7 +74,7 @@
     else if(e.detail.track==='Perimetro'&&phase==='second'){
       phase='done';show('La terza gara','In Incrocio scopri la Porsche 911 Turbo.','<div class="actions"><button class="action" data-do="third">CONTINUA</button><button class="action secondary" data-do="free">GARA LIBERA</button></div>');
     }else if(e.detail.track==='Incrocio'&&phase==='third'){
-      phase='done';show('La quarta gara','In Volo trovi la Ferrari 288 GTO e provi il salto.','<div class="actions"><button class="action" data-do="flight-lesson">CONTINUA</button><button class="action secondary" data-do="free">GARA LIBERA</button></div>');
+      phase='done';show('La quarta gara','In Volo usa la Porsche per provare il salto.','<div class="actions"><button class="action" data-do="flight-lesson">CONTINUA</button><button class="action secondary" data-do="free">GARA LIBERA</button></div>');
     }
   });
   document.querySelector('#track').addEventListener('change',e=>{if(!lesson&&e.target.selectedOptions[0]?.textContent==='Volo'){show('Prova il salto','Vuoi una breve guida al salto di Volo?','<div class="actions"><button class="action" data-do="flight">GUIDAMI</button><button class="action secondary" data-do="free">GIOCA</button></div>')}});

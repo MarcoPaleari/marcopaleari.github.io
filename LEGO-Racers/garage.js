@@ -6,12 +6,17 @@
   t1:{story:'Il furgoncino era nella scatola delle vacanze. Il bambino ci ha messo due sedili e una valigia gialla.',where:'Disponibile dall\'inizio',chapter:'Cameretta',guide:'In quarta conserva spazio per sterzare. Prepara la curva prima di accelerare.'},
   porsche964:{story:'Una 911 bianca, con lo spoiler che il bambino ha rimontato tre volte prima di mostrarlo agli amici.',where:'Scoperta in Incrocio',chapter:'Cameretta',guide:'Le marce medie aiutano a chiudere la curva. Sfrutta la quinta nei tratti liberi.'},
   monoposto:{story:'La Ferrari da corsa vive sul ripiano alto. Il bambino la tira fuori quando vuole disegnare una pista da campionato.',where:'Capitolo Soggiorno',chapter:'Soggiorno',guide:''},
-  ferrari288gto:{story:'La Ferrari rossa ha trovato posto accanto alle macchinine da strada. Il bambino la porta sulla scrivania per provare il salto.',where:'Scoperta in Volo',chapter:'Cameretta',guide:'Prepara la traiettoria prima del bordo. Sul rettilineo sfrutta la velocità della sesta.'}
+  ferrari288gto:{story:'La Ferrari rossa ha trovato posto accanto alle macchinine da strada. Il bambino la porta in corridoio per il primo rettilineo lungo.',where:'Scoperta in A tutto gas',chapter:'Corridoio',guide:'Sul rettilineo sfrutta la sesta. Prepara per tempo l’inversione di sterzo nella chicane.'}
  };
  const key='lego-racers-garage-acquired-v2';
  let acquired=new Set(['t1']), chosen=null, jingle, jingleActive=false;
  const watched=new WeakSet();
- try{for(const id of JSON.parse(localStorage.getItem(key)||'[]'))if(stories[id]&&id!=='monoposto')acquired.add(id)}catch{}
+ const debutKey='lego-racers-gto-corridoio-debut-v1';
+ try{
+  for(const id of JSON.parse(localStorage.getItem(key)||'[]'))if(stories[id]&&id!=='monoposto')acquired.add(id);
+  // Earlier versions marked the GTO acquired in Volo. Present its corridor debut once.
+  if(localStorage.getItem(debutKey)!=='1')acquired.delete('ferrari288gto');
+ }catch{}
  function remember(id){acquired.add(id);try{localStorage.setItem(key,JSON.stringify([...acquired]))}catch{}}
  function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n}
  const dialog=node('dialog','garage-dialog');dialog.setAttribute('aria-labelledby','garageTitle');
@@ -83,6 +88,7 @@
   const id=RaceRoster.discovery(name);
   if(!id||acquired.has(id))return;
   if(id==='ferrari288gto')remember('porsche964');
+  if(id==='ferrari288gto')try{localStorage.setItem(debutKey,'1')}catch{}
   remember(id);launch(id);
  }
  track.addEventListener('change',()=>discover(track.selectedOptions[0]?.textContent));

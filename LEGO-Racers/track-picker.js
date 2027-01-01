@@ -78,7 +78,7 @@
    ['01', 'Guida di base', 'Cameretta'],
    ['02', 'VW T1 e scia', 'Perimetro'],
    ['03', 'Porsche e incroci', 'Incrocio'],
-   ['04', 'Ferrari e salto', 'Volo']
+   ['04', 'Porsche e salto', 'Volo']
   ];
   choices.forEach(([number, title, description], index) => {
    const button = document.createElement('button');

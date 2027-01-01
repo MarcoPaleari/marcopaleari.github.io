@@ -9,7 +9,9 @@
    const circuit=config.track===5?(tracks[5]?.legacy||tracks[5]):config.track===20?(tracks[5]?.previous||tracks[5]):config.track===19?tracks[5]:tracks[config.track];
    if(!circuit||!Array.isArray(config.vehicles)||config.vehicles.length<1||config.vehicles.length>config.capacity)throw Error('Gara non valida');
    // Older rooms may contain the F1 and cars from previous progression rules.
-   if(config.recoveryHashes&&config.vehicles.some(v=>!R.available(circuit).includes(v)))throw Error('Veicolo non disponibile per questa pista');
+   // Existing Volo rooms may contain the GTO from the earlier progression.
+   if(config.recoveryHashes&&config.vehicles.some(v=>!R.available(circuit).includes(v)
+     &&!(config.track===0&&v==='ferrari288gto')))throw Error('Veicolo non disponibile per questa pista');
    const grid=G.start(circuit,config.laps,config.vehicles[0],config.capacity,!!config.singleModel,!!config.solo);
    grid.aiLevel=config.difficulty;
    grid.draftEnabled=config.draft!==false;
