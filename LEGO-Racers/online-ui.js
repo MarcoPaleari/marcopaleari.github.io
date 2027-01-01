@@ -38,12 +38,12 @@
  }
  function lobby(room,slot){
    lastRoom=room;
-   vehicles($('#onlineGuestVehicle'),view.tracks[[19,20].includes(room.track)?5:room.track],!room.recoveryHashes);
+   vehicles($('#onlineGuestVehicle'),view.tracks[room.track===18?4:[19,20].includes(room.track)?5:room.track],!room.recoveryHashes);
    $('#onlineCreate').hidden=true;$('#onlineLobby').hidden=false;
    $('#onlineLink').value=link(id);
    $('#onlineInviteCode').value=inviteCode?OnlineCode.format(inviteCode):'';
    $('#onlineInviteCode').parentElement.hidden=$('#onlineCopyCode').hidden=!inviteCode;
-   $('#onlineRaceInfo').textContent=view.tracks[[19,20].includes(room.track)?5:room.track]?.name+' · '+room.laps+(room.laps===1?' giro':' giri');
+   $('#onlineRaceInfo').textContent=view.tracks[room.track===18?4:[19,20].includes(room.track)?5:room.track]?.name+' · '+room.laps+(room.laps===1?' giro':' giri');
    $('#onlineLobbyInfo').textContent=slot<0&&room.phase!=='lobby'?'La gara è già iniziata. Puoi rientrare solo con il browser usato per partecipare.':slot<0&&room.players.length>=room.capacity?'La lobby è completa.':room.players.length+' / '+room.capacity+' piloti umani · Gli altri posti saranno occupati dall’IA.';
    if(!room.recoveryHashes)$('#onlineLobbyInfo').textContent+=' · Servizio di ripresa su altri dispositivi da aggiornare.';
    $('#onlineJoin').hidden=slot>=0||room.phase!=='lobby'||room.players.length>=room.capacity;
@@ -112,7 +112,11 @@
      const token=recovery?RaceAccess.secret():undefined;
      try{
        const base=await connect();
-       await base.create(config,$('#onlineVehicle').value,key,token);
+       try{await base.create(config,$('#onlineVehicle').value,key,token)}
+       catch(e){
+         if(config.track!==4||e.code!=='permission-denied')throw e;
+         await base.create({...config,legacyDoor:true},$('#onlineVehicle').value,key,token);
+       }
        if(token)RaceAccess.remember(code,token,'Gara '+OnlineCode.format(code));
        RaceAccess.setOnline(code,token);
        await attach(key,code,base);return

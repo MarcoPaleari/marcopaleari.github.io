@@ -29,7 +29,7 @@
        const old=await tx.get(ref);
        if(old.exists()){const e=Error('Codice già utilizzato');e.code='code-collision';throw e}
        const options=Object.fromEntries(['solo','singleModel','draft','finishHuman'].filter(k=>typeof config[k]==='boolean').map(k=>[k,config[k]]));
-       tx.set(ref,{version:1,track:config.track===5?19:config.track,laps:config.laps,capacity:config.capacity,
+       tx.set(ref,{version:1,track:config.track===4&&!config.legacyDoor?18:config.track===5?19:config.track,laps:config.laps,capacity:config.capacity,
          difficulty:config.difficulty,creator:uid,players:[uid],vehicles:[vehicle],phase:'lobby',turn:1,stage:'gear',order:[],
          ...options,...(recoveryHashes?{recoveryHashes}:{})});
      });

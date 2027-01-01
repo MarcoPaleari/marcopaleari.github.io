@@ -32,7 +32,7 @@ const Corridoio=(()=>{
    ])
  ];
  const bedroomBox={type:'box',theme:'construction',x:190,y:270,w:20,h:20};
- function make(name,turnX,long,legacy=false,previous=false){
+ function make(name,turnX,long,legacy=false,previous=false,withRamp=false){
    const sx=long?750:200,sy=long?485:335;
    const turnBox={type:'box',theme:'pencilcase',x:turnX,y:532,w:20,h:20};
    const roomBook={type:'book',x:285,y:375,w:38,h:28};
@@ -109,8 +109,12 @@ const Corridoio=(()=>{
    const gates=[...long?[]:[bookGate],turnGate,...long&&!legacy?returnGates:[],roomGate,{x:0,y:0,dx:1,dy:0,width:77.5/unit,name:'Traguardo'}];
    if(!long)props.push(project(roomBook));
    if(long&&!legacy)props.push(...chicane.map(project));
+   const ramp=withRamp?{type:'ramp',theme:'cardboard',x:x(515),y:y(520),
+     w:30/unit,h:20/unit,axis:'x',z:[0,6/unit],driveSurface:true}:undefined;
+   if(ramp)props.push(ramp);
    const line=segments.map((s,i)=>`${i?'':'M'+x(s[0][0])+' '+y(s[0][1])+' '}C${s.slice(1).map(p=>x(p[0])+' '+y(p[1])).join(' ')}`).join(' ');
-   return {name,corridoio:true,layoutId:long&&!legacy?(previous?'corridoio-2':'corridoio-3'):undefined,unit,startX:sx,startY:sy,house,
+   return {name,corridoio:true,layoutId:withRamp?'fuori-2':long&&!legacy?(previous?'corridoio-2':'corridoio-3'):undefined,
+     ...ramp?{surfaces:[ramp],jump:{id:'corridoio-rampa',axis:'x',x:x(530),y:y(520),width:20/unit,bonus:1}}:{},unit,startX:sx,startY:sy,house,
      bounds:[x(-8),x(1212),y(-8),y(624)],props,gates,lineAI:anchors,line,
      arrows:[[330,415,Math.PI/2],[385,460,0],[500,480,0],[610,585,Math.PI],
        [850,480,0],[850,585,Math.PI],[338,460,-Math.PI/2]]
@@ -119,6 +123,8 @@ const Corridoio=(()=>{
  const gas=make('A tutto gas',1080,true);
  gas.legacy=make('A tutto gas',930,true,true);
  gas.previous=make('A tutto gas',1080,true,false,true);
- return [make('Fuori dalla porta',660,false),gas];
+ const fuori=make('Fuori dalla porta',660,false,false,false,true);
+ fuori.previous=make('Fuori dalla porta',660,false);
+ return [fuori,gas];
 })();
 if(typeof module!=='undefined')module.exports=Corridoio;

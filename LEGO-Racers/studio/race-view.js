@@ -124,6 +124,26 @@ function makeRoom3D(stage){
        parts.forEach((part,i)=>{part.userData.wallNeighbors=[parts[i-1],parts[i+1]].filter(Boolean)});
        continue;
      }
+     if(prop.type==='ramp'){
+       const profile=new T.Shape();
+       profile.moveTo(-w/2,0);profile.lineTo(w/2,0);profile.lineTo(w/2,6);profile.closePath();
+       const wedge=new T.Mesh(new T.ExtrudeGeometry(profile,{depth:h,bevelEnabled:false}),
+         new T.MeshStandardMaterial({color:0xb78a58}));
+       wedge.rotation.x=Math.PI/2;wedge.position.y=h/2;g.add(wedge);
+       const top=group(g);
+       top.position.set(0,0,3.15);top.rotation.y=-Math.atan2(6,w);
+       box(top,0,0,0,Math.hypot(w,6),h,.35,0xd4aa70,.12);
+       box(top,-w*.31,0,.24,w*.13,h,.12,0xe6c591);
+       box(top,0,0,.27,w*.43,h*.10,.12,0x765034);
+       for(const side of [-1,1]){
+         const tip=box(top,w*.17,side*h*.11,.27,w*.23,h*.09,.12,0x765034);
+         tip.rotation.z=-side*Math.PI/4;
+       }
+       box(top,-w*.22,-h*.32,.27,w*.10,h*.035,.12,0x765034);
+       box(top,-w*.22,-h*.32,.27,w*.025,h*.15,.12,0x765034);
+       box(top,-w*.10,-h*.32,.27,w*.025,h*.15,.12,0x765034);
+       k.occluder(g);continue;
+     }
      if(prop.type==='book'){
        box(g,0,0,.13,w+1,h+1,.26,0x68472f,.12);
        box(g,0,0,1.15,w-.7,h-.8,1.8,0xe9d8b5,.2);

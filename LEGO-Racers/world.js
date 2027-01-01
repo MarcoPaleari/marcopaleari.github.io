@@ -60,8 +60,10 @@ const World=(()=>{
    if(d<radius+r)return {x:d?dx/d:1,y:d?dy/d:0};
  }
  function jumpOpening(p,jump){
-   return jump&&Math.sin(p.a)>0&&p.y<=jump.y+1e-8&&
-     Math.abs(p.x-jump.x)+carReach(p.a,0,1)<=jump.width/2;
+   if(!jump)return false;
+   const xAxis=jump.axis==='x';
+   return xAxis?Math.cos(p.a)>0&&p.x<=jump.x+1e-8&&Math.abs(p.y-jump.y)+carReach(p.a,1,0)<=jump.width/2:
+     Math.sin(p.a)>0&&p.y<=jump.y+1e-8&&Math.abs(p.x-jump.x)+carReach(p.a,0,1)<=jump.width/2;
  }
  function edgeContact(p,surfaces,jump){
    const ax=carAxle*Math.cos(p.a),ay=carAxle*Math.sin(p.a);
@@ -74,14 +76,16 @@ const World=(()=>{
        const normalAxle=horizontal?ay:ax,alongAxle=horizontal?ax:ay;
        for(const edge of [center-out,center+out]){
          if(Math.abs(normalCoord-edge)>.51)continue;
-         const opening=horizontal&&jump&&Math.abs(edge-jump.y)<1e-8&&p.y<=edge+1e-8;
+         const xJump=jump?.axis==='x';
+         const opening=jump&&horizontal!==xJump&&Math.abs(edge-(xJump?jump.x:jump.y))<1e-8&&normalCoord<=edge+1e-8;
          for(const shift of [1,0,-1]){
            const side=alongCoord+shift*alongAxle;
            let near=clamp(side,along-half+1e-5,along+half-1e-5);
            // The aperture is open to each part of the footprint as it
            // reaches the edge. Takeoff is validated on the centre crossing.
-           if(opening&&Math.abs(near-jump.x)<jump.width/2)
-             near=jump.x+(near<jump.x?-1:1)*jump.width/2;
+           const jumpSide=xJump?jump?.y:jump?.x;
+           if(opening&&Math.abs(near-jumpSide)<jump.width/2)
+             near=jumpSide+(near<jumpSide?-1:1)*jump.width/2;
            if(Math.hypot(side-near,normalCoord+shift*normalAxle-edge)>=carRadius)continue;
            // A common edge is drivable where the adjacent surfaces meet at the same height.
            const low=horizontal?{x:near,y:edge-1e-5}:{x:edge-1e-5,y:near};

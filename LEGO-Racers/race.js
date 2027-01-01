@@ -34,7 +34,8 @@ const Race=(()=>{
    if(g.requiresJump&&circuit?.jump){
      const jump=circuit.jump;
      // jumpOpening requires the whole footprint to fit across the opening.
-     const half=jump.width/2-W.carReach(Math.PI/2,0,1);
+     const xAxis=jump.axis==='x';
+     const half=jump.width/2-W.carReach(xAxis?0:Math.PI/2,xAxis?1:0,xAxis?0:1);
      if(half<0)return Infinity;
      if(Math.abs(ux)<1e-10){
        if(Math.abs(g.x-jump.x)>half)return Infinity;
@@ -56,8 +57,8 @@ const Race=(()=>{
    return Array.isArray(course)?W.contact(p,course):W.contact(p,course.props,course.surfaces,course.jump);
  }
  function flightPose(flight,elapsed){
-   const {x,y,z,a,speed,duration,settle,landingZ=0}=flight;
-   const distance=speed*elapsed,u=Math.min(1,elapsed/duration);
+   const {x,y,z,a,speed,duration,settle,landingZ=0,bonus=0}=flight;
+   const u=Math.min(1,elapsed/duration),distance=speed*elapsed+bonus*u;
    const pose={x:x+distance*Math.cos(a),y:y+distance*Math.sin(a),z:landingZ+(z-landingZ)*(1-u*u),a};
    if(elapsed<duration+settle)pose.flight={...flight,elapsed};
    return pose;
@@ -71,13 +72,15 @@ const Race=(()=>{
  function resolve(plan,circuit,next,{lap=1,laps=1,until=1}={}){
    const jump=circuit.jump;
    const speed=plan.distance;
-   const steps=Math.ceil(Math.max(speed,plan.start?.flight?.speed??0)*80);
+   const steps=Math.ceil((Math.max(speed,plan.start?.flight?.speed??0)+
+     Math.abs(jump?.bonus??plan.start?.flight?.bonus??0))*80);
    const drivingAt=circuit.surfaces?(t,origin)=>ground(plan.at(t,origin),circuit):plan.at;
    let flight=plan.start?.flight,flightStart=flight?0:undefined;
    let flightOrigin=flight?-flight.elapsed:undefined;
    let controlOrigin=flight&&controlStart(plan.start);
    let touchdown=flight?flightOrigin+flight.duration:undefined;
    let controlResume=controlOrigin?.t;
+   const flightBonusAt=t=>flight?(flight.bonus??0)*Math.max(0,Math.min(1,(t-flightOrigin)/flight.duration)):0;
    function trajectoryAt(t){
      if(!flight||t<flightStart)return drivingAt(t);
      if(t<controlResume)return flightPose(flight,t-flightOrigin);
@@ -112,19 +115,21 @@ const Race=(()=>{
      const time=Math.min(i/steps,until),before=previousTime;
      if(time<=before)break;
      let p=trajectoryAt(time);
-     const jumpHeight=jump&&!flight&&prev.y<jump.y&&p.y>=jump.y&&prev.z>0;
+     const jumpAxis=jump?.axis==='x'?'x':'y';
+     const jumpHeight=jump&&!flight&&prev[jumpAxis]<jump[jumpAxis]&&p[jumpAxis]>=jump[jumpAxis]&&prev.z>0;
      if(jumpHeight){
        let lo=before,hi=time;
        for(let j=0;j<20;j++){
          const mid=(lo+hi)/2;
-         if(drivingAt(mid).y>=jump.y)hi=mid;
+         if(drivingAt(mid)[jumpAxis]>=jump[jumpAxis])hi=mid;
          else lo=mid;
        }
-       const launch={...drivingAt(lo),y:jump.y};
+       const launch={...drivingAt(lo),[jumpAxis]:jump[jumpAxis]};
        const landingZ=jump.landingZ??0;
        const dropCm=(launch.z-landingZ)*circuit.unit;
        const duration=dropCm*.01,settle=dropCm*.002;
-       const candidate={...launch,landingZ,speed,duration,elapsed:0,settle};
+       const candidate={...launch,landingZ,speed,duration,elapsed:0,settle,
+         ...(jump.bonus?{bonus:jump.bonus}:{})};
        const [left,right,top,bottom]=circuit.bounds;
        const safeAt=elapsed=>{
          const q=flightPose(candidate,elapsed);
@@ -166,7 +171,7 @@ const Race=(()=>{
        // Before pushing the car clear, compare the distance traveled and
        // reflected heading with the normal limits of one gear lower.
        const carry=flight?Math.max(0,Math.min(before,controlResume)-flightStart):0;
-       const traveled=speed*(before-carry)+(flight?.speed??0)*carry;
+       const traveled=speed*(before-carry)+(flight?.speed??0)*carry+flightBonusAt(before)-flightBonusAt(0);
        const change=reflected-start.a;
        const turn=Math.abs(Math.atan2(Math.sin(change),Math.cos(change)));
        const tooShort=traveled+1e-6<plan.recovery.min;
@@ -202,7 +207,11 @@ const Race=(()=>{
        a:prev.a+Math.atan2(Math.sin(end.a-prev.a),Math.cos(end.a-prev.a))*f},circuit);
    };
    const carry=flight?Math.max(0,Math.min(stop,controlResume)-flightStart):0;
-   const travel=speed*(stop-carry)+(flight?.speed??0)*carry;
+   const travel=speed*(stop-carry)+(flight?.speed??0)*carry+flightBonusAt(stop)-flightBonusAt(0);
+   // The ramp adds distance without spending fuel or tires. Keep the actual
+   // distance for the next gear selection, including across turn boundaries.
+   if(!hit&&!automaticOnly&&Number.isFinite(end.lastDistance))
+     end.lastDistance+=flightBonusAt(stop)-flightBonusAt(0);
    return {...plan,gear:plan.end.gear,end,at,next,lap,hit,impact,missedCurb,time:stop,finished,travel,
      ...(automaticOnly?{fuelCost:0,tireCost:0}:{}),
      ...(flightStart===undefined?{}:{flightStart,controlResume}),

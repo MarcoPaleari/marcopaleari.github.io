@@ -42,6 +42,17 @@ globalThis.drawProp = function(ctx, obj, scale) {
     c.restore();return;
   }
   c.translate(obj.x,obj.y);
+  if(obj.type==='ramp'){
+    const w=obj.w,h=obj.h;
+    round(-w/2,-h/2,w,h,.03,'#cda577','#795837');
+    round(-w*.36,-h/2,w*.13,h,.02,'#e6c591');
+    line([[-w*.22,0],[w*.22,0]],'#765034',.07);
+    line([[w*.04,-h*.19],[w*.22,0],[w*.04,h*.19]],'#765034',.07);
+    line([[-w*.27,-h*.32],[-w*.17,-h*.32]],'#765034',.045);
+    line([[-w*.22,-h*.40],[-w*.22,-h*.24]],'#765034',.045);
+    line([[-w*.10,-h*.40],[-w*.10,-h*.24]],'#765034',.045);
+    c.restore();return;
+  }
   if(obj.type==='blocks'){
     const r=Math.min(obj.w,obj.h)/2;
     c.scale(r,r);
