@@ -5,7 +5,7 @@
  const F=typeof module==='undefined'?Finish:require('./finish');
  function start(config,tracks){
    // Online 5 predates the chicane. 20 is reserved for its revised layout.
-   const circuit=config.track===5?(tracks[5]?.legacy||tracks[5]):config.track===20&&tracks[5]?.layoutId==='corridoio-2'?tracks[5]:tracks[config.track];
+   const circuit=config.track===5?(tracks[5]?.legacy||tracks[5]):config.track===20?(tracks[5]?.previous||tracks[5]):config.track===19?tracks[5]:tracks[config.track];
    if(!circuit||!Array.isArray(config.vehicles)||config.vehicles.length<1||config.vehicles.length>config.capacity)throw Error('Gara non valida');
    const grid=G.start(circuit,config.laps,config.vehicles[0],config.capacity);
    grid.aiLevel=config.difficulty;

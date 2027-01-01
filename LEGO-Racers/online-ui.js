@@ -4,12 +4,12 @@
   const dialog=document.createElement('dialog');
  dialog.id='onlineDialog';dialog.setAttribute('aria-labelledby','onlineTitle');
  dialog.innerHTML='<header><strong id="onlineTitle">GARA ONLINE</strong><button id="onlineClose" aria-label="Chiudi">×</button></header>'+
- '<section id="onlineCreate"><p>Organizza una gara e invita gli altri piloti con un codice o un link privato.</p><p>La Porsche 911 è disponibile nelle gare locali.</p>'+
+ '<section id="onlineCreate"><p>Organizza una gara e invita gli altri piloti con un codice o un link privato.</p><p>La gara online usa il VW T1. Gli altri veicoli richiedono l’aggiornamento delle regole del servizio.</p>'+
  '<label>Pista<select id="onlineTrack"></select></label><label>Giri<select id="onlineLaps"></select></label>'+
  '<label>Posti totali<select id="onlineCapacity"></select></label><label>Avversari IA<select id="onlineDifficulty"><option value="normal">Normale</option><option value="easy">Facile</option></select></label>'+
- '<label>Il tuo veicolo<select id="onlineVehicle"><option value="monoposto">Monoposto</option><option value="t1">T1</option></select></label><button id="onlineCreateButton">Crea gara</button><label>Codice di una gara<input id="onlineCodeInput" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="ABCD-EFGH-JK23"></label><button id="onlineCodeEnter">Apri gara</button></section>'+
+ '<label>Il tuo veicolo<select id="onlineVehicle"><option value="t1">VW T1</option></select></label><button id="onlineCreateButton">Crea gara</button><label>Codice di una gara<input id="onlineCodeInput" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="ABCD-EFGH-JK23"></label><button id="onlineCodeEnter">Apri gara</button></section>'+
  '<section id="onlineLobby" hidden><p id="onlineRaceInfo"></p><p id="onlineLobbyInfo"></p><p>Conserva il codice o il link per rientrare nella gara.</p><label>Codice di invito<input id="onlineInviteCode" readonly></label><button id="onlineCopyCode">Copia codice</button><label>Link di invito<input id="onlineLink" readonly></label><button id="onlineCopy">Copia link</button>'+
- '<label id="onlineJoinVehicle">Il tuo veicolo<select id="onlineGuestVehicle"><option value="monoposto">Monoposto</option><option value="t1">T1</option></select></label>'+
+ '<label id="onlineJoinVehicle">Il tuo veicolo<select id="onlineGuestVehicle"><option value="t1">VW T1</option></select></label>'+
  '<button id="onlineJoin">ENTRA</button><button id="onlineStart">Avvia gara</button><button id="onlineLeave">Lascia la schermata</button></section>'+
  '<p id="onlineStatus" role="status" aria-live="polite"></p>';
  document.body.append(dialog);
@@ -34,7 +34,7 @@
    $('#onlineLink').value=link(id);
    $('#onlineInviteCode').value=inviteCode?OnlineCode.format(inviteCode):'';
    $('#onlineInviteCode').parentElement.hidden=$('#onlineCopyCode').hidden=!inviteCode;
-   $('#onlineRaceInfo').textContent=view.tracks[room.track===20&&view.tracks[5]?.layoutId==='corridoio-2'?5:room.track]?.name+' · '+room.laps+(room.laps===1?' giro':' giri');
+   $('#onlineRaceInfo').textContent=view.tracks[[19,20].includes(room.track)?5:room.track]?.name+' · '+room.laps+(room.laps===1?' giro':' giri');
    $('#onlineLobbyInfo').textContent=slot<0&&room.phase!=='lobby'?'La gara è già iniziata. Puoi rientrare solo con il browser usato per partecipare.':slot<0&&room.players.length>=room.capacity?'La lobby è completa.':room.players.length+' / '+room.capacity+' piloti umani · Gli altri posti saranno occupati dall’IA.';
    $('#onlineJoin').hidden=slot>=0||room.phase!=='lobby'||room.players.length>=room.capacity;
    $('#onlineJoinVehicle').hidden=$('#onlineJoin').hidden;

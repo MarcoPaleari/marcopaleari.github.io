@@ -88,6 +88,19 @@ function makeRoom3D(stage){
      const hallScale=unit*hallDensity;
      hallInk.setTransform(hallScale,0,0,hallScale,(circuit.startX-left)*hallDensity,(circuit.startY-top)*hallDensity);
      drawCourse(hallInk,next,hallScale);
+     if(circuit.layoutId==='corridoio-3'){
+       // A pencil ruler and short strips of paper tape mark the child's track plan.
+       const hx=n=>(n-circuit.startX)/unit,hy=n=>(n-circuit.startY)/unit;
+       hallInk.save();
+       hallInk.strokeStyle='#6d513d99';hallInk.lineWidth=.035;
+       hallInk.beginPath();hallInk.moveTo(hx(570),hy(448));hallInk.lineTo(hx(870),hy(448));
+       for(let i=570;i<=870;i+=10){
+         hallInk.moveTo(hx(i),hy(448));hallInk.lineTo(hx(i),hy(i%50===20?454:451));
+       }
+       hallInk.stroke();hallInk.fillStyle='#d9b67799';
+       for(const x of [560,710,880])hallInk.fillRect(hx(x),hy(445),5/unit,10/unit);
+       hallInk.restore();
+     }
      if(wake)wake(hallInk);
      hallMap.needsUpdate=true;
    }
@@ -127,9 +140,19 @@ function makeRoom3D(stage){
      if(prop.type==='book'){
        box(g,0,0,.13,w+1,h+1,.26,0x68472f,.12);
        box(g,0,0,1.15,w-.7,h-.8,1.8,0xe9d8b5,.2);
-       box(g,0,0,2.18,w,h,.32,0x39717b,.15);
+       box(g,0,0,2.18,w,h,.32,prop.theme==='cars'?0xa34632:0x39717b,.15);
        box(g,-w/2+.5,0,1.15,1,h,2.3,0x28505b,.2);
        for(const y of [-h*.31,h*.31])box(g,0,y,2.36,w*.8,.18,.05,0xd4b371);
+       if(prop.theme){
+         if(prop.theme==='cars'){
+           box(g,0,0,2.42,w*.53,h*.24,.08,0xffd685,.1);
+           for(const a of [-1,1])for(const b of [-1,1])
+             box(g,a*w*.17,b*h*.16,2.42,w*.11,h*.08,.08,0x403433,.06);
+         }else{
+           for(let i=0;i<3;i++)box(g,(i-1)*w*.17,0,2.42,w*.035,h*.45,.08,0x91c5b2);
+           box(g,0,0,2.43,w*.65,h*.035,.08,0xd4b371);
+         }
+       }
        k.occluder(g);continue;
      }
      if(!['bed','desk','nightstand','wardrobe','sideboard','chair','box','solid'].includes(prop.type)){
@@ -141,6 +164,11 @@ function makeRoom3D(stage){
      if(prop.type==='box'){
        box(g,0,0,height/2,w,h,height,0x297380,.55);
        box(g,0,0,height-.6,w+.6,h+.6,1.2,0xe89a48,.3);
+       if(prop.theme==='garage'){
+         box(g,0,0,height+.05,w*.19,h,.12,0xffd797);
+         box(g,-w*.25,0,height+.08,w*.24,h*.35,.12,0xffedc1,.1);
+         for(const y of [-.09,.09])box(g,-w*.25,y*h,height+.15,w*.15,h*.025,.05,0x9b6240);
+       }
      }else if(prop.type==='wardrobe'||prop.type==='sideboard'){
        box(g,0,0,height/2,w,h,height,timber,.45);
        box(g,0,0,height-.7,w+1,h+1,1.4,0xc58b50,.35);

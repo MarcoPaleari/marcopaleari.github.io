@@ -34,3 +34,7 @@
 #trackPicker .garage-notice{position:static;transform:none;width:100%;max-width:none;margin:0 0 10px}
 .garage-notice button{background:#ffcf39;color:#173451;border-color:#d1a01b;padding:5px 8px}
 @media(max-width:480px){.garage-dialog{padding:12px}.garage-panel{padding:10px}.garage-tab{padding:6px;font-size:13px}.garage-notice{gap:4px}}
+
+.garage-slot{display:grid;place-items:center;min-height:44px;border:1px dashed #a8cbdc;border-radius:8px;color:#62798a;font-size:13px}
+
+.garage-slot{display:grid;place-items:center;min-height:44px;border:1px dashed #a8cbdc;border-radius:8px;color:#62798a;font-size:13px}

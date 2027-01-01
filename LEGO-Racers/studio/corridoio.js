@@ -32,7 +32,7 @@ const Corridoio=(()=>{
    ])
  ];
  const bedroomBox={type:'box',x:190,y:270,w:20,h:20};
- function make(name,turnX,long,legacy=false){
+ function make(name,turnX,long,legacy=false,previous=false){
    const sx=long?750:200,sy=long?485:335;
    const turnBox={type:'box',x:turnX,y:532,w:20,h:20};
    const roomBook={type:'book',x:285,y:375,w:38,h:28};
@@ -41,8 +41,11 @@ const Corridoio=(()=>{
      [[378,440],[400,480],[450,485],[turnX-50,485]]
    ];
    const turn=[[turnX-50,485],[turnX+60,485],[turnX+60,580],[turnX-50,580]];
-   const chicane=[{type:'box',x:740,y:554,w:32,h:24},
-     {type:'book',x:620,y:594,w:36,h:24}];
+   const chicane=previous?[{type:'box',x:740,y:554,w:32,h:24},
+     {type:'book',x:620,y:594,w:36,h:24}]:[
+     {type:'book',theme:'atlas',x:840,y:575,w:36,h:30},
+     {type:'box',theme:'garage',x:690,y:585,w:32,h:30},
+     {type:'book',theme:'cars',x:540,y:575,w:36,h:30}];
    const back=[
      [[turnX-50,580],[430,580],[300,550],[338,440]],
      [[338,440],[375,330],[300,230],[240,230]],
@@ -55,13 +58,23 @@ const Corridoio=(()=>{
        [[750,485],[800,485],[850,485],[turnX-50,485]],
        turn,...back,out[0],[[378,440],[400,480],[450,485],[750,485]]
      ];
-   }else if(long){
+   }else if(long&&previous){
      segments=[
        [[750,485],[800,485],[950,485],[turnX-50,485]],
        turn,
        [[turnX-50,580],[970,580],[790,595],[740,595]],
        [[740,595],[695,595],[665,550],[620,550]],
        [[620,550],[555,550],[495,580],[430,580]],
+       [[430,580],[380,580],[300,550],[338,440]],...back.slice(1),
+       out[0],[[378,440],[400,480],[450,485],[750,485]]
+     ];
+   }else if(long){
+     segments=[
+       [[750,485],[800,485],[950,485],[turnX-50,485]],turn,
+       [[turnX-50,580],[960,580],[890,606],[840,606]],
+       [[840,606],[790,606],[740,550],[690,550]],
+       [[690,550],[640,550],[590,606],[540,606]],
+       [[540,606],[500,606],[470,580],[430,580]],
        [[430,580],[380,580],[300,550],[338,440]],...back.slice(1),
        out[0],[[378,440],[400,480],[450,485],[750,485]]
      ];
@@ -91,13 +104,13 @@ const Corridoio=(()=>{
      curb:W.cornerCurb(project(bedroomBox),-1,0,unit)};
    const bookGate={x:x(roomBook.x),y:y(roomBook.y),dx:0,dy:1,turn:1,
      name:'Libro in cameretta',curb:W.cornerCurb(project(roomBook),0,1,unit)};
-   const returnGates=chicane.map((o,i)=>({x:x(o.x),y:y(o.y),dx:-1,dy:0,turn:i?-1:1,
-     name:i?'Libro sul ritorno':'Scatola sul ritorno',curb:W.cornerCurb(project(o),-1,0,unit)}));
+   const returnGates=chicane.map((o,i)=>({x:x(o.x),y:y(o.y),dx:-1,dy:0,turn:i%2?-1:1,
+     name:o.type==='book'?'Libro sul ritorno':'Scatola sul ritorno',curb:W.cornerCurb(project(o),-1,0,unit)}));
    const gates=[...long?[]:[bookGate],turnGate,...long&&!legacy?returnGates:[],roomGate,{x:0,y:0,dx:1,dy:0,width:77.5/unit,name:'Traguardo'}];
    if(!long)props.push(project(roomBook));
    if(long&&!legacy)props.push(...chicane.map(project));
    const line=segments.map((s,i)=>`${i?'':'M'+x(s[0][0])+' '+y(s[0][1])+' '}C${s.slice(1).map(p=>x(p[0])+' '+y(p[1])).join(' ')}`).join(' ');
-   return {name,corridoio:true,layoutId:long&&!legacy?'corridoio-2':undefined,unit,startX:sx,startY:sy,house,
+   return {name,corridoio:true,layoutId:long&&!legacy?(previous?'corridoio-2':'corridoio-3'):undefined,unit,startX:sx,startY:sy,house,
      bounds:[x(-8),x(1212),y(-8),y(624)],props,gates,lineAI:anchors,line,
      arrows:[[330,415,Math.PI/2],[385,460,0],[500,480,0],[610,585,Math.PI],
        [850,480,0],[850,585,Math.PI],[338,460,-Math.PI/2]]
@@ -105,6 +118,7 @@ const Corridoio=(()=>{
  }
  const gas=make('A tutto gas',1080,true);
  gas.legacy=make('A tutto gas',930,true,true);
+ gas.previous=make('A tutto gas',1080,true,false,true);
  return [make('Fuori dalla porta',660,false),gas];
 })();
 if(typeof module!=='undefined')module.exports=Corridoio;

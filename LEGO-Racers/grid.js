@@ -3,6 +3,7 @@ const Grid=(()=>{
  const R=typeof module==='undefined'?Race:require('./race');
  const L=typeof module==='undefined'?(typeof LapAI==='undefined'?undefined:LapAI):require('./studio/lap-ai');
  const rad=Math.PI/180,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+ const roster=typeof module==='undefined'?RaceRoster:require('./race-roster');
  const laneSpacing=.94;
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
  function start(circuit,laps=1,vehicleKey,count=3,singleModel=false,solo=false){
@@ -20,13 +21,10 @@ const Grid=(()=>{
      line.push({...node,length,next});
    }
    const selected=D.initial(vehicleKey??'monoposto').vehicle;
-   const rival=selected==='t1'?'monoposto':'t1';
    const cars=Array.from({length:count},(_,id)=>{
-     const staggered=count>=4;
+     const staggered=count>=2;
      const lane=staggered?(id%2?1:-1):[0,1,-1][id];
-     const vehicle=singleModel?selected:selected==='porsche964'
-       ?['porsche964','t1','monoposto'][id%3]
-       :id%2===0?selected:rival;
+     const vehicle=roster.gridVehicle(selected,id,singleModel,circuit);
      const x=staggered?-Math.floor(id/2)*1.25:0;
      const y=staggered?lane*.6:lane*laneSpacing;
      return {id,lane,state:R.ground({...D.initial(vehicle),x,y},circuit),lap:1,next:0,finish:null};

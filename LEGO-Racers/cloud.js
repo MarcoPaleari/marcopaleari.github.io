@@ -2,7 +2,7 @@
  'use strict';
  const maxBytes=700000, maxDecoded=4*1024*1024;
  const keys=new Set(('turn grid cars id lane state lap laps next finish tow draft gear target holdLane returning lastOffset lastDistance order cursor x y z a fuel tires vehicle flight speed duration settle landingZ elapsed g length samples event distance offset time hit impact finished missedCurb push pushTime stopped waiting start kind paths declarations flightStart touchdown').split(' '));
- const vehicles=new Set(['monoposto','t1','porsche964']);
+ const vehicles=new Set(['monoposto','t1','porsche964','ferrari288gto']);
  const impacts=new Set(['car','frontal','glancing']);
  function project(value,key=''){
    if(value===null||typeof value==='boolean'||Number.isFinite(value))return value;
@@ -31,7 +31,7 @@
    if(typeof record.trackName!=='string'|| !/^[\p{L}\p{N} _-]{1,80}$/u.test(record.trackName))throw Error('Nome circuito non valido');
    const clean={version:1,id:record.id,createdAt:record.createdAt,track:record.track,trackName:record.trackName,laps:record.laps,vehicle:record.vehicle,frames};
    if(record.trackName==='Volo'&&record.gateLayout==='volo-2-turns')clean.gateLayout=record.gateLayout;
-   if(record.trackName==='A tutto gas'&&record.gateLayout==='corridoio-2')clean.gateLayout=record.gateLayout;
+   if(record.trackName==='A tutto gas'&&['corridoio-2','corridoio-3'].includes(record.gateLayout))clean.gateLayout=record.gateLayout;
    if(typeof ReplayStore!=='undefined'&&!ReplayStore.validate(clean))throw Error('Replay non valido');
    return clean;
  }

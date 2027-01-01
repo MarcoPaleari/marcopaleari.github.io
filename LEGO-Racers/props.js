@@ -92,6 +92,12 @@ globalThis.drawProp = function(ctx, obj, scale) {
       star(28,16,4,'#ffe596');star(76,34,4,'#ffe596');
       c.fillStyle='#b9dbed';
       for(const [x,y] of [[35,33],[62,8],[65,38],[84,24]]){c.beginPath();c.arc(x,y,1.3,0,Math.PI*2);c.fill();}
+      if(obj.theme==='cars'){
+        round(27,13,44,22,6,'#ffd484','#643b2c');
+        for(const x of [32,59])for(const y of [10,33])round(x,y,9,5,2,'#303034');
+      }else if(obj.theme==='atlas'){
+        for(const x of [25,49,73])line([[x,10],[x-8,25],[x+5,38]],'#8bd0ad',2);
+      }
     } else if(obj.type==='box'){
       round(4,6,95,58,4,'rgba(52,30,13,.28)');
       round(2,2,94,58,3,'#99613b','#704629');
@@ -103,6 +109,10 @@ globalThis.drawProp = function(ctx, obj, scale) {
       poly([[42,47],[58,47],[58,58],[42,58]],'#cb985c');
       line([[44,7],[44,41]],'#f9dba4',1.4);
       line([[9,11],[19,11]],'#a16b40',1);
+      if(obj.theme==='garage'){
+        round(8,12,25,24,2,'#ffedc1','#98683d');
+        for(const y of [19,26])line([[12,y],[28,y]],'#98683d',1.5);
+      }
     } else if(obj.type==='brick'){
       const green=obj.color==='green'||obj.color==='verde'||obj.color==='#28a64b'||obj.color==='#2ecc71';
       const dark=green?'#176332':'#921b1c', mid=green?'#29a453':'#e52d26';
