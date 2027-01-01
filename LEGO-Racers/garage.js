@@ -9,7 +9,7 @@
   gto:{story:'La Ferrari rossa ha trovato posto accanto alle macchinine da strada. Il bambino aspetta il momento giusto per provarla sul parquet.',where:'Anteprima · A tutto gas',chapter:'Corridoio'}
  };
  const key='lego-racers-garage-discovered';
- let seen=new Set(['t1']), chosen='t1', cleanup=null, mounted=false;
+ let seen=new Set(['t1']), chosen=null, jingle, jingleActive=false;
  const watched=new WeakSet();
  try{for(const id of JSON.parse(localStorage.getItem(key)||'[]'))if(stories[id])seen.add(id)}catch{}
  function remember(id){seen.add(id);try{localStorage.setItem(key,JSON.stringify([...seen]))}catch{}}
@@ -25,20 +25,24 @@
  const noticeText=node('span'), noticeOpen=node('button','','Apri garage'), dismiss=node('button','','×');
  noticeOpen.type=dismiss.type='button';dismiss.setAttribute('aria-label','Chiudi scoperta');notice.append(noticeText,noticeOpen,dismiss);document.body.append(notice);
  let noticeId=null;
- function clearPreview(){window.GarageGTO?.stop();if(typeof cleanup==='function')cleanup();cleanup=null;mounted=false}
+ function stopJingle(){if(jingleActive&&jingle){jingle.pause();jingle.currentTime=0}jingleActive=false}
+ function enter(id){
+  if(chosen===id)return;
+  stopJingle();chosen=id;
+  if(id==='gto'&&window.Sfx?.enabled()){
+   jingle??=new Audio('gto-jingle.m4a');
+   jingleActive=true;jingle.play().catch(()=>{});
+  }
+  show(id);
+ }
  function show(id){
-  clearPreview();chosen=id;
   for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.id===id));
   panel.replaceChildren();
   const spec=Vehicles[id], story=stories[id];
   panel.append(node('p','garage-kicker',story.where),node('h3','',spec?.name||'Ferrari 288 GTO'),node('p','garage-story',story.story));
   if(!spec){
-   const stage=node('div','garage-stage');panel.append(stage);
-   if(window.GarageGTO){cleanup=GarageGTO.mount(stage);mounted=true}
-   else stage.textContent='Anteprima del modello in preparazione';
-   const sound=node('button','garage-action','Ascolta il jingle');sound.type='button';
-   sound.disabled=!mounted||!window.Sfx?.enabled();
-   sound.onclick=()=>{if(window.Sfx?.enabled())GarageGTO.play()};panel.append(sound,node('p','garage-note','In preparazione · non ancora guidabile'));
+   const portrait=node('img','garage-portrait');portrait.src='garage-gto.png';portrait.alt='Vista del modello Ferrari 288 GTO';
+   panel.append(portrait,node('p','garage-note','In preparazione · non ancora guidabile'));
    return;
   }
   const portrait=node('canvas','garage-portrait');portrait.width=portrait.height=240;
@@ -67,14 +71,13 @@
   use.onclick=()=>{if(vehicle.disabled)return;vehicle.value=id;vehicle.dispatchEvent(new Event('change',{bubbles:true}));dialog.close();};panel.append(use);
  }
  for(const [id,story] of Object.entries(stories)){
-  const b=node('button','garage-tab',Vehicles[id]?.name||'Ferrari 288 GTO');b.type='button';b.dataset.id=id;b.onclick=()=>{remember(id);show(id)};tabs.append(b);
+  const b=node('button','garage-tab',Vehicles[id]?.name||'Ferrari 288 GTO');b.type='button';b.dataset.id=id;b.onclick=()=>{remember(id);enter(id)};tabs.append(b);
  }
- function launch(id){if(picker.open)picker.close();if(!dialog.open)dialog.showModal();remember(id);show(id);notice.hidden=true}
+ function launch(id){if(picker.open)picker.close();if(!dialog.open)dialog.showModal();remember(id);enter(id);notice.hidden=true}
  open.onclick=()=>launch(vehicle.value in stories?vehicle.value:'t1');
- close.onclick=()=>dialog.close();dialog.addEventListener('close',clearPreview);
+ close.onclick=()=>dialog.close();dialog.addEventListener('close',()=>{stopJingle();chosen=null});
  noticeOpen.onclick=()=>{
-  const id=noticeId||'t1';launch(id);
-  if(id==='gto'&&window.Sfx?.enabled())window.GarageGTO?.play();
+  launch(noticeId||'t1');
  };
  dismiss.onclick=()=>{notice.hidden=true};
  // Native dialogs are painted above the page. Keep the notice in their
