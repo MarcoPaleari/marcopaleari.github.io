@@ -142,16 +142,32 @@ function buildRoom(k){
 }
 function studioCar(T,name,s,tint=false){
    if(name==='porsche964')return porsche964Car(T,s,tint);
+   // The GTO export spans 1.298 race units. Normalize to the same
+   // one-length footprint as the Porsche before converting to centimetres.
+   if(name==='ferrari288gto')s/=1.298;
    const raw=atob(CarShells[name]),data=new DataView(Uint8Array.from(raw,c=>c.charCodeAt(0)).buffer);
    const count=raw.length/21,pos=new Float32Array(count*9),colors=new Float32Array(count*9),color=new T.Color();
    for(let i=0;i<count;i++){
      const p=i*21;
      color.setRGB(data.getUint8(p+18)/255,data.getUint8(p+19)/255,data.getUint8(p+20)/255,T.SRGBColorSpace);
      if(tint&&(name==='monoposto'?color.r>.16&&color.g<.08&&color.b<.08:color.g>.25&&color.r<.05))color.setHex(tint===true?0x9a37cd:tint);
-     for(let j=0;j<9;j++)pos[i*9+j]=data.getInt16(p+2*j,true)*.001*s;
+     for(let j=0;j<9;j++){
+       // Match the 0.47-wide collision footprint after normalizing length.
+       const width=name==='ferrari288gto'&&j%3===1?.47/(.690/1.298):1;
+       pos[i*9+j]=data.getInt16(p+2*j,true)*.001*s*width;
+     }
      for(let j=0;j<3;j++)color.toArray(colors,9*i+3*j);
    }
    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('color',new T.BufferAttribute(colors,3));geo.computeBoundingBox();
    const body=new T.Mesh(geo,new T.MeshStandardMaterial({flatShading:true,side:T.DoubleSide,vertexColors:true,roughness:.43}));
+   if(name==='ferrari288gto'){
+     // Louvres on the rear deck, following the flat surface of the export.
+     const material=new T.MeshStandardMaterial({color:0x302529,roughness:.57});
+     const vent=new T.BoxGeometry(.006*s,.25*s*.47/(.690/1.298),.003*s);
+     for(let i=0;i<6;i++){
+       const slat=new T.Mesh(vent,material);
+       slat.position.set((-.515+i*.013)*s,0,.261*s);body.add(slat);
+     }
+   }
    return body;
 }

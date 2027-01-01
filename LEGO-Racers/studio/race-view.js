@@ -88,25 +88,12 @@ function makeRoom3D(stage){
      const hallScale=unit*hallDensity;
      hallInk.setTransform(hallScale,0,0,hallScale,(circuit.startX-left)*hallDensity,(circuit.startY-top)*hallDensity);
      drawCourse(hallInk,next,hallScale);
-     if(circuit.layoutId==='corridoio-3'){
-       // A pencil ruler and short strips of paper tape mark the child's track plan.
-       const hx=n=>(n-circuit.startX)/unit,hy=n=>(n-circuit.startY)/unit;
-       hallInk.save();
-       hallInk.strokeStyle='#6d513d99';hallInk.lineWidth=.035;
-       hallInk.beginPath();hallInk.moveTo(hx(570),hy(448));hallInk.lineTo(hx(870),hy(448));
-       for(let i=570;i<=870;i+=10){
-         hallInk.moveTo(hx(i),hy(448));hallInk.lineTo(hx(i),hy(i%50===20?454:451));
-       }
-       hallInk.stroke();hallInk.fillStyle='#d9b67799';
-       for(const x of [560,710,880])hallInk.fillRect(hx(x),hy(445),5/unit,10/unit);
-       hallInk.restore();
-     }
      if(wake)wake(hallInk);
      hallMap.needsUpdate=true;
    }
  }
  function houseLayout(k,shade,track){
-   const {T,root,group,box,ball,wood,floor}=k;
+   const {T,root,group,box,ball,wood,floor,tex}=k;
    const objects=group(root);
    const cm=p=>[X(p.x,track),Y(p.y,track),p.w*unit,p.h*unit];
    for(const f of track.house.floors){
@@ -153,6 +140,24 @@ function makeRoom3D(stage){
            box(g,0,0,2.43,w*.65,h*.035,.08,0xd4b371);
          }
        }
+       const cover=tex(384,288,(c,W,H)=>{
+         c.fillStyle=prop.theme==='cars'?'#9b412c':'#245a68';c.fillRect(0,0,W,H);
+         c.strokeStyle='#e7c780';c.lineWidth=5;c.strokeRect(15,15,W-30,H-30);
+         c.fillStyle='#ffe2a2';c.textAlign='center';c.font='bold 30px Georgia';
+         c.fillText(prop.theme==='cars'?'AUTO DA CORSA':'CARTE E ROTTE',W/2,53);
+         if(prop.theme==='cars'){
+           c.fillStyle='#e8a73d';c.fillRect(72,137,240,40);
+           c.beginPath();c.moveTo(115,137);c.lineTo(150,99);c.lineTo(230,99);c.lineTo(270,137);c.fill();
+           c.fillStyle='#25343b';for(const x of [115,270]){c.beginPath();c.arc(x,180,19,0,7);c.fill()}
+         }else{
+           c.fillStyle='#7fa89a';c.beginPath();c.moveTo(45,180);
+           for(let i=0;i<8;i++)c.lineTo(45+i*40,100+(i%3)*31);
+           c.lineTo(330,214);c.lineTo(45,214);c.fill();
+         }
+       });
+       const art=new T.Mesh(new T.PlaneGeometry(w*.83,h*.84),new T.MeshStandardMaterial({map:cover}));
+       art.position.set(w*.045,0,2.4);g.add(art);
+       for(const z of [.65,1.05,1.45])box(g,0,h/2-.4,z,w-.95,.07,.045,0xbda77f);
        k.occluder(g);continue;
      }
      if(!['bed','desk','nightstand','wardrobe','sideboard','chair','box','solid'].includes(prop.type)){
@@ -162,12 +167,33 @@ function makeRoom3D(stage){
      const height=heights[prop.type],timber=wood(0xb77d48);
      shade(x,y,.13,w*1.35,h*1.35,.48,0,objects);
      if(prop.type==='box'){
+       if(prop.theme==='pencilcase'){
+         box(g,0,0,2.2,w-.3,h-.3,4.4,0x346379,.65);
+         box(g,0,0,4.45,w-.2,h-.2,.65,0x263e50,.3);
+         box(g,0,0,6.6,w-.3,h-.3,3.8,0x59899a,.7);
+         box(g,0,-h/2+.38,4.8,w-1,.24,.35,0xd3b576);
+         for(let j=0;j<20;j++)box(g,-w/2+.7+j*(w-1.4)/19,-h/2+.38,5.02,.16,.37,.14,0xe5cc8a);
+         box(g,w/2-1,-h/2+.85,5.35,.65,1.3,.28,0xc3a36a,.15);
+       }else{
        box(g,0,0,height/2,w,h,height,0x297380,.55);
        box(g,0,0,height-.6,w+.6,h+.6,1.2,0xe89a48,.3);
        if(prop.theme==='garage'){
          box(g,0,0,height+.05,w*.19,h,.12,0xffd797);
          box(g,-w*.25,0,height+.08,w*.24,h*.35,.12,0xffedc1,.1);
          for(const y of [-.09,.09])box(g,-w*.25,y*h,height+.15,w*.15,h*.025,.05,0x9b6240);
+       }
+       if(prop.theme==='construction'||prop.theme==='garage'){
+         const label=tex(384,384,(c,W,H)=>{
+           c.fillStyle='#216478';c.fillRect(0,0,W,H);
+           c.fillStyle='#ffe0a0';c.font='bold 36px Georgia';c.textAlign='center';c.fillText('COSTRUZIONI',W/2,55);
+           for(const [x,y,color] of [[48,122,'#e7a738'],[140,191,'#d94c32'],[72,258,'#72ad61']]){
+             c.fillStyle=color;c.fillRect(x,y,190,43);
+             for(let i=0;i<4;i++){c.beginPath();c.ellipse(x+25+i*46,y,15,9,0,0,7);c.fill()}
+           }
+         });
+         const art=new T.Mesh(new T.PlaneGeometry(w*.84,h*.82),new T.MeshStandardMaterial({map:label}));
+         art.position.z=height+.23;g.add(art);
+       }
        }
      }else if(prop.type==='wardrobe'||prop.type==='sideboard'){
        box(g,0,0,height/2,w,h,height,timber,.45);

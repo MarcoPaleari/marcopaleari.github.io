@@ -3,12 +3,17 @@
  const G=typeof module==='undefined'?Grid:require('./grid');
  const D=typeof module==='undefined'?Drive:require('./engine');
  const F=typeof module==='undefined'?Finish:require('./finish');
+ const R=typeof module==='undefined'?RaceRoster:require('./race-roster');
  function start(config,tracks){
    // Online 5 predates the chicane. 20 is reserved for its revised layout.
    const circuit=config.track===5?(tracks[5]?.legacy||tracks[5]):config.track===20?(tracks[5]?.previous||tracks[5]):config.track===19?tracks[5]:tracks[config.track];
    if(!circuit||!Array.isArray(config.vehicles)||config.vehicles.length<1||config.vehicles.length>config.capacity)throw Error('Gara non valida');
-   const grid=G.start(circuit,config.laps,config.vehicles[0],config.capacity);
+   // Older rooms may contain the F1 and cars from previous progression rules.
+   if(config.recoveryHashes&&config.vehicles.some(v=>!R.available(circuit).includes(v)))throw Error('Veicolo non disponibile per questa pista');
+   const grid=G.start(circuit,config.laps,config.vehicles[0],config.capacity,!!config.singleModel,!!config.solo);
    grid.aiLevel=config.difficulty;
+   grid.draftEnabled=config.draft!==false;
+   grid.finishHuman=!!config.finishHuman;
    config.vehicles.forEach((v,id)=>{grid.cars[id].state.vehicle=v});
    grid.humans=config.vehicles.length;
    return grid;
@@ -64,7 +69,7 @@
        G.settle(grid,step,turn);
      }
    }
-   return {paths,steps,photo,grid,finished:grid.cars.some(c=>c.finish!==null)};
+   return {paths,steps,photo,grid,finished:grid.finishHuman?grid.cars[0].finish!==null:grid.cars.some(c=>c.finish!==null)};
  }
  function copyGrid(grid){return {...grid,cars:grid.cars.map(c=>({...c,state:{...c.state},start:{...c.start}}))}}
  function prefix(grid,gears,moves,turn){

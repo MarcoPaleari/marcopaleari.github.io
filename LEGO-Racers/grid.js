@@ -25,8 +25,9 @@ const Grid=(()=>{
      const staggered=count>=2;
      const lane=staggered?(id%2?1:-1):[0,1,-1][id];
      const vehicle=roster.gridVehicle(selected,id,singleModel,circuit);
-     const x=staggered?-Math.floor(id/2)*1.25:0;
-     const y=staggered?lane*.6:lane*laneSpacing;
+     const x=staggered?-Math.floor(id/2)*1.9:0;
+     // In Volo the rear right position otherwise touches a desk leg.
+     const y=circuit.name==='Volo'&&id===5?.4:staggered?lane*.83:lane*laneSpacing;
      return {id,lane,state:R.ground({...D.initial(vehicle),x,y},circuit),lap:1,next:0,finish:null};
    });
    const guideGates=circuit.guideGates;

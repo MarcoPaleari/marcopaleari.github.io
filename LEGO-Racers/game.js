@@ -155,6 +155,7 @@ function select(g){
 }
 function restart(){
  if(replayMode)return;
+ window.RaceAccess?.reset();
  window.TrackPicker?.sync();
  currentReplay=null;
  clearGesture();
@@ -716,7 +717,7 @@ for(const type of ['touchend','touchcancel'])window.addEventListener(type,reconc
 window.addEventListener('blur',clearGesture);
 window.addEventListener('pagehide',clearGesture);
 document.addEventListener('visibilitychange',clearGesture);
-$('#retry').onclick=$('#reset').onclick=()=>{if(onlineView){window.OnlineUI?.leave();return}if(!window.Lesson?.active())restart()};
+$('#retry').onclick=$('#reset').onclick=()=>{if(onlineView){if(window.RaceAccess?.hasResumed()||!window.OnlineUI)window.RaceAccess?.leave();else window.OnlineUI.leave();return}if(!window.Lesson?.active())restart()};
 function beginTurn(defaultGear){
  Grid.prepare(grid);
  locked=false;
@@ -870,11 +871,24 @@ function continueTurn(){
  }
  requestAnimationFrame(frame);
 }
-$('#go').onclick=()=>{
+let savingLocalMove=false;
+$('#go').onclick=async()=>{
  if(onlineView){if(!$('#go').disabled){clearGesture();onlineView.confirm({gear,distance:plan.distance,offset:plan.offset})}return}
  if(replayMode||playing||finished||photo?.waiting)return;
  clearGesture();
  if(window.Lesson?.allowsGo&&!window.Lesson.allowsGo({locked,plan,state,gear}))return;
+ if(savingLocalMove)return;
+ if(window.RaceAccess){
+   savingLocalMove=true;
+   const chosen={gear,distance:plan.distance,offset:plan.offset},wasLocked=locked,previousGrid=grid;
+   $('#go').disabled=true;$('#go').textContent='SALVATAGGIO';
+   try{
+     await window.RaceAccess.confirm(wasLocked,chosen);
+     if(grid!==previousGrid||locked!==wasLocked||playing||onlineView)return;
+     gear=chosen.gear;plan=Drive.plan(state,gear,chosen.distance,chosen.offset);
+   }catch(e){update();window.RaceAccess.error(e);return}
+   finally{savingLocalMove=false}
+ }
  if(photo){confirmPhoto();return}
  if(!locked){
    Sfx.unlock();locked=true;notice='';missedCurb=false;startRecording();Grid.commit(grid,gear);window.dispatchEvent(new CustomEvent('lego-race-lock',{detail:{gear}}));
@@ -1121,7 +1135,7 @@ window.LegoOnlineView={
    restart();
  }
 };
-window.LegoRace={refresh(){if(document.body.classList.contains('guided-school')&&!playing&&!window.Lesson?.guided()){manual=false;fit()}update();render()},enableDraft(){if(soloSchool){soloSchool=false;if(playersPicker)playersPicker.value="3";singleModel=false;restart();return}grid.draftEnabled=true;if(!locked&&!playing){Grid.prepare(grid);state=localCar().state;select(gear)}},tutorialTarget(){const [x,y]=targetPoint(plan.distance,plan.offset);const t=window.Lesson?.target?.();const [tx,ty]=t?targetPoint(t.distance,t.offset):[x,y];return {x,y,dx:tx-x,dy:ty-y}},start({track,laps=1,vehicle='monoposto',players=3,singleModel:oneModel=false,draft=true,solo=false}){
+window.LegoRace={config(){return {track:trackIndex(circuit),laps:grid.laps,capacity:grid.cars.length,difficulty:grid.aiLevel||'normal',singleModel,solo:soloSchool,draft:grid.draftEnabled!==false,finishHuman:window.Lesson?.phase()==='second',vehicle:localCar().state.vehicle}},refresh(){if(document.body.classList.contains('guided-school')&&!playing&&!window.Lesson?.guided()){manual=false;fit()}update();render()},enableDraft(){if(soloSchool){soloSchool=false;if(playersPicker)playersPicker.value="3";singleModel=false;restart();return}grid.draftEnabled=true;if(!locked&&!playing){Grid.prepare(grid);state=localCar().state;select(gear)}},tutorialTarget(){const [x,y]=targetPoint(plan.distance,plan.offset);const t=window.Lesson?.target?.();const [tx,ty]=t?targetPoint(t.distance,t.offset):[x,y];return {x,y,dx:tx-x,dy:ty-y}},start({track,laps=1,vehicle='monoposto',players=3,singleModel:oneModel=false,draft=true,solo=false}){
  const selected=tracks.find(t=>t.name===track);
  if(!selected||!Vehicles[vehicle]||!Number.isInteger(laps)||laps<1||laps>20||!Number.isInteger(players)||players<(solo?1:2)||players>6)throw Error('Configurazione gara non valida');
  if(playing||replayMode)throw Error('Gara non configurabile durante una mossa o un replay');

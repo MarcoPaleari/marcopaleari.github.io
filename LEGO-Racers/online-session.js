@@ -60,6 +60,10 @@
            const {gears,moves}=await this.inputs(room,this.turn);
            const copy=E.copyGrid(this.grid);
            const frame=E.resolve(copy,gears,moves,this.turn);
+           if(this.observedTurn===this.turn&&root.RaceJournal&&typeof localStorage!=='undefined'){
+             try{root.RaceJournal.recordAudit(this.id,this.turn,frame,true)}
+             catch(e){this.onError(Error('Registro locale non salvato · '+e.message))}
+           }
            if(this.observedTurn===this.turn&&room.turn===this.turn+1){
              const animation=this.movement(this.turn,frame);if(animation)animations.push(animation);
            }
@@ -89,6 +93,10 @@
              this.preview=E.prefix(this.grid,gears,moves,room.turn);this.previewKey=signature;
            }
            preview=this.preview;
+           if(this.observedTurn===this.turn&&preview.steps.length&&root.RaceJournal&&typeof localStorage!=='undefined'){
+             try{root.RaceJournal.recordAudit(this.id,this.turn,preview,true,true)}
+             catch(e){this.onError(Error('Registro locale non salvato · '+e.message))}
+           }
            const animation=this.movement(this.turn,preview);if(animation)animations.push(animation);
          }
          const nextPilot=room.order.find(uid=>!moves[room.players.indexOf(uid)]);

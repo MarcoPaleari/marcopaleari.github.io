@@ -31,10 +31,10 @@ const Corridoio=(()=>{
      {type:'chair',x:dx+(i?199:248),y:99.5,w:44,h:41}
    ])
  ];
- const bedroomBox={type:'box',x:190,y:270,w:20,h:20};
+ const bedroomBox={type:'box',theme:'construction',x:190,y:270,w:20,h:20};
  function make(name,turnX,long,legacy=false,previous=false){
    const sx=long?750:200,sy=long?485:335;
-   const turnBox={type:'box',x:turnX,y:532,w:20,h:20};
+   const turnBox={type:'box',theme:'pencilcase',x:turnX,y:532,w:20,h:20};
    const roomBook={type:'book',x:285,y:375,w:38,h:28};
    const out=[
      [[200,335],[260,335],[350,390],[378,440]],

@@ -9,8 +9,8 @@
       drive: {
         // [min lunghezze, max lunghezze, angolo di offset in gradi]
         gears: [
-          [1, 2.2, 50], [2, 3.4, 37.5], [3.2, 4.7, 27.5],
-          [4.5, 6, 20], [5.8, 7.3, 12.5], [7.1, 8.8, 7.5]
+          [1, 2.2, 50], [2, 3.4, 37.5], [3.2, 4.7, 25],
+          [4.6, 6, 17], [5.95, 7.3, 10], [7.25, 8.8, 6]
         ],
         // Costi in punti percentuali; estensioni in lunghezze o gradi.
         turbo: { cost: 10, extra: 1 },
@@ -34,13 +34,27 @@
     },
     ferrari288gto: {
       name: "Ferrari 288 GTO",
-      get model() { return gtoModel ??= sheetModel("gto.webp", ({block,tube}) => {
-        block(0,0,.7,10.8,4.6,.65,0x20232b);
-        block(0,0,1.3,11.8,5.3,.85,0xc71924);
-        block(-.6,0,2.1,5.5,4.1,1.4,0x263e50);
-        block(-.6,0,3.5,3.7,3.6,.22,0xc71924);
-        for (const x of [-3.1,3.1]) for (const s of [-1,1])
-          tube(x,s*2.35+.4,1.05,1.05,.8,0x202124,true,20);
+      get model() { return gtoModel ??= sheetModel("gto.webp", ({block,tube,face}) => {
+        const red=0xc71924,light=0xe52b34,dark=0x20232b,glass=0x263e50;
+        block(0,0,.7,10.8,4.6,.65,dark);
+        block(0,0,1.3,11.8,5.3,.85,red);
+        block(-.6,0,2.1,5.5,4.1,.35,red);
+        face([[2.15,-2,2.45],[2.15,2,2.45],[.5,1.75,3.65],[.5,-1.75,3.65]],glass);
+        face([[-3.4,2,2.45],[-3.4,-2,2.45],[-2.2,-1.75,3.65],[-2.2,1.75,3.65]],dark);
+        for(const s of [-1,1]){
+          const side=[[-3.4,s*2,2.45],[2.15,s*2,2.45],[.5,s*1.75,3.65],[-2.2,s*1.75,3.65]];
+          face(s>0?side.reverse():side,glass);
+          block(-2.2,s*2.08,2.35,.2,.17,1.08,red);
+          block(-3.8,s*2.65,1.75,1.45,.12,.43,dark);
+          block(4.8,s*1.65,2.15,.85,.85,.13,light);
+          block(-5.65,s*1.7,1.85,.22,.85,.32,0xad281e);
+        }
+        block(-.85,0,3.65,2.8,3.6,.22,light);
+        for(let x=-5.3;x<-3.5;x+=.32)block(x,0,2.16,.14,3.2,.09,dark);
+        for (const x of [-3.65,3.65]) for (const s of [-1,1]){
+          tube(x,s*2.35+.4,1.05,1.05,.8,dark,true,20);
+          tube(x,s*2.35+.42,1.05,.6,.84,0x92999d,true,20);
+        }
       }); },
       audio: "ferrari288gto",
       drive: {

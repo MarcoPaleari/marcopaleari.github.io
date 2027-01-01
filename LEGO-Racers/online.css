@@ -22,3 +22,21 @@
 #onlineDialog #onlineCreateButton,#onlineDialog #onlineStart,#onlineDialog #onlineJoin{background:#f9d65b;border-color:#d6a916;box-shadow:0 2px 0 #c59c24;font-weight:700}
 #onlineDialog #onlineCopy{background:#e2f3fc;font-weight:700}
 #onlinePicker{margin-bottom:4px}
+#raceAccessDialog{color:#173451;background:#fff9e9;border:2px solid #70b9db;border-top:6px solid #f4c632;border-radius:16px;width:min(92vw,460px);max-height:85dvh;overflow:auto;padding:20px;box-sizing:border-box}
+#raceAccessDialog::backdrop{background:#17345188}
+#raceAccessDialog header{position:static;inset:auto;display:flex;justify-content:space-between;align-items:center;width:100%;height:auto;padding:0;box-shadow:none;background:none;border:0;color:#17496c}
+#raceAccessDialog label{display:grid;gap:4px;margin:12px 0}
+#raceAccessDialog input,#raceAccessDialog button{font:inherit;font-size:16px;color:#173451;background:#fffdf5;border:2px solid #70b9db;border-radius:8px;min-height:42px;padding:8px;box-sizing:border-box}
+#raceAccessDialog input{width:100%;min-width:0}
+#raceAccessDialog button{cursor:pointer;margin:3px}
+#raceAccessDialog [hidden]{display:none!important}
+#raceAuditLog{white-space:pre-wrap;overflow-wrap:anywhere;max-height:35vh;overflow:auto}
+#raceAccessOpen{font-size:11px;width:auto;padding:0 6px}
+.race-local-only #raceAccessOpen{background:#ffd46b}
+#raceMobileCode{display:none}
+@media(max-width:740px),(max-height:520px) and (pointer:coarse){
+ #raceMobileCode{display:block;position:absolute;left:3%;top:calc(var(--hud-tools-top,150px) + 7px);width:auto;height:38px;min-width:0;padding:0 8px;font:700 12px Arial;z-index:2}
+ .race-live #raceMobileCode{top:calc(var(--hud-bottom,80px) + 7px)}
+ #tools #raceAccessOpen{display:none}
+ .race-live.hud-open #raceMobileCode{display:none}
+}
