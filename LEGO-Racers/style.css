@@ -121,6 +121,8 @@ button[aria-pressed=true],#go{background-color:#ffbf26}
 @media(max-width:630px){#replayControls{top:calc(max(14px,env(safe-area-inset-top)) + 84px)}#replays{padding:12px}}
 #replayControls input{width:100px;accent-color:#ffca23;touch-action:manipulation}
 @media(max-width:630px){#replayControls{left:2%;right:auto}#replayControls input{width:70px}}
+#replayControls{max-width:96vw;flex-wrap:wrap}
+#replayControls select{max-width:135px;min-height:36px;border-radius:8px;background:#292d35;color:#fff4d6}
 @media(max-width:630px){header{width:calc(95% - 180px)}}
 #replayNotice{position:absolute;top:calc(max(14px,env(safe-area-inset-top)) + 58px);right:3%;padding:8px 10px;border:1px solid #ffc795;border-radius:10px;background:#191c22;color:#ffc795;font-size:12px}
 #replayNotice[hidden]{display:none}

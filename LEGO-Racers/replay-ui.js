@@ -37,7 +37,12 @@
   }
   const pause = button('PAUSA', () => { const s = api.status(); s.paused ? api.resume() : api.pause(); });
   const seek = document.createElement('input'); seek.type = 'range'; seek.min = '0'; seek.setAttribute('aria-label', 'Scegli movimento');
+  const pilot = document.createElement('select'); pilot.setAttribute('aria-label','Pilota da seguire');
+  pilot.addEventListener('change',()=>api.follow(Number(pilot.value)));
+  const follow = button('SEGUI PILOTA',()=>api.follow(Number(pilot.value)));
   seek.addEventListener('input', () => api.seek(Number(seek.value)));
+  controls.insertBefore(pilot, controls.lastElementChild);
+  controls.insertBefore(follow, controls.lastElementChild);
   controls.insertBefore(pause, controls.lastElementChild); controls.insertBefore(seek, controls.lastElementChild);
   const update = status => {
     render();
@@ -45,6 +50,14 @@
     document.querySelector('#replayNotice').hidden = status.backup !== 'error';
     if (status.backup === 'error') say('Salvataggio online non riuscito.');
     pause.textContent = status.paused ? 'RIPRENDI' : 'PAUSA';
+    if(pilot.options.length!==status.pilots){
+      pilot.replaceChildren();
+      for(let i=0;i<status.pilots;i++){
+        const option=document.createElement('option');option.value=String(i);
+        option.textContent=i===0?'Pilota umano':'Pilota '+(i+1);pilot.append(option);
+      }
+    }
+    pilot.value=String(status.pilot);follow.disabled=status.follow;
     seek.max = String(Math.max(0, status.total - 1)); seek.value = String(status.index);
   };
   api.onChange(update);

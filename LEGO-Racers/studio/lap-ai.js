@@ -164,7 +164,24 @@ const LapAI=(()=>{
      const paceCost=elevated?1.6*Math.max(0,end.gear-2):0;
      const resourceWeight=grid.aiLevel==='easy'?1:.018;
      const tireWeight=grid.aiLevel==='easy'?1:.023;
-     const cost=lineCost+steeringCost+paceCost+resourceWeight*plan.fuelCost+tireWeight*plan.tireCost;
+     // Keep enough grip for the next bend. Evaluate only gears actually
+     // reachable from this candidate's planned arc, including its tire spend.
+     const bend=road.bends.find(b=>b.end>=p.s&&b.angle>.3);
+     let gripRisk=0;
+     if(bend&&bend.start-p.s<12&&!end.flight){
+       const curvature=bend.angle/Math.max(.5,bend.end-bend.start);
+       let best=Infinity;
+       for(const nextGear of D.allowedGears(end)){
+         const nextLimits=D.limits(end,nextGear);
+         const top=nextLimits.max-nextLimits.draftBonus;
+         const needed=curvature*top/2;
+         const extra=Math.max(0,needed-nextLimits.angle)*180/Math.PI;
+         const cost=5*extra/7.5;
+         best=Math.min(best,cost+Math.max(0,cost-end.tires)*3);
+       }
+       if(Number.isFinite(best))gripRisk=.035*best;
+     }
+     const cost=lineCost+steeringCost+paceCost+gripRisk+resourceWeight*plan.fuelCost+tireWeight*plan.tireCost;
      const total=node.total+.32*gain-cost;
      const score=(result.lap-1)*lapScore+(result.finished
        ?1000-(node.level+result.time)*20+total*.1
@@ -180,6 +197,7 @@ const LapAI=(()=>{
    for(const option of options.sort((a,b)=>b.score-a.score)){
      const {x,y,a,gear,flight}=option.state;
      const key=[Math.round(x*1.5),Math.round(y*1.5),Math.round(wrap(a)*6),gear,option.lap,option.next,
+       D.allowedGears(option.state).join(','),Math.floor(option.state.tires/5),
        flight&&Math.round(flight.elapsed*12),flight&&Math.round(flight.speed*8)].join('/');
      if(cells.has(key))continue;
      cells.add(key);
