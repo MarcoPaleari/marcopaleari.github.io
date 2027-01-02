@@ -42,15 +42,16 @@ function drawCourse(ctx,next,scale){
      ctx.restore();return;
    }
    if(i===gateCount()){
-     const n=24,size=width/n;
+     const n=circuit.layoutId?.startsWith('fratello-')&&circuit.layoutId.endsWith('-v3')?6:24,size=width/n;
      for(let j=0;j<n;j++)for(let k=0;k<2;k++){
        ctx.fillStyle=(j+k)%2?'#161921':'#fffceb';
-       ctx.fillRect((k-1)*size,j*size-width/2,size+.003,size+.003);
+       const overlap=n===6?0:.003;ctx.fillRect((k-1)*size,j*size-width/2,size+overlap,size+overlap);
      }
    }else{
      ctx.setLineDash([.18,.11]);ctx.lineWidth=.09;ctx.strokeStyle=color;
      ctx.beginPath();ctx.moveTo(0,-width/2);ctx.lineTo(0,width/2);ctx.stroke();ctx.setLineDash([]);
    }
+   if(i===gateCount()&&circuit.layoutId?.startsWith('fratello-')&&circuit.layoutId.endsWith('-v3')){ctx.restore();return;}
    for(const sign of [-1,1]){
      ctx.fillStyle='#242128';ctx.strokeStyle=color;ctx.lineWidth=.04;
      ctx.beginPath();ctx.arc(0,sign*width/2,.2,0,Math.PI*2);ctx.fill();ctx.stroke();

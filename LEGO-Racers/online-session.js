@@ -47,6 +47,7 @@
      try{
        while(this.dirty&&!this.closed){
          this.dirty=false;
+         this.syncPhase='lettura stanza';
          const room=await this.store.read(this.id);
          if(this.closed)return;
          const slot=room.players.indexOf(this.store.uid);this.slot=slot;
@@ -57,6 +58,7 @@
          }
          const animations=[];
          while(this.turn<room.turn){
+           this.syncPhase='ricostruzione turno '+this.turn;
            const {gears,moves}=await this.inputs(room,this.turn);
            const copy=E.copyGrid(this.grid);
            const frame=E.resolve(copy,gears,moves,this.turn);
@@ -80,14 +82,17 @@
            this.onState({room,slot,grid:this.grid,turn:this.turn,order:this.order,animations});continue;
          }
          if(this.watchTurn!==room.turn)this.watchRoom(room.turn);
+         this.syncPhase='lettura comandi turno '+room.turn;
          const {gears,moves}=await this.inputs(room,room.turn);
          if(room.stage==='gear'&&gears.every(Number.isInteger)){
            const order=this.order.filter(id=>id<room.players.length).map(id=>room.players[id]);
+           this.syncPhase='conferma ordine turno '+room.turn;
            await this.store.advance(this.id,room,{stage:'path',order});
            this.dirty=true;continue;
          }
          if(room.stage==='path'&&moves.every(Boolean)){
            const copy=E.copyGrid(this.grid);
+           this.syncPhase='risoluzione turno '+room.turn;
            const frame=E.resolve(copy,gears,moves,room.turn);
            await this.store.advance(this.id,room,{stage:'gear',order:[],turn:room.turn+1,phase:frame.finished?'finished':'race'});
            this.dirty=true;continue;
@@ -95,6 +100,7 @@
          let preview;
          if(room.stage==='path'){
            const signature=JSON.stringify([room.turn,gears,moves]);
+           this.syncPhase='anteprima turno '+room.turn;
            if(this.previewKey!==signature){
              this.preview=E.prefix(this.grid,gears,moves,room.turn);this.previewKey=signature;
            }
@@ -108,10 +114,14 @@
          const nextPilot=room.order.find(uid=>!moves[room.players.indexOf(uid)]);
          const waiting=room.stage==='gear'?room.players.filter((_,i)=>!Number.isInteger(gears[i])):room.order.filter(uid=>!moves[room.players.indexOf(uid)]);
          this.observedTurn=this.turn;
+         this.syncPhase='aggiornamento vista turno '+room.turn;
          this.onState({room,slot,grid:preview?.grid||this.grid,turn:this.turn,order:this.order,preview,
            animations,gearSubmitted:Number.isInteger(gears[slot]),ownGear:gears[slot],moveSubmitted:Boolean(moves[slot]),nextPilot,waiting});
        }
        this.retryDelay=1000;if(!this.watchBroken){clearTimeout(this.timer);this.timer=null}
+     }catch(e){
+       const detail=String(e?.message||e||'errore sconosciuto').replace(/[a-zA-Z0-9_-]{20,}/g,'[omesso]').slice(0,160);
+       throw Error((this.syncPhase||'sincronizzazione')+' · '+detail,{cause:e});
      }finally{this.busy=false}
    }
    async gear(gear){

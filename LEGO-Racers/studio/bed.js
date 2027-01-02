@@ -241,4 +241,5 @@ function buildBed(k) {
   rug.receiveShadow = true;
   bed.add(rug);
   k.occluder(bed,[...supports,basket,rug]);
+  return {bed};
 }

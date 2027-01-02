@@ -242,6 +242,14 @@ function remember(){
  const top=trackTop(),bottom=$('#tip').getBoundingClientRect().top-10;
  scroll=[origin[0]-innerWidth/2,origin[1]-(top+bottom)/2];manual=true;
 }
+// Keep the pilot visible when committing a gear after a manual pan.
+function showPilotIfOutside(){
+ const top=trackTop()+24,bottom=$('#tip').getBoundingClientRect().top-34;
+ const right=innerWidth-66;
+ if(bottom<=top||!origin)return;
+ if(origin[0]>=24&&origin[0]<=right-24&&origin[1]>=top&&origin[1]<=bottom)return;
+ origin=[right/2,(top+bottom)/2];remember();
+}
 // Project the aiming overlay onto the same surfaces as the wheels.
 function surfaceHeight(q){
  return room3D?(room3D.surfaceHeight?.(q,circuit)??World.height(q,circuit.props)):0;
@@ -871,7 +879,7 @@ function continueTurn(){
    turn++;beginTurn(state.gear);return;
  }
  const id=grid.order[grid.cursor];
- if(id===0){update();fit();render();return}
+ if(id===0){update();fit();if(locked)showPilotIfOutside();render();return}
  moving=id;playing=true;paths=Grid.step(grid);captureMove('ai',paths);update();
  const path=paths[id],start=performance.now();
  const q=grid.cars[id].state;
@@ -1146,6 +1154,7 @@ window.LegoOnlineView={
    if(!nextGrid)return;
    const key=nextTurn+':'+room.stage+':'+slot+':'+(data.nextPilot===room.players[slot]);
    const changed=!onlineView||onlineView.key!==key;
+   const enteringPath=onlineView?.stage==='gear'&&room.stage==='path';
    onlineSlot=slot;onlineView={key,stage:room.stage,gearSubmitted,confirm,photo:data.preview?.photo,declarations:data.preview?.declared,waiting:data.waiting,players:room.players,canAim:room.stage==='path'&&nextPilot===room.players[slot]&&!moveSubmitted};
    grid=nextGrid;circuit=grid.circuit;picker.value=String(trackIndex(circuit));window.TrackPicker?.sync();
    state=localCar().state;next=localCar().next;turn=nextTurn;finished=room.phase==='finished';
@@ -1155,7 +1164,7 @@ window.LegoOnlineView={
      const allowed=Drive.allowedGears(state),preferred=ownGear||Math.max(1,state.gear);
      gear=allowed.reduce((best,g)=>Math.abs(g-preferred)<Math.abs(best-preferred)?g:best);
      const l=Drive.limits(state,gear);plan=Drive.plan(state,gear,(l.min+l.max)/2,0);
-     buildGears();fit();
+     buildGears();if(enteringPath)showPilotIfOutside();else fit();
    }
    $('#result').hidden=!finished;
    if(finished){$('#result h1').textContent='Gara conclusa';$('#standings').replaceChildren(...Grid.rank(grid).map(c=>{const li=document.createElement('li');li.textContent='Pilota '+(c.id+1)+(c.finish===null?' · In corsa':' · Arrivato');return li}))}

@@ -230,6 +230,7 @@ function buildDesk(k) {
   desk.add(rock);
 
   const sketchbook = group(desk, 243, 52.3, 76.1);
+  sketchbook.name = "Quaderno aperto";
   sketchbook.rotation.z = .12;
   box(sketchbook, 0, 0, .29, 46, 23.1, .58, walnut, .3);
   for (const side of [-1, 1]) {
@@ -254,6 +255,7 @@ function buildDesk(k) {
       ctx.fillText(side < 0 ? 'Studio 01' : 'Studio 02', 45, 332);
     });
     const page = new T.Mesh(new T.PlaneGeometry(22.15, 21.65), new T.MeshStandardMaterial({ map: paper, roughness: .95 }));
+    page.name = "Pagina del quaderno";
     page.position.z = .452;
     page.receiveShadow = true;
     pageStack.add(page);
@@ -303,5 +305,6 @@ function buildDesk(k) {
   k.occluder(clock);
   if(k.race)k.variant(chair,(o,elevated)=>{o.position.set(elevated?228:232,elevated?88:94,0)});
   k.occluder(chair,legs);
+  return {desk,bedside,bedsideLamp,clock,chair};
 }
 if(typeof module!=='undefined')module.exports={buildDesk,bedsideGeometry};

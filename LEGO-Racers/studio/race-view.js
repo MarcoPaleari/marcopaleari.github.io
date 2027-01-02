@@ -124,6 +124,35 @@ function makeRoom3D(stage){
        parts.forEach((part,i)=>{part.userData.wallNeighbors=[parts[i-1],parts[i+1]].filter(Boolean)});
        continue;
      }
+     if(['bed','desk','nightstand','chair'].includes(prop.type)){
+       const brother=track.chapter==='fratello'&&x>=440&&x<=880&&y<440;
+       g.removeFromParent();
+       houseFurniture(k).mount(objects,prop.type,x,y,w,h,brother);
+       if(prop.type==='desk'){
+         const wallArt=group(objects,x,5);
+         if(brother){
+       const poster=tex(512,640,(c,W,H)=>{
+         c.fillStyle='#153e60';c.fillRect(0,0,W,H);
+         c.fillStyle='#bd5034';c.beginPath();c.moveTo(0,430);c.lineTo(W,225);c.lineTo(W,505);c.lineTo(0,590);c.fill();
+         c.strokeStyle='#e7b658';c.lineWidth=11;
+         for(let j=0;j<3;j++){c.beginPath();c.moveTo(0,490+j*28);c.bezierCurveTo(180,500+j*25,215,230+j*24,512,300+j*25);c.stroke()}
+         c.fillStyle='#f3dfb2';c.font='bold 54px sans-serif';c.fillText('CORSE',32,70);
+         c.font='22px sans-serif';c.fillText('GRAN PREMIO · 1994',34,105);
+         c.save();c.translate(255,325);c.rotate(-.27);
+         c.fillStyle='#1a2026';for(const xx of [-71,65])for(const yy of [-35,35])c.fillRect(xx-15,yy-9,28,18);
+         c.fillStyle='#dca12e';c.beginPath();c.moveTo(-92,0);c.lineTo(27,-28);c.lineTo(63,-18);c.lineTo(77,0);c.lineTo(63,18);c.lineTo(27,28);c.closePath();c.fill();
+         c.fillStyle='#264863';c.beginPath();c.ellipse(12,0,20,13,0,0,7);c.fill();c.restore();
+       });
+           const image=new T.Mesh(new T.PlaneGeometry(43,54),new T.MeshStandardMaterial({map:poster,roughness:.94,side:T.DoubleSide}));
+           image.rotation.x=Math.PI/2;image.position.set(-w*.27,0,154);wallArt.add(image);
+         }else{
+           const map=k.art.clone();map.repeat.set(1/3-.008,.49);map.offset.set(.004,.505);map.needsUpdate=true;
+           const image=new T.Mesh(new T.PlaneGeometry(62,86),new T.MeshBasicMaterial({map,side:T.DoubleSide}));
+           image.rotation.x=Math.PI/2;image.position.set(-w*.22,0,132);wallArt.add(image);
+         }
+       }
+       continue;
+     }
      if(prop.type==='ramp'){
        const rise=prop.z[1]*unit;
        const profile=new T.Shape();
