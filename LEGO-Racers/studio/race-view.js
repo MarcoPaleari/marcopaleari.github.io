@@ -142,7 +142,8 @@ function makeRoom3D(stage){
        box(top,-w*.22,-h*.32,.27,w*.10,h*.035,.12,0x765034);
        box(top,-w*.22,-h*.32,.27,w*.025,h*.15,.12,0x765034);
        box(top,-w*.10,-h*.32,.27,w*.025,h*.15,.12,0x765034);
-       k.occluder(g);continue;
+       // A driven surface stays opaque from every camera angle.
+       continue;
      }
      if(prop.type==='book'){
        box(g,0,0,.13,w+1,h+1,.26,0x68472f,.12);

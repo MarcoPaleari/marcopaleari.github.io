@@ -1,6 +1,11 @@
 (function(root){
  'use strict';
  let connection;
+ const doorCutoff=Date.parse('2027-01-02T00:29:11Z');
+ function doorVersion(created){
+   if(!Number.isFinite(created))throw Error('Data del percorso non disponibile');
+   return created>=doorCutoff?'fuori-3':'fuori-2';
+ }
  const randomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');
  async function secretHash(secret){
    if(typeof secret!=='string'||!/^[a-f0-9]{64}$/.test(secret))throw Error('Chiave di ripresa non valida');
@@ -14,11 +19,11 @@
      const instance=app.initializeApp(root.LegoFirebaseConfig,'lego-online');
      const a=auth.getAuth(instance);await a.authStateReady();
      const user=a.currentUser||(await auth.signInAnonymously(a)).user;
-     return {sdk:db,db:db.getFirestore(instance),uid:user.uid};
+     return {sdk:db,db:db.getFirestore(instance),uid:user.uid,user,project:root.LegoFirebaseConfig.projectId};
    })().catch(e=>{connection=undefined;throw e});
    return connection;
  }
- function createAdapter({sdk,db,uid:authUid},uid=authUid){
+ function createAdapter({sdk,db,uid:authUid,user,project},uid=authUid){
    const roomRef=id=>sdk.doc(db,'onlineRaces',id);
    const actions=(id,turn,kind)=>sdk.collection(db,'onlineRaces',id,'turns',String(turn),kind);
    const actionRef=(id,turn,kind)=>sdk.doc(actions(id,turn,kind),uid);
@@ -35,10 +40,30 @@
      });
      return key;
    }
+   // Room 18 used fuori-2 before the rollout. createTime is immutable.
+   const doorLayouts=new Map();
+   async function doorLayout(id){
+     if(doorLayouts.has(id))return doorLayouts.get(id);
+     const key='lego-door-layout-v1:'+id;
+     let layout;try{layout=localStorage.getItem(key)}catch{}
+     if(!['fuori-2','fuori-3'].includes(layout)){
+       const token=await user.getIdToken();
+       const response=await fetch('https://firestore.googleapis.com/v1/projects/'+encodeURIComponent(project)+
+         '/databases/(default)/documents/onlineRaces/'+encodeURIComponent(id),
+         {headers:{Authorization:'Bearer '+token}});
+       if(!response.ok)throw Error('Versione del percorso non disponibile');
+       const data=await response.json(),created=Date.parse(data.createTime);
+       layout=doorVersion(created);
+       try{localStorage.setItem(key,layout)}catch{}
+     }
+     doorLayouts.set(id,layout);return layout;
+   }
    async function read(id){
      const snap=await sdk.getDocFromServer(roomRef(id));
      if(!snap.exists())throw Error('Gara non trovata');
-     return snap.data();
+     const data=snap.data();
+     if(data.track===18)data.doorLayout=await doorLayout(id);
+     return data;
    }
    async function join(id,vehicle,secret){
      const hash=secret?await secretHash(secret):null;
@@ -128,7 +153,7 @@
      throw e;
    }
  }
- const api={open,createAdapter,recoveryAvailable};
+ const api={open,createAdapter,recoveryAvailable,doorVersion};
  root.OnlineStore=api;
  if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
