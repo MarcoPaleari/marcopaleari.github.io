@@ -58,6 +58,7 @@
  }
  function state(data){
    const {room,slot,grid}=data;lastRoom=room;
+   window.RaceAccess?.describe(inviteCode||id,room);
    if(room.phase==='finished')window.RaceAccess?.active();
    if(room.phase==='lobby'||slot<0){lobby(room,slot);return}
    if(grid){

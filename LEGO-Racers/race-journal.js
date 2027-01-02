@@ -47,11 +47,15 @@
  }
  // Replay only confirmed commands, retaining their original turn and order.
  async function upload(id,token,remote){
-   const j=readJournal(id),r=j.room,config={...r,track:r.track===19?5:r.track};
+   const j=readJournal(id),r=j.room,config={...r,track:r.track===19?5:r.track,legacyDoor:r.track===4};
+   if(r.doorLayout&&remote.newDoorLayout&&r.doorLayout!==remote.newDoorLayout())
+     throw Error('Questa versione del percorso non può essere sincronizzata. Il registro locale è conservato.');
    let target=remote;
    try{await target.create(config,r.vehicles[0],id,token)}
    catch(e){if(e.code!=='code-collision')throw e;target=await target.resume(id,token)}
    let state=await target.read(id);
+   if(r.doorLayout&&state.doorLayout!==r.doorLayout)
+     throw Error('Il percorso online ha una versione diversa. Il registro locale è conservato.');
    if(state.phase==='lobby'){await target.start(id);state=await target.read(id)}
    for(let turn=state.turn;turn<=r.turn;turn++){
      const gear=j.actions[turn+'/gears'],move=j.actions[turn+'/moves'];
@@ -66,6 +70,15 @@
      const finished=turn===r.turn-1&&r.phase==='finished';
      await target.advance(id,state,{stage:'gear',order:[],turn:turn+1,phase:finished?'finished':'race'});
      state=await target.read(id);
+   }
+   state=await target.read(id);
+   if(state.turn!==r.turn||state.stage!==r.stage||state.phase!==r.phase)
+     throw Error('Sincronizzazione incompleta. Il registro locale è conservato.');
+   for(const [key,expected] of Object.entries(j.actions)){
+     const [turn,kind]=key.split('/');
+     const actual=(await target.load(id,Number(turn),kind))[target.uid];
+     if(!actual||Object.keys(expected).some(k=>actual[k]!==expected[k]))
+       throw Error('Azioni non sincronizzate. Il registro locale è conservato.');
    }
    return target;
  }

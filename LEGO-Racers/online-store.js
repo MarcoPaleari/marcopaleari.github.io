@@ -131,7 +131,7 @@
      }
      return createAdapter({sdk,db,uid:authUid},original);
    }
-   return {uid,create,read,join,start,submit,load,advance,watch,resume};
+   return {uid,create,read,join,start,submit,load,advance,watch,resume,newDoorLayout:()=>doorVersion(Date.now())};
  }
  async function open(){
    const service=await connect(),adapter=createAdapter(service);
