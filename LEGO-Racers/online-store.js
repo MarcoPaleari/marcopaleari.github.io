@@ -1,9 +1,10 @@
 (function(root){
  'use strict';
  let connection;
+ const brotherFourthCutoff=Date.parse('2027-01-02T19:39:20Z');
  const brotherHighCutoff=Date.parse('2027-01-02T13:31:50Z');
  const brotherCutoff=Date.parse('2027-01-02T09:18:44Z');
- function brotherVersion(created){if(!Number.isFinite(created))throw Error('Data del percorso non disponibile');return created>=brotherHighCutoff?'fratello-v3':created>=brotherCutoff?'fratello-v2':'fratello-v1'}
+ function brotherVersion(created,track=6){if(!Number.isFinite(created))throw Error('Data del percorso non disponibile');if(track===6&&created>=brotherFourthCutoff)return 'fratello-v4';return created>=brotherHighCutoff?'fratello-v3':created>=brotherCutoff?'fratello-v2':'fratello-v1'}
  const doorCutoff=Date.parse('2027-01-02T00:29:11Z');
  const doorHighCutoff=Date.parse('2027-01-02T00:42:54Z');
  function doorVersion(created){
@@ -63,17 +64,17 @@
      doorLayouts.set(id,layout);return layout;
    }
    const brotherLayouts=new Map();
- async function brotherLayout(id){
+ async function brotherLayout(id,track){
    if(brotherLayouts.has(id))return brotherLayouts.get(id);
    const key='lego-brother-layout-v1:'+id;
    let layout;try{layout=localStorage.getItem(key)}catch{}
-   if(!['fratello-v1','fratello-v2','fratello-v3'].includes(layout)){
+   if(!['fratello-v1','fratello-v2','fratello-v3','fratello-v4'].includes(layout)){
      const token=await user.getIdToken();
      const response=await fetch('https://firestore.googleapis.com/v1/projects/'+encodeURIComponent(project)
        +'/databases/(default)/documents/onlineRaces/'+encodeURIComponent(id),
        {headers:{Authorization:'Bearer '+token}});
      if(!response.ok)throw Error('Versione del percorso non disponibile');
-     const data=await response.json();layout=brotherVersion(Date.parse(data.createTime));
+     const data=await response.json();layout=brotherVersion(Date.parse(data.createTime),track);
      try{localStorage.setItem(key,layout)}catch{}
    }
    brotherLayouts.set(id,layout);return layout;
@@ -83,8 +84,8 @@
      if(!snap.exists())throw Error('Gara non trovata');
      const data=snap.data();
      if(data.track===18)data.doorLayout=await doorLayout(id);
-     if(data.track===0)data.voloLayout=(await brotherLayout(id))==='fratello-v3'?'volo-3':'volo-2-turns';
-     if([6,7].includes(data.track))data.brotherLayout=await brotherLayout(id);
+     if(data.track===0)data.voloLayout=(await brotherLayout(id,0))==='fratello-v3'?'volo-3':'volo-2-turns';
+     if([6,7].includes(data.track))data.brotherLayout=await brotherLayout(id,data.track);
    return data;
    }
    async function join(id,vehicle,secret){
@@ -152,7 +153,7 @@
      }
      return createAdapter({sdk,db,uid:authUid,user,project},original);
    }
-   return {uid,create,read,join,start,submit,load,advance,watch,resume,newDoorLayout:()=>doorVersion(Date.now()),newBrotherLayout:()=>brotherVersion(Date.now()),newVoloLayout:()=>brotherVersion(Date.now())==='fratello-v3'?'volo-3':'volo-2-turns'};
+   return {uid,create,read,join,start,submit,load,advance,watch,resume,newDoorLayout:()=>doorVersion(Date.now()),newBrotherLayout:track=>brotherVersion(Date.now(),track),newVoloLayout:()=>brotherVersion(Date.now(),0)==='fratello-v3'?'volo-3':'volo-2-turns'};
  }
  async function open(){
    const service=await connect(),adapter=createAdapter(service);

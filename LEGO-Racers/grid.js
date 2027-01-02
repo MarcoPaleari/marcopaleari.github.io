@@ -21,6 +21,7 @@ const Grid=(()=>{
      line.push({...node,length,next});
    }
    const selected=D.initial(vehicleKey??'monoposto').vehicle;
+   const startAngle=circuit.startAngle??0,co=Math.cos(startAngle),si=Math.sin(startAngle);
    const cars=Array.from({length:count},(_,id)=>{
      const staggered=count>=2;
      const lane=staggered?(id%2?1:-1):[0,1,-1][id];
@@ -28,7 +29,7 @@ const Grid=(()=>{
      const x=staggered?-Math.floor(id/2)*1.9:0;
      // In Volo the rear right position otherwise touches a desk leg.
      const y=circuit.name==='Volo'&&id===5?.4:staggered?lane*.83:lane*laneSpacing;
-     return {id,lane,state:R.ground({...D.initial(vehicle),x,y},circuit),lap:1,next:0,finish:null};
+     return {id,lane,state:R.ground({...D.initial(vehicle),x:x*co-y*si,y:x*si+y*co,a:startAngle},circuit),lap:1,next:0,finish:null};
    });
    const guideGates=circuit.guideGates;
    let guideNext=0;

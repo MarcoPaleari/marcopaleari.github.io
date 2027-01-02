@@ -13,7 +13,7 @@
  function remember(code,token,label){
    const list=entries().filter(e=>e.code!==code);
    list.unshift({code,token,label,updated:Date.now()});
-   localStorage.setItem(storageKey,JSON.stringify(list.slice(0,30)));
+   localStorage.setItem(storageKey,JSON.stringify(list));
  }
  function saved(code){return entries().find(e=>e.code===code)?.token}
  function describe(code,room){
@@ -34,8 +34,20 @@
  }
  const format=(code,token)=>(/^[a-f0-9]{64}$/.test(code)?code:OnlineCode.format(code))+'.'+token;
  let local=null,online=null,resumed=null,opening=null,generation=0,draft=null;
- function newDraft(){draft={code:OnlineCode.generate(),token:secret()}}
- function setOnline(code,token){online=code?{code,token}:null;active(code,token);refreshCode()}
+ const workers=new Map();
+ function newDraft(){
+   const token=secret();
+   draft={token,key:localKey(token)};
+ }
+ async function localKey(token){
+   const bytes=new TextEncoder().encode('lego-local-race-v1:'+token);
+   const hash=await crypto.subtle.digest('SHA-256',bytes);
+   return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+ }
+ function setOnline(code,token){
+   if(code&&local&&code!==local.code){local.session.close();local=null}
+   online=code?{code,token}:null;active(code,token);refreshCode();
+ }
  function reset(){
    generation++;local?.session.close();local=null;opening=null;newDraft();active();
    refreshCode();
@@ -47,40 +59,45 @@
    const status=document.querySelector('#raceAccessStatus');
    if(status)status.textContent=tip?.textContent||'Salvataggio non riuscito';
  }
+ // The local journal is the source of truth for a one-human race.
+ function queueSync(current){
+   if(!current?.store.local||current.closed)return;
+   current=workers.get(current.key)||current;
+   workers.set(current.key,current);
+   const snapshot=RaceJournal.readJournal(current.key),fingerprint=JSON.stringify(snapshot);
+   if(Number.isInteger(snapshot.revision)&&RaceJournal.syncedRevision(current.key)===snapshot.revision)
+     current.synced=fingerprint;
+   if(current.synced===fingerprint)return;
+   current.syncRequested=true;
+   if(current.syncing||current.syncTimer||current.retryTimer)return;
+   current.syncTimer=setTimeout(()=>{current.syncTimer=null;void syncJournal(current).catch(()=>{})},0);
+ }
  async function ensure(){
    if(local)return local;
    if(opening)return opening;
    const gen=generation,config=LegoRace.config();
    opening=(async()=>{
-     const {code,token}=draft;
-     const key=await OnlineCode.id(code);
-     let store,offlineReason;
-     try{
-       if(!await OnlineStore.recoveryAvailable())throw Error('Servizio di ripresa online da aggiornare');
-       store=await OnlineStore.open();
-       await store.create(config,config.vehicle,key,token);
-     }catch(e){
-       if(e.code==='code-collision')throw e;
-       offlineReason=e.message||'Servizio online non disponibile';
-       store=RaceJournal.adapter();
-       await store.create(config,config.vehicle,key,token);
-     }
-     await store.start(key);
+     const {token}=draft;
+     const key=await draft.key,code=key;
      if(gen!==generation)throw Error('Gara cambiata');
+     draft.code=code;
+     const store=RaceJournal.adapter();
+     await store.create(config,config.vehicle,key,token,true);
      remember(code,token,config.track+' · '+config.laps+' giri');
      active(code,token);
-     const current={store,code,token,key,offlineReason,view:null,waiters:new Set()};
+     const current={store,code,token,key,view:null,waiters:new Set()};
      current.session=new OnlineSession.Session(store,key,LegoOnlineView.tracks,data=>{
        current.view=data;current.failure=null;
        if(data.room.phase==='finished')active();
        for(const fn of [...current.waiters])fn();
+       queueSync(current);refreshCode();
      },e=>{
        current.failure=e;
        for(const fn of [...current.waiters])fn();
      });
      local=current;
      await current.session.open();
-     refreshCode();
+     refreshCode();queueSync(current);
      return current;
    })().finally(()=>{if(gen===generation)opening=null});
    return opening;
@@ -113,40 +130,78 @@
    }
    current.pending=null;
  }
+ async function confirmMove(choice){
+   if(resumed?.store.local&&!local)return confirmResumedMove(choice);
+   const current=await ensure(),session=current.session,turn=session.turn;
+   if(!session.grid||!OnlineEngine.gearValid(session.grid.cars[session.slot],choice.gear))
+     throw Error('Marcia non valida');
+   OnlineEngine.validateMove(session.grid.cars[session.slot],choice.gear,choice);
+   await current.store.declare(current.key,turn,choice.gear,choice.distance,choice.offset);
+   queueSync(current);
+   await session.sync();
+   await waitFor(current,v=>v.turn>turn||v.room.phase==='finished');
+ }
+ async function confirmResumedMove(choice){
+   const current=resumed,session=current?.session;
+   if(!current?.store.local||!session?.grid)throw Error('Nessuna gara locale aperta');
+   const turn=session.turn,car=session.grid.cars[session.slot],room=await current.store.read(current.key);
+   if(!OnlineEngine.gearValid(car,choice.gear))throw Error('Marcia non valida');
+   OnlineEngine.validateMove(car,choice.gear,choice);
+   if(room.stage==='path'){
+     const gear=(await current.store.load(current.key,turn,'gears'))[current.store.uid]?.gear;
+     if(gear!==choice.gear)throw Error('Marcia già confermata');
+   }
+   await current.store.declare(current.key,turn,choice.gear,choice.distance,choice.offset);
+   queueSync(current);
+   await session.sync();
+ }
  let dialog;
  function refreshCode(){
    if(!dialog)return;
    const field=dialog.querySelector('#racePrivateCode');
-   const current=online||local||draft;
+   const current=online||local;
    field.value=current?.token?format(current.code,current.token):'';
    const button=document.querySelector('#raceAccessOpen');
    if(button&&current){
      const code=/^[a-f0-9]{64}$/.test(current.code)?'CODICE':OnlineCode.format(current.code);
-     button.textContent=(local?.store.local||resumed?.store.local?'Locale · ':'')+code;
+     const currentLocal=local?.store.local?local:resumed?.store.local?resumed:null;
+     const pending=currentLocal&&workers.get(currentLocal.key)?.synced!==JSON.stringify(RaceJournal.readJournal(currentLocal.key));
+     button.textContent=(pending?'Locale · ':'')+code;
      const mobile=document.querySelector('#raceMobileCode');
      if(mobile)mobile.textContent=button.textContent;
    }
-   const offline=local?.store.local||resumed?.store.local;
-   dialog.querySelector('#raceAccessStatus').textContent=offline?'Salvataggio solo su questo dispositivo. Sincronizza per riprendere altrove. '+(local?.offlineReason||''):online&&!online.token?'Gara precedente. Ripresa disponibile con il browser originale.':online||local?'Codice privato pronto. Conservalo per riprendere da un altro dispositivo.':'La gara sarà disponibile dopo la prima conferma salvata.';
+   const currentLocal=local?.store.local?local:resumed?.store.local?resumed:null;
+   const offline=!!currentLocal&&workers.get(currentLocal.key)?.synced!==JSON.stringify(RaceJournal.readJournal(currentLocal.key));
+   dialog.querySelector('#raceAccessStatus').textContent=offline?'Salvato su questo dispositivo. Sincronizzazione online in background. '+(currentLocal?.offlineReason||''):currentLocal?'Salvato su questo dispositivo e online. ':online&&!online.token?'Gara precedente. Ripresa disponibile con il browser originale.':online||local?'Codice privato pronto. Conservalo per riprendere da un altro dispositivo.':'La gara sarà disponibile dopo la prima conferma salvata.';
    const sync=dialog.querySelector('#raceSync');if(sync)sync.hidden=!offline;
    document.body.classList.toggle('race-local-only',!!offline);
  }
  async function openJournal(key,code,token){
    const store=RaceJournal.resume(key,token);
+   local?.session.close();local=null;
    resumed?.session.close();
    const current={store,key,code,token};
    current.session=new OnlineSession.Session(store,key,LegoOnlineView.tracks,data=>{
+     current.view=data;queueSync(current);
      if(!data.grid)return;
      if(data.room.phase==='finished')active();
-     LegoOnlineView.show({...data,confirm:({gear,distance,offset})=>{
+     LegoOnlineView.show({...data,localRace:true,confirm:({gear,distance,offset})=>{
+       if(Number.isFinite(distance)&&Number.isFinite(offset)){
+         void confirmResumedMove({gear,distance,offset}).catch(error);return;
+       }
        const action=data.room.stage==='gear'?current.session.gear(gear):current.session.move(distance,offset);
        action.catch(error);
      }});
    },error);
-   resumed=current;setOnline(code,token);await current.session.open();refreshCode();
+   resumed=current;setOnline(code,token);await current.session.open();queueSync(current);refreshCode();
  }
  async function resume(key,code,token){
    try{RaceJournal.readJournal(key)}catch(_){
+     if(await localKey(token)===key){
+       const base=await OnlineStore.open(),remote=await base.resume(key,token);
+       await RaceJournal.importRoom(key,token,remote);
+       return openJournal(key,code,token);
+     }
      if(window.OnlineUI)return OnlineUI.resume(key,code,token);
      const store=await (await OnlineStore.open()).resume(key,token);
      return openRemote(store,key,code,token);
@@ -164,23 +219,38 @@
    },error);
    resumed=current;setOnline(code,token);await current.session.open();
  }
- async function syncJournal(){
-   const current=local?.store.local?local:resumed?.store.local?resumed:null;
+ async function syncJournal(current=local?.store.local?local:resumed?.store.local?resumed:null){
    if(!current)throw Error('Nessun registro locale');
-   if(!await OnlineStore.recoveryAvailable())throw Error('Servizio di ripresa online da aggiornare');
-   const before=JSON.stringify(RaceJournal.readJournal(current.key));
-   const remote=await RaceJournal.upload(current.key,current.token,await OnlineStore.open());
-   if(before!==JSON.stringify(RaceJournal.readJournal(current.key)))throw Error('Gara cambiata durante la sincronizzazione, riprova');
-   RaceJournal.remove(current.key);
-   const wasLocal=current===local;
-   current.session.close();current.store=remote;current.view=null;current.failure=null;
-   if(wasLocal){
-     current.session=new OnlineSession.Session(remote,current.key,LegoOnlineView.tracks,data=>{
-       current.view=data;for(const fn of [...current.waiters])fn();
-     },e=>{current.failure=e;for(const fn of [...current.waiters])fn()});
-     await current.session.open();
-   }else await openRemote(remote,current.key,current.code,current.token);
-   refreshCode();
+   current=workers.get(current.key)||current;
+   workers.set(current.key,current);
+   if(current.syncing)return current.syncing;
+   clearTimeout(current.retryTimer);current.retryTimer=null;
+   current.syncRequested=false;
+   const snapshot=RaceJournal.readJournal(current.key);
+   const fingerprint=JSON.stringify(snapshot);
+   current.syncing=(async()=>{
+     try{
+       if(!current.remote&&!await OnlineStore.recoveryAvailable())throw Error('Servizio di ripresa online da aggiornare');
+       const remote=current.remote||await OnlineStore.open();
+       current.remote=await RaceJournal.upload(current.key,current.token,remote,snapshot,current.checkpoint);
+       current.checkpoint={turn:snapshot.room.turn};
+       RaceJournal.markSynced(current.key,snapshot.revision);
+       current.synced=fingerprint;current.offlineReason=null;current.retryDelay=1000;
+     }catch(e){
+       current.offlineReason=e.message||'Servizio online non disponibile';
+       if(!current.closed){
+         current.retryTimer=setTimeout(()=>{current.retryTimer=null;queueSync(current)},current.retryDelay||1000);
+         current.retryDelay=Math.min(30000,(current.retryDelay||1000)*2);
+       }
+       throw e;
+     }finally{
+       current.syncing=null;
+       if(!current.closed&&current.synced===fingerprint&&
+         (current.syncRequested||JSON.stringify(RaceJournal.readJournal(current.key))!==fingerprint))queueSync(current);
+       refreshCode();
+     }
+   })();
+   return current.syncing;
  }
  async function audit(selectedSession){
    const session=selectedSession||local?.session||resumed?.session||window.OnlineUI?.session?.();
@@ -335,6 +405,12 @@
      }catch(e){status(e.message||'Esportazione non riuscita')}
    };
    refreshCode();
+   // Restart pending uploads after a reload, including older local races.
+   for(const entry of entries())void (async()=>{
+     const key=entry.code.length===64?entry.code:await OnlineCode.id(entry.code);
+     try{RaceJournal.readJournal(key)}catch(_){return}
+     queueSync({key,token:entry.token,store:{local:true}});
+   })().catch(()=>{});
    if(!location.hash){
      try{
        const previous=JSON.parse(localStorage.getItem(activeKey)||'null');
@@ -345,7 +421,7 @@
      }catch(_){}
    }
  }
- const api={secret,remember,saved,describe,format,parse,reset,confirm,error,init,setOnline,resume,audit,active,hasResumed:()=>!!resumed,
+ const api={start:ensure,confirmMove,confirmResumedMove,secret,remember,saved,describe,format,parse,reset,confirm,error,init,setOnline,resume,audit,active,hasResumed:()=>!!resumed,
    leave(){resumed?.session.close();resumed=null;setOnline(null);LegoOnlineView.leave()}};
  root.RaceAccess=api;
  if(typeof module!=='undefined')module.exports=api;

@@ -28,6 +28,44 @@
  for(let n=2;n<=6;n++)$('#onlineCapacity').add(new Option(n+' piloti',n));
  $('#onlineCapacity').value='3';
  let store,baseStore,session,id,lastRoom,inviteCode;
+ let pendingChoice=null,sendingChoice=false,failedChoice=null;
+ const choiceKey=(roomId,turn,slot)=>'lego-online-choice:'+roomId+':'+turn+':'+slot;
+ function rememberChoice(key,choice){
+   pendingChoice={key,choice};
+   try{localStorage.setItem(key,JSON.stringify(choice))}catch{}
+ }
+ function forgetChoice(key){
+   if(pendingChoice?.key===key)pendingChoice=null;
+   try{localStorage.removeItem(key)}catch{}
+ }
+ function recoverChoice(data){
+   const key=choiceKey(id,data.turn,data.slot);
+   if(failedChoice!==key)failedChoice=null;
+   if(pendingChoice?.key!==key)pendingChoice=null;
+   if(!pendingChoice)try{
+     const choice=JSON.parse(localStorage.getItem(key));
+     if(choice&&Number.isInteger(choice.gear)&&Number.isFinite(choice.distance)&&Number.isFinite(choice.offset))
+       pendingChoice={key,choice};
+   }catch{}
+   if(data.moveSubmitted&&pendingChoice)forgetChoice(key);
+ }
+ async function sendChoice(){
+   if(sendingChoice||!pendingChoice||!lastRoom||!session)return;
+   const data=latestRace,entry=pendingChoice;
+   if(!data||entry.key!==choiceKey(id,data.turn,data.slot)||failedChoice===entry.key)return;
+   const gearReady=data.gearSubmitted;
+   const canMove=data.room.stage==='path'&&data.nextPilot===data.room.players[data.slot]&&!data.moveSubmitted;
+   const canGear=data.room.stage==='gear'&&!gearReady&&data.order?.[0]===data.slot;
+   if(!canGear&&!canMove)return;
+   sendingChoice=true;
+   try{
+     if(canGear)await session.gear(entry.choice.gear);
+     else{await session.move(entry.choice.distance,entry.choice.offset);forgetChoice(entry.key)}
+   }catch(e){failedChoice=entry.key;error(e)}
+   finally{sendingChoice=false}
+   if(!failedChoice&&latestRace?.gearSubmitted&&latestRace.room.stage==='path')void sendChoice();
+ }
+ let latestRace=null;
  const parse=()=>{const v=/^#room=([a-zA-Z0-9-]+)$/.exec(location.hash)?.[1];return v&&(/^[a-f0-9]{64}$/.test(v)?{key:v}:{code:v})};
  function link(key){const u=new URL(location.href);u.hash='room='+(inviteCode?OnlineCode.format(inviteCode):key);return u.href}
  function show(){if(!dialog.open)dialog.showModal()}
@@ -44,7 +82,7 @@
  }
  function roomTrack(room){
    const track=view.tracks[room.track===18?4:[19,20].includes(room.track)?5:room.track];
-   return [6,7].includes(room.track)?(room.brotherLayout==='fratello-v3'?track:room.brotherLayout==='fratello-v2'?(track?.previous||track):(track?.previous?.previous||track?.previous||track)):track;
+   return [6,7].includes(room.track)?OnlineEngine.brotherTrack(track,room.brotherLayout):track;
  }
  function lobby(room,slot){
    lastRoom=room;
@@ -62,14 +100,23 @@
  }
  function state(data){
    const {room,slot,grid}=data;lastRoom=room;
+   latestRace=data;
    window.RaceAccess?.describe(inviteCode||id,room);
    if(room.phase==='finished')window.RaceAccess?.active();
    if(room.phase==='lobby'||slot<0){lobby(room,slot);return}
    if(grid){
+     recoverChoice(data);
      view.show({...data,confirm:({gear,distance,offset})=>run(async()=>{
-       if(room.stage==='gear')await session.gear(gear);
-       else await session.move(distance,offset);
+       if(room.stage==='gear'&&data.order?.[0]===slot&&!data.gearSubmitted){
+         const key=choiceKey(id,data.turn,slot);
+         rememberChoice(key,{gear,distance,offset});failedChoice=null;await sendChoice();
+       }
+       else if(room.stage==='gear')await session.gear(gear);
+       else if(pendingChoice?.key===choiceKey(id,data.turn,slot)){
+         failedChoice=null;await sendChoice();
+       }else await session.move(distance,offset);
      })});
+     void sendChoice();
      if(dialog.open)dialog.close();
      button.title='Gara online · Invito';
    }
@@ -85,7 +132,7 @@
  }
  function leave(){
    session?.close();session=null;id=null;lastRoom=null;inviteCode=null;
-   store=null;window.RaceAccess?.setOnline(null);
+   store=null;pendingChoice=null;latestRace=null;failedChoice=null;window.RaceAccess?.setOnline(null);
    const u=new URL(location.href);u.hash='';history.replaceState(null,'',u.href);
    if(dialog.open)dialog.close();
    $('#onlineCreate').hidden=false;$('#onlineLobby').hidden=true;status('');
