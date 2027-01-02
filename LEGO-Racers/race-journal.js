@@ -15,7 +15,7 @@
    async function create(config,vehicle,id,token){
      if(localStorage.getItem(prefix+id))throw Error('Codice locale già utilizzato');
      const options=Object.fromEntries(['solo','singleModel','draft','finishHuman'].map(k=>[k,!!config[k]]));
-     write(id,{token,room:{version:1,track:config.track===4?18:config.track===5?19:config.track,doorLayout:config.track===4?'fuori-4':undefined,brotherLayout:[6,7].includes(config.track)?'fratello-v2':undefined,laps:config.laps,capacity:config.capacity,
+     write(id,{token,room:{version:1,track:config.track===4?18:config.track===5?19:config.track,doorLayout:config.track===4?'fuori-4':undefined,brotherLayout:[6,7].includes(config.track)?'fratello-v3':undefined,voloLayout:config.track===0?'volo-3':undefined,laps:config.laps,capacity:config.capacity,
        difficulty:config.difficulty,creator:uid,players:[uid],vehicles:[vehicle],phase:'lobby',turn:1,stage:'gear',order:[],...options},actions:{}});
      notify(id);return id;
    }
@@ -53,6 +53,8 @@
    if([6,7].includes(r.track)&&remote.newBrotherLayout&&
      (r.brotherLayout||'fratello-v1')!==remote.newBrotherLayout())
      throw Error('Questa versione del percorso non può essere sincronizzata. Il registro locale è conservato.');
+   if(r.track===0&&remote.newVoloLayout&&(r.voloLayout||'volo-2-turns')!==remote.newVoloLayout())
+     throw Error('Questa versione del percorso non può essere sincronizzata. Il registro locale è conservato.');
    let target=remote;
    try{await target.create(config,r.vehicles[0],id,token)}
    catch(e){if(e.code!=='code-collision')throw e;target=await target.resume(id,token)}
@@ -60,6 +62,8 @@
    if(r.doorLayout&&state.doorLayout!==r.doorLayout)
      throw Error('Il percorso online ha una versione diversa. Il registro locale è conservato.');
    if([6,7].includes(r.track)&&(state.brotherLayout||'fratello-v1')!==(r.brotherLayout||'fratello-v1'))
+     throw Error('Il percorso online ha una versione diversa. Il registro locale è conservato.');
+   if(r.track===0&&(state.voloLayout||'volo-2-turns')!==(r.voloLayout||'volo-2-turns'))
      throw Error('Il percorso online ha una versione diversa. Il registro locale è conservato.');
    if(state.phase==='lobby'){await target.start(id);state=await target.read(id)}
    for(let turn=state.turn;turn<=r.turn;turn++){

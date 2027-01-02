@@ -12,8 +12,8 @@ try{
 const floor=new Image(),  pi=Math.PI;
 floor.src='floor.png';
 const tracks=room3D?.tracks||[Circuit,Eight];
-const trackMatches=(track,name)=>track?.name===name||track?.previous?.name===name;
- const trackIndex=track=>tracks.findIndex(t=>t===track||t.legacy===track||t.previous===track||t.previous?.previous===track);
+const trackMatches=(track,name)=>track?.name===name||track?.previous?.name===name||track?.previous?.previous?.name===name;
+ const trackIndex=track=>tracks.findIndex(t=>t===track||t.legacy===track||t.previous===track||t.previous?.previous===track||t.previous?.previous?.previous===track);
 let circuit=tracks.find(t=>t.name==='Cameretta')||tracks[0],grid,paths,locked=false,moving=null,photo=null;
 let onlineView=null,onlineSlot=0,onlineSeenTurn=0,onlineSeen=0,onlineAnimating=false,onlinePending=null,onlineQueue=[];
 const localCar=()=>grid.cars[onlineSlot];
@@ -967,7 +967,7 @@ function dynamicGrid(){const {circuit:_,line:__,continuation:___,road:____,...da
 function snapshot(){return {turn,grid:dynamicGrid()}}
 function startRecording(){
  if(currentReplay)return;
- currentReplay={version:1,id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10),createdAt:new Date().toISOString(),track:tracks.findIndex(t=>t===circuit||t.legacy===circuit||t.previous===circuit||t.previous?.previous===circuit),trackName:circuit.name,gateLayout:circuit.name==='Volo'?'volo-2-turns':circuit.layoutId,laps:grid.laps,vehicle:localCar().state.vehicle,frames:[snapshot()]};
+ currentReplay={version:1,id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10),createdAt:new Date().toISOString(),track:tracks.findIndex(t=>t===circuit||t.legacy===circuit||t.previous===circuit||t.previous?.previous===circuit||t.previous?.previous?.previous===circuit),trackName:circuit.name,gateLayout:circuit.name==='Volo'?circuit.layoutId:circuit.layoutId,laps:grid.laps,vehicle:localCar().state.vehicle,frames:[snapshot()]};
 }
 function captureMove(kind,movePaths,declarations){
  if(!currentReplay)return;
@@ -989,7 +989,7 @@ function recordSettled(){
 function applyReplayFrame(frame){
  const rebuilt=Grid.start(circuit,replayMode.record.laps,replayMode.record.vehicle,frame.grid.cars.length,false,frame.grid.cars.length===1);
  const data=copyReplayData(frame.grid);
- if(circuit.name==='Volo'&&replayMode.record.gateLayout!=='volo-2-turns'){
+ if(circuit.name==='Volo'&&!['volo-2-turns','volo-3'].includes(replayMode.record.gateLayout)){
    for(const car of data.cars)car.next=car.next===0?0:car.next===1?1:car.next<=7?3:4;
  }
  rebuilt.cars=data.cars;if(Array.isArray(data.order))rebuilt.order=data.order;if(Number.isInteger(data.cursor))rebuilt.cursor=data.cursor;grid=rebuilt;turn=frame.turn;state=localCar().state;next=localCar().next;
@@ -1083,7 +1083,7 @@ function playReplay(id){
  const record=ReplayStore.load(id);if(!record||!trackMatches(tracks[record.track],record.trackName)||!Vehicles[record.vehicle]||record.frames.some(f=>f.grid.cars.some(c=>!Vehicles[c.state.vehicle])))throw Error('Replay incompatibile');
  if(replayMode)stopReplay();
  const saved={grid,circuit,state,gear,plan,turn,playing,locked,moving,photo,next,finished,notice,missedCurb,paths,pose,track,manual};
- clearGesture();replayMode={record,saved,index:0,paused:false,start:0,token:0,follow:true,pilot:0};circuit=tracks[record.track];if([6,7].includes(record.track)&&record.gateLayout!==circuit.layoutId)circuit=circuit.previous||circuit;if(circuit.name==="Fuori dalla porta"&&record.gateLayout!=="fuori-4"){circuit=record.gateLayout==="fuori-3"?(circuit.previous||circuit):record.gateLayout==="fuori-2"?(circuit.previous?.previous||circuit.previous||circuit):(circuit.legacy||circuit);}if(circuit.legacy){if(record.gateLayout==='corridoio-2')circuit=circuit.previous||circuit;else if(record.gateLayout!=='corridoio-3')circuit=circuit.legacy;}picker.value=String(record.track);window.TrackPicker?.sync();picker.disabled=true;lapPicker.disabled=true;vehiclePicker.disabled=true;$('#go').disabled=true;$('#reset').disabled=true;photo=null;photoPanel.hidden=true;finished=false;$('#result').hidden=true;applyReplayFrame(record.frames[0]);scale*=.72;replayMode.viewReady=true;replayChanged();requestAnimationFrame(now=>replayTick(now,0));
+ clearGesture();replayMode={record,saved,index:0,paused:false,start:0,token:0,follow:true,pilot:0};circuit=tracks[record.track];if(record.track===0&&record.gateLayout!=='volo-3')circuit=circuit.previous||circuit;if([6,7].includes(record.track)&&record.gateLayout!==circuit.layoutId)circuit=record.gateLayout===circuit.previous?.layoutId?circuit.previous:(circuit.previous?.previous||circuit.previous||circuit);if(circuit.name==="Fuori dalla porta"&&record.gateLayout!=="fuori-4"){circuit=record.gateLayout==="fuori-3"?(circuit.previous||circuit):record.gateLayout==="fuori-2"?(circuit.previous?.previous||circuit.previous||circuit):(circuit.legacy||circuit);}if(circuit.legacy){if(record.gateLayout==='corridoio-2')circuit=circuit.previous||circuit;else if(record.gateLayout!=='corridoio-3')circuit=circuit.legacy;}picker.value=String(record.track);window.TrackPicker?.sync();picker.disabled=true;lapPicker.disabled=true;vehiclePicker.disabled=true;$('#go').disabled=true;$('#reset').disabled=true;photo=null;photoPanel.hidden=true;finished=false;$('#result').hidden=true;applyReplayFrame(record.frames[0]);scale*=.72;replayMode.viewReady=true;replayChanged();requestAnimationFrame(now=>replayTick(now,0));
 }
 function importReplay(record){if(!ReplayStore.validate(record)||!trackMatches(tracks[record.track],record.trackName)||!Vehicles[record.vehicle])throw Error('Replay incompatibile con questa pista');return ReplayStore.import(record)}
 function onlineControls(){
@@ -1095,6 +1095,16 @@ function onlineControls(){
  if(!v.canAim&&v.stage==='path'||v.gearSubmitted&&v.stage==='gear')$('#tip').textContent='In attesa di '+(v.waiting||[]).map(uid=>'Pilota '+(v.players.indexOf(uid)+1)).join(', ');
 }
 function animateOnline(animation){
+ function animationFailed(error){
+   const latest=onlinePending;
+   onlineAnimating=false;playing=false;moving=null;pose=null;recoveryPhase=0;
+   onlineQueue=[];onlinePending=null;
+   if(latest)try{window.LegoOnlineView.show({...latest,animations:[]})}catch(e){console.error('Ripristino vista gara',e)}
+   console.error('Animazione gara interrotta',error);
+   $('#tip').textContent='Animazione interrotta · '+(error?.message||'Errore vista')+
+     ' · Riprova o riapri la gara da CODICE.';
+ }
+ function guarded(fn){return (...args)=>{try{return fn(...args)}catch(e){animationFailed(e)}}}
  const {before,frame,turn:frameTurn,startCursor}=animation;
  onlineAnimating=true;playing=true;locked=true;finished=false;
  $('#go').disabled=true;$('#go').textContent='IN GARA';
@@ -1117,13 +1127,13 @@ function animateOnline(animation){
      const t=Math.max(0,Math.min(1,(now-start)/duration));
      progress=Math.min(1,t/.85);recoveryPhase=Math.max(0,(t-.85)/.15);
      pose=paths[onlineSlot]?animated(paths[onlineSlot]):localCar().state;render();
-     if(t<1){requestAnimationFrame(tick);return}
+     if(t<1){requestAnimationFrame(guarded(tick));return}
      if(!frame.photo)Grid.settle(grid,paths,frameTurn);
      index++;step();
    }
-   requestAnimationFrame(tick);
+   requestAnimationFrame(guarded(tick));
  }
- step();
+ guarded(step)();
 }
 window.LegoOnlineView={
  tracks,

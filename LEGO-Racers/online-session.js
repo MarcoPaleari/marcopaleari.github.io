@@ -67,8 +67,14 @@
            if(this.observedTurn===this.turn&&room.turn===this.turn+1){
              const animation=this.movement(this.turn,frame);if(animation)animations.push(animation);
            }
-           this.grid=copy;this.turn++;
-           this.order=frame.finished?[]:E.begin(this.grid);
+           // Commit the reconstructed state only once preparation succeeds.
+           const order=frame.finished?[]:E.begin(copy);
+           this.grid=copy;this.turn++;this.order=order;
+           // Let input, rendering and cancellation run between replayed turns.
+           if(this.turn<room.turn){
+             await new Promise(resolve=>setTimeout(resolve,0));
+             if(this.closed)return;
+           }
          }
          if(room.phase==='finished'){
            this.onState({room,slot,grid:this.grid,turn:this.turn,order:this.order,animations});continue;
@@ -110,10 +116,12 @@
    }
    async gear(gear){
      if(!this.grid||!E.gearValid(this.grid.cars[this.slot],gear))throw Error('Marcia non valida');
-     await this.store.submit(this.id,this.turn,'gears',{gear});await this.sync();
+     await this.store.submit(this.id,this.turn,'gears',{gear});
+     try{await this.sync()}catch(e){this.failed(e);throw e}
    }
    async move(distance,offset){
-     await this.store.submit(this.id,this.turn,'moves',{distance,offset});await this.sync();
+     await this.store.submit(this.id,this.turn,'moves',{distance,offset});
+     try{await this.sync()}catch(e){this.failed(e);throw e}
    }
  }
  const api={Session};

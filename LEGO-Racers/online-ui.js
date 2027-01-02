@@ -44,7 +44,7 @@
  }
  function roomTrack(room){
    const track=view.tracks[room.track===18?4:[19,20].includes(room.track)?5:room.track];
-   return [6,7].includes(room.track)&&room.brotherLayout!=='fratello-v2'?(track?.previous||track):track;
+   return [6,7].includes(room.track)?(room.brotherLayout==='fratello-v3'?track:room.brotherLayout==='fratello-v2'?(track?.previous||track):(track?.previous?.previous||track?.previous||track)):track;
  }
  function lobby(room,slot){
    lastRoom=room;

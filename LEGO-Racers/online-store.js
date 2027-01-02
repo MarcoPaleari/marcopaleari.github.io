@@ -1,8 +1,9 @@
 (function(root){
  'use strict';
  let connection;
+ const brotherHighCutoff=Date.parse('2027-01-02T13:31:50Z');
  const brotherCutoff=Date.parse('2027-01-02T09:18:44Z');
- function brotherVersion(created){if(!Number.isFinite(created))throw Error('Data del percorso non disponibile');return created>=brotherCutoff?'fratello-v2':'fratello-v1'}
+ function brotherVersion(created){if(!Number.isFinite(created))throw Error('Data del percorso non disponibile');return created>=brotherHighCutoff?'fratello-v3':created>=brotherCutoff?'fratello-v2':'fratello-v1'}
  const doorCutoff=Date.parse('2027-01-02T00:29:11Z');
  const doorHighCutoff=Date.parse('2027-01-02T00:42:54Z');
  function doorVersion(created){
@@ -66,7 +67,7 @@
    if(brotherLayouts.has(id))return brotherLayouts.get(id);
    const key='lego-brother-layout-v1:'+id;
    let layout;try{layout=localStorage.getItem(key)}catch{}
-   if(!['fratello-v1','fratello-v2'].includes(layout)){
+   if(!['fratello-v1','fratello-v2','fratello-v3'].includes(layout)){
      const token=await user.getIdToken();
      const response=await fetch('https://firestore.googleapis.com/v1/projects/'+encodeURIComponent(project)
        +'/databases/(default)/documents/onlineRaces/'+encodeURIComponent(id),
@@ -82,6 +83,7 @@
      if(!snap.exists())throw Error('Gara non trovata');
      const data=snap.data();
      if(data.track===18)data.doorLayout=await doorLayout(id);
+     if(data.track===0)data.voloLayout=(await brotherLayout(id))==='fratello-v3'?'volo-3':'volo-2-turns';
      if([6,7].includes(data.track))data.brotherLayout=await brotherLayout(id);
    return data;
    }
@@ -150,7 +152,7 @@
      }
      return createAdapter({sdk,db,uid:authUid,user,project},original);
    }
-   return {uid,create,read,join,start,submit,load,advance,watch,resume,newDoorLayout:()=>doorVersion(Date.now()),newBrotherLayout:()=>brotherVersion(Date.now())};
+   return {uid,create,read,join,start,submit,load,advance,watch,resume,newDoorLayout:()=>doorVersion(Date.now()),newBrotherLayout:()=>brotherVersion(Date.now()),newVoloLayout:()=>brotherVersion(Date.now())==='fratello-v3'?'volo-3':'volo-2-turns'};
  }
  async function open(){
    const service=await connect(),adapter=createAdapter(service);

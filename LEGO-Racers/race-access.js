@@ -42,7 +42,8 @@
  }
  function error(e){
    const tip=document.querySelector('#tip');
-   if(tip)tip.textContent='Salvataggio non riuscito · '+(e?.message||'Controlla la connessione e riprova');
+   if(tip)tip.textContent='Conferma da verificare · '+(e?.message||'Connessione interrotta')+
+     ' · Riprova la conferma o apri CODICE per riprendere la gara salvata.';
    const status=document.querySelector('#raceAccessStatus');
    if(status)status.textContent=tip?.textContent||'Salvataggio non riuscito';
  }
@@ -70,7 +71,7 @@
      active(code,token);
      const current={store,code,token,key,offlineReason,view:null,waiters:new Set()};
      current.session=new OnlineSession.Session(store,key,LegoOnlineView.tracks,data=>{
-       current.view=data;
+       current.view=data;current.failure=null;
        if(data.room.phase==='finished')active();
        for(const fn of [...current.waiters])fn();
      },e=>{
@@ -92,20 +93,25 @@
        else if(current.view&&predicate(current.view)){finish();resolve()}
      }
      function finish(){clearTimeout(timer);current.waiters.delete(done)}
-     timer=setTimeout(()=>{finish();reject(Error('Connessione lenta, riprova'))},20000);
+       timer=setTimeout(()=>{finish();reject(Error('Il turno non è ancora stato confermato dal motore. Riprova o riapri la gara da CODICE'))},20000);
      current.waiters.add(done);done();
    });
  }
  async function confirm(locked,choice){
    const current=await ensure();
+   const pending=current.pending||(current.pending={locked,choice:{...choice},turn:current.session.turn});
+   if(pending.locked!==locked)throw Error('Conferma precedente ancora in corso');
    if(!locked){
-     await current.session.gear(choice.gear);
+     if(current.session.turn===pending.turn&&current.view?.room.stage!=='path')
+       await current.session.gear(pending.choice.gear);
      await waitFor(current,v=>v.room.stage==='path');
    }else{
-     const turn=current.session.turn;
-     await current.session.move(choice.distance,choice.offset);
+     const turn=pending.turn;
+     if(current.session.turn===turn)
+       await current.session.move(pending.choice.distance,pending.choice.offset);
      await waitFor(current,v=>v.turn>turn||v.room.phase==='finished');
    }
+   current.pending=null;
  }
  let dialog;
  function refreshCode(){

@@ -32,13 +32,17 @@ const Volo=(()=>{
    gate('Libro verso la scrivania',157,37.5,1,0,25,{minZ:z(70)}),
    gate('Traguardo',207,42,1,0,62,{minZ:z(75)})
  ];
- const gates=[
+ const legacyGates=[
    gate('Salto dalla scrivania',256.5,68,0,1,0,
      {minZ:z(75),requiresJump:true,turn:1,displayTurn:1}),
    gate('Curva fondo stanza',210,260,0,1,0,{turn:1,displayTurn:2}),
    gate('Curva fondo stanza',210,260,-1,0,0,{turn:1,displayTurn:2,hidden:true}),
    guideGates.at(-1)
  ];
+ const gates=[legacyGates[0],
+   gate('Curva fondo stanza',210,260,0,1,0,
+     {turn:1,curb:{inner:z(7.5),outer:z(10.5)},displayTurn:2}),
+   guideGates.at(-1)];
  const elevated=['bed','nightstand','desk'];
  const solid=(cx,cy,w,h,lo,hi,radius)=>({
    type:'solid',x:x(cx),y:y(cy),w:z(w),h:z(h),z0:z(lo),z1:z(hi),
@@ -116,8 +120,10 @@ const Volo=(()=>{
  straight(6.6,1);
  bend(20,-30);
  straight(startX-cx+14,2);
- return {name:'Volo',unit,startX,startY,bounds:[x(0),x(380),y(0),y(352)],
+ const track={name:'Volo',layoutId:'volo-3',unit,startX,startY,bounds:[x(0),x(380),y(0),y(352)],
    surfaces,jump,gates,guideGates,props,lineAI,line:commands.join(' '),arrows};
+ track.previous={...track,layoutId:'volo-2-turns',gates:legacyGates};
+ return track;
 })();
 if(typeof module!=='undefined')module.exports=Volo;
 

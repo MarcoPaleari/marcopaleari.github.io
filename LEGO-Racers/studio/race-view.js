@@ -141,14 +141,16 @@ function makeRoom3D(stage){
          tip.rotation.z=-side*Math.PI/4;
        }
        const bonus=World.rampBonus(prop.jump,prop.heightCm);
-       box(top,0,-h*.27,.26,w*.56,h*.31,.14,0xf0dcb0);
+       box(top,-w*.32,0,.26,w*.32,h*.62,.14,0xf0dcb0);
        const label=document.createElement('canvas');label.width=256;label.height=96;
-       const ink=label.getContext('2d');ink.fillStyle='#59402c';ink.font='bold 80px sans-serif';
-       ink.textAlign='center';ink.textBaseline='middle';ink.fillText('+'+bonus,128,49);
+       RampInk.draw(label.getContext('2d'),bonus);
        const labelMap=new T.CanvasTexture(label);labelMap.colorSpace=T.SRGBColorSpace;
-       const text=new T.Mesh(new T.PlaneGeometry(w*.48,h*.27),
+       const text=new T.Mesh(new T.PlaneGeometry(h*.62,w*.32),
          new T.MeshStandardMaterial({map:labelMap,transparent:true,roughness:1}));
-       text.position.set(0,-h*.27,.36);top.add(text);
+       text.position.set(-w*.32,0,.36);
+       // Local text right follows +Y in plan space and its top follows +X.
+       // The scene root reflects Y, so reverse the plane's local X as well.
+       text.rotation.z=-Math.PI/2;text.scale.x=-1;top.add(text);
        // A driven surface stays opaque from every camera angle.
        continue;
      }

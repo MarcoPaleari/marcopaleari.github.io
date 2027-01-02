@@ -10,6 +10,8 @@ const Fratello=(()=>{
  const book={type:'book',theme:'brother-record',x:795,y:315,w:36,h:30};
  const bag={type:'box',theme:'brother-bag',x:730,y:115,w:32,h:22};
  const chair={type:'chair',x:639,y:99.5,w:44,h:41};
+ const bend=(x,y,o,dx,dy,turn,name)=>({x:x(o.x),y:y(o.y),dx,dy,turn,name,
+   curb:W.cornerCurb({...o,x:x(o.x),y:y(o.y),w:o.w/unit,h:o.h/unit},dx,dy,unit)});
  function make(name,curves,obstacle,gateSpec){
    const sx=526,sy=405;
    const x=n=>(n-sx)/unit,y=n=>(n-sy)/unit;
@@ -59,7 +61,8 @@ const Fratello=(()=>{
    const house={walls:walls.map(project),doors:doors.map(project),floors:floors.map(project)};
    const props=[...house.walls,...doors.filter(d=>d.closed).map(d=>project({...d,type:'door'})),
      ...base.props.map(toPlan).filter(p=>['bed','desk','nightstand','wardrobe','chair'].includes(p.type)).map(project),
-     project({type:'book',x:285,y:375,w:38,h:28}),project(book),project(bag)];
+     project({type:'book',x:285,y:375,w:38,h:28}),
+     project({type:'book',theme:'cars',x:190,y:270,w:30,h:20}),project(book),project(bag)];
    const curves=[
      [[600,405],[680,405],[725,360],[725,300]],
      [[725,300],[725,255],[610,250],[550,300]],
@@ -85,12 +88,11 @@ const Fratello=(()=>{
    }
    lineAI[0][3]=0;
    const gate=(cx,cy,dx,dy,width,name)=>({x:x(cx),y:y(cy),dx,dy,width:width/unit,name});
-   return {name:'Da camera a camera',layoutId:'fratello-7-v2',corridoio:true,chapter:'fratello',unit,startX:sx,startY:sy,
+   return {name:'Da camera a camera',layoutId:'fratello-7-v3',corridoio:true,chapter:'fratello',unit,startX:sx,startY:sy,
      house,props,bounds:[x(-8),x(1212),y(-8),y(624)],lineAI,
      line:'M0 0 '+curves.map(c=>'C'+c.slice(1).map(p=>x(p[0])+' '+y(p[1])).join(' ')).join(' '),
-     gates:[gate(345,375,0,-1,18,'Libro nella prima camera'),
-       gate(200,230,-1,0,45,'Giro della prima camera'),
-       gate(470,580,1,0,55,'Ritorno in corridoio'),
+     gates:[bend(x,y,{type:'book',x:285,y:375,w:38,h:28},0,-1,-1,'Libro nella prima camera'),
+       bend(x,y,{type:'book',x:190,y:270,w:30,h:20},-1,0,-1,'Secondo libro nella prima camera'),
        gate(600,405,1,0,24,'Traguardo')],
      arrows:lineAI.filter((_,i)=>i>0&&i%96===24).map(([a,b,c])=>[a,b,c*Math.PI/180])};
  }
@@ -116,13 +118,25 @@ const Fratello=(()=>{
    lineAI[0][3]=0;
    const gate=(cx,cy,dx,dy,width,name)=>({x:x(cx),y:y(cy),dx,dy,width:width/unit,name});
    const centreBook={type:'book',theme:'cars',x:x(570),y:y(290),w:24/unit,h:18/unit};
-   return {...base,props:[...base.props,centreBook],layoutId:'fratello-8-v2',lineAI,line:'M0 0 '+curves.map(c=>'C'+c.slice(1).map(p=>x(p[0])+' '+y(p[1])).join(' ')).join(' '),
-     gates:[gate(850,315,0,-1,48,'Libro a est'),gate(800,260,-1,0,45,'Piede del letto'),
-       gate(640,145,-1,0,32,'Sedia a sud'),gate(600,260,1,0,24,'Ingresso alla S'),
-       gate(560,335,-1,0,24,'Uscita dalla S'),gate(526,405,1,0,24,'Traguardo')],
+   return {...base,props:[...base.props,centreBook],layoutId:'fratello-8-v3',lineAI,line:'M0 0 '+curves.map(c=>'C'+c.slice(1).map(p=>x(p[0])+' '+y(p[1])).join(' ')).join(' '),
+     gates:[bend(x,y,book,0,-1,-1,'Libro a est'),
+       bend(x,y,{type:'bed',x:810.5,y:121,w:99,h:206},-1,0,1,'Piede del letto'),
+       bend(x,y,chair,-1,0,1,'Sedia a sud'),
+       bend(x,y,{type:'book',x:570,y:290,w:24,h:18},0,1,1,'Libro della S'),
+       gate(526,405,1,0,24,'Traguardo')],
      arrows:lineAI.filter((_,i)=>i>0&&i%72===24).map(([a,b,c])=>[a,b,c*Math.PI/180]),previous:base};
  }
- const long=crossHouse();long.previous=tracks[0];
- return [long,technical()];
+ const long=crossHouse();long.previous={...long,props:long.props.filter(p=>p.theme!=='cars'),layoutId:'fratello-7-v2',gates:[
+   {x:(345-600)/unit,y:(375-405)/unit,dx:0,dy:-1,width:18/unit,name:'Libro nella prima camera'},
+   {x:(200-600)/unit,y:(230-405)/unit,dx:-1,dy:0,width:45/unit,name:'Giro della prima camera'},
+   {x:(470-600)/unit,y:(580-405)/unit,dx:1,dy:0,width:55/unit,name:'Ritorno in corridoio'},
+   long.gates.at(-1)],previous:tracks[0]};
+ const short=technical();short.previous={...short,layoutId:'fratello-8-v2',previous:tracks[1],
+   gates:[[850,315,0,-1,48,'Libro a est'],[800,260,-1,0,45,'Piede del letto'],
+     [640,145,-1,0,32,'Sedia a sud'],[600,260,1,0,24,'Ingresso alla S'],
+     [560,335,-1,0,24,'Uscita dalla S']].map(([x,y,dx,dy,w,name])=>({
+       x:(x-short.startX)/unit,y:(y-short.startY)/unit,dx,dy,width:w/unit,name
+     })).concat(short.gates.at(-1))};
+ return [long,short];
 })();
 if(typeof module!=='undefined')module.exports=Fratello;

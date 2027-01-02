@@ -51,8 +51,10 @@ globalThis.drawProp = function(ctx, obj, scale) {
     const bonus=World.rampBonus(obj.jump,obj.heightCm);
     if(bonus>0){
       round(-w*.27,-h*.43,w*.54,h*.28,.02,'#f0dcb0');
-      c.fillStyle='#59402c';c.font='bold '+(h*.23)+'px sans-serif';
-      c.textAlign='center';c.textBaseline='middle';c.fillText('+'+bonus,0,-h*.29);
+      const label=document.createElement('canvas');label.width=256;label.height=96;
+      RampInk.draw(label.getContext('2d'),bonus);
+      c.save();c.translate(-w*.32,0);c.rotate(Math.PI/2);
+      c.drawImage(label,-h*.31,-w*.16,h*.62,w*.32);c.restore();
     }
     c.restore();return;
   }

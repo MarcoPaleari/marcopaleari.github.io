@@ -30,8 +30,8 @@
    });
    if(typeof record.trackName!=='string'|| !/^[\p{L}\p{N} _-]{1,80}$/u.test(record.trackName))throw Error('Nome circuito non valido');
    const clean={version:1,id:record.id,createdAt:record.createdAt,track:record.track,trackName:record.trackName,laps:record.laps,vehicle:record.vehicle,frames};
-   if([6,7].includes(record.track)&&['fratello-7-v2','fratello-8-v2'].includes(record.gateLayout))clean.gateLayout=record.gateLayout;
-   if(record.trackName==='Volo'&&record.gateLayout==='volo-2-turns')clean.gateLayout=record.gateLayout;
+   if([6,7].includes(record.track)&&['fratello-7-v2','fratello-8-v2','fratello-7-v3','fratello-8-v3'].includes(record.gateLayout))clean.gateLayout=record.gateLayout;
+   if(record.trackName==='Volo'&&['volo-2-turns','volo-3'].includes(record.gateLayout))clean.gateLayout=record.gateLayout;
    if(record.trackName==='Fuori dalla porta'&&['fuori-2','fuori-3','fuori-4'].includes(record.gateLayout))clean.gateLayout=record.gateLayout;
    if(record.trackName==='A tutto gas'&&['corridoio-2','corridoio-3'].includes(record.gateLayout))clean.gateLayout=record.gateLayout;
    if(typeof ReplayStore!=='undefined'&&!ReplayStore.validate(clean))throw Error('Replay non valido');
