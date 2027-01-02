@@ -200,10 +200,19 @@ function makeRoom3D(stage){
      shade(x,y,.13,w*1.35,h*1.35,.48,0,objects);
      if(prop.type==='box'){
        if(prop.theme==='brother-bag'){
-         box(g,0,0,5,w,h,10,0x405e60,2);
-         box(g,0,0,10.1,w*.86,h*.85,.6,0x597878,1);
-         for(const a of [-1,1])box(g,a*w*.26,0,10.5,w*.08,h*.9,.4,0x997853,.2);
-         box(g,-w*.31,h*.16,10.7,w*.18,h*.26,.4,0xcfa665,.3);
+         const canvas=new T.MeshStandardMaterial({color:0x304c64,roughness:.96});
+         box(g,0,0,4.7,w-.5,h-.5,9.4,canvas,3);
+         box(g,0,0,8.9,w*.94,h*.94,2,canvas,1);
+         box(g,0,0,10,w*.78,.55,.5,0xd3a34c,.22);
+         for(const a of [-1,1]){
+           box(g,a*w*.27,0,9.8,2,h*.95,.7,0xa66637,.3);
+           for(let j=0;j<12;j++){
+             const t=j/11*Math.PI,xx=a*w*.17+Math.cos(t)*w*.15,yy=h*.18+Math.sin(t)*h*.21;
+             box(g,xx,yy,10.7,1.8,1.8,.7,0x986237,.4);
+           }
+         }
+         box(g,-w*.32,-h*.23,10.3,5,4,.65,0xd1a34b,.6);
+         box(g,-w*.32,-h*.23,10.7,2.7,.5,.18,0x785337);
        }else if(prop.theme==='pencilcase'){
          box(g,0,0,2.2,w-.3,h-.3,4.4,0x346379,.65);
          box(g,0,0,4.45,w-.2,h-.2,.65,0x263e50,.3);
@@ -232,9 +241,35 @@ function makeRoom3D(stage){
          art.position.z=height+.23;g.add(art);
        }
        }
+     }else if(track.chapter==='fratello'&&prop.type==='wardrobe'){
+       const walnut=wood(0x865735),face=wood(0xb5804c);
+       box(g,0,0,height/2,w,h,height,walnut,.65);
+       box(g,0,0,3,w+.6,h+.6,6,walnut,.5);
+       box(g,0,0,height-1,w+1,h+1,2,face,.5);
+       const n=Math.max(2,Math.round(h/55));
+       for(let i=0;i<n;i++){
+         const yy=-h/2+(i+.5)*h/n;
+         box(g,w/2+.24,yy,98,.85,h/n-.65,178,face,.35);
+         box(g,w/2+.9,yy+h/n*.32,100,1.3,1.4,22,0x95672f,.55);
+       }
      }else if(prop.type==='wardrobe'||prop.type==='sideboard'){
        box(g,0,0,height/2,w,h,height,timber,.45);
        box(g,0,0,height-.7,w+1,h+1,1.4,0xc58b50,.35);
+     }else if(track.chapter==='fratello'&&prop.type==='chair'){
+       const oak=wood(0x955c32),seat=wood(0xb78349);
+       for(const a of [-1,1])for(const b of [-1,1]){
+         const xx=a*(w/2-3),yy=b*(h/2-3);
+         box(g,xx,yy,height/2,2.7,2.7,height,oak,.65);
+       }
+       for(const a of [-1,1]){
+         box(g,a*(w/2-3),0,17,1.8,h-5,2,oak,.5);
+         box(g,a*(w/2-3),-h/2+2,height+12,2.9,3,26,oak,.8);
+       }
+       box(g,0,0,height-1.6,w,h,3.2,seat,1.2);
+       for(const z of [height+10,height+23])
+         box(g,0,-h/2+2,z,w-3,3,4,seat,1);
+       for(const xx of [-w*.23,0,w*.23])
+         box(g,xx,-h/2+2,height+16,2.6,2,15,oak,.7);
      }else{
        const thickness=prop.type==='bed'?9:prop.type==='chair'?3:3.5;
        const supports=prop.supports||[];
@@ -255,6 +290,111 @@ function makeRoom3D(stage){
        }else if(prop.type==='chair'){
          box(g,0,-h/2+1.3,height+11,w,2.6,22,0x829c8c,.6);
        }
+     }
+     if(track.chapter==='fratello'&&prop.type==='bed'){
+       const oak=wood(0x996238);
+       box(g,0,-h/2+2,43,w-1,4,82,oak,1.3);
+       box(g,0,-h/2+2,82,w,5,3,wood(0xb9854b),1);
+       box(g,0,h/2-2,28,w-1,4,25,oak,1);
+       // A gently folded blanket over the existing mattress.
+       const geo=new T.PlaneGeometry(w-1,h*.59,14,24);
+       const p=geo.attributes.position;
+       for(let i=0;i<p.count;i++){
+         const xx=p.getX(i),yy=p.getY(i);
+         p.setZ(i,.45*Math.sin(xx*.38+yy*.11)+.28*Math.cos(yy*.35));
+       }
+       geo.computeVertexNormals();
+       const cloth=new T.Mesh(geo,new T.MeshStandardMaterial({color:0x68888d,roughness:1,side:T.DoubleSide}));
+       cloth.position.set(0,h*.15,height+3.3);g.add(cloth);
+       for(const yy of [-1,1])box(g,0,h*.15+yy*h*.28,height+3.5,w-2,.65,.25,0xc0ad82,.1);
+       for(const yy of [-.21,-.12,.08,.19]){
+         const band=box(g,0,h*.15+yy*h,height+3.82,w-2,.9,.16,0xc69738,.07);
+       }
+       const pillowGeo=new T.SphereGeometry(1,24,12);
+       const pillow=new T.Mesh(pillowGeo,new T.MeshStandardMaterial({color:0xb74f34,roughness:1}));
+       pillow.scale.set(w*.32,7,3.8);pillow.position.set(0,-h/2+15,height+4.8);g.add(pillow);
+       // A shirt laid across the blanket, with a folded sleeve and collar.
+       const shirt=group(g,w*.14,h*.11,height+4.3);shirt.rotation.z=-.22;
+       box(shirt,0,0,.4,20,20,.8,0x345d82,.7);
+       for(const side of [-1,1]){
+         const sleeve=box(shirt,side*11,-5,.5,7,9,.8,0x426e95,.6);
+         sleeve.rotation.z=side*-.3;
+       }
+       box(shirt,0,-8,.9,5,2,.4,0x233d60,.35);
+     }
+     if(track.chapter==='fratello'&&prop.type==='desk'){
+       // The wall above the desk holds the student's old racing poster and books.
+       const wallArt=group(objects,x,5);
+       const poster=tex(512,640,(c,W,H)=>{
+         c.fillStyle='#153e60';c.fillRect(0,0,W,H);
+         c.fillStyle='#bd5034';c.beginPath();c.moveTo(0,430);c.lineTo(W,225);c.lineTo(W,505);c.lineTo(0,590);c.fill();
+         c.strokeStyle='#e7b658';c.lineWidth=11;
+         for(let j=0;j<3;j++){c.beginPath();c.moveTo(0,490+j*28);c.bezierCurveTo(180,500+j*25,215,230+j*24,512,300+j*25);c.stroke()}
+         c.fillStyle='#f3dfb2';c.font='bold 54px sans-serif';c.fillText('CORSE',32,70);
+         c.font='22px sans-serif';c.fillText('GRAN PREMIO · 1994',34,105);
+         c.save();c.translate(255,325);c.rotate(-.27);
+         c.fillStyle='#1a2026';for(const xx of [-71,65])for(const yy of [-35,35])c.fillRect(xx-15,yy-9,28,18);
+         c.fillStyle='#dca12e';c.beginPath();c.moveTo(-92,0);c.lineTo(27,-28);c.lineTo(63,-18);c.lineTo(77,0);c.lineTo(63,18);c.lineTo(27,28);c.closePath();c.fill();
+         c.fillStyle='#264863';c.beginPath();c.ellipse(12,0,20,13,0,0,7);c.fill();c.restore();
+       });
+       const posterMesh=new T.Mesh(new T.PlaneGeometry(43,54),new T.MeshStandardMaterial({map:poster,roughness:.94,side:T.DoubleSide}));
+       posterMesh.rotation.x=Math.PI/2;posterMesh.position.set(-w*.27,0,154);wallArt.add(posterMesh);
+       box(wallArt,w*.23,4,126,56,11,2.4,wood(0x9c663a),.6);
+       const colors=[0xb44832,0xd4a23b,0x345d82,0x667847,0x904635];
+       for(let j=0;j<8;j++){
+         const xx=w*.23-24+j*6.2,hh=18+(j*7%5)*2;
+         box(wallArt,xx,4,127.5+hh/2,5.2,8,hh,colors[j%5],.4);
+         box(wallArt,xx,8.1,130+hh*.72,3.8,.3,.7,0xe7cd91);
+       }
+       box(g,0,0,height-.6,w+.6,h+.6,1.2,wood(0x9c663a),.45);
+       box(g,0,h/2-.6,height-6,w*.34,1.3,5,wood(0xb5804c),.45);
+       box(g,0,h/2+.1,height-6,5,1.6,1.2,0xa37b42,.4);
+       // Two notebooks and a folded timing sheet on the desktop.
+       for(const [xx,yy,col] of [[-w*.30,0,0x345d82],[w*.31,-h*.13,0xad4932]]){
+         const pile=group(g,xx,yy,height);pile.rotation.z=xx>0?.11:-.09;
+         for(let j=0;j<3;j++){
+           const book=group(pile,j*.6,j*.3,j*2.7);book.rotation.z=(j-1)*.08;
+           box(book,0,0,1.1,18,22,2.2,j===1?0xd4a13b:col,.45);
+           box(book,.4,0,1.15,16.9,20.8,1.45,0xe7d8b8,.3);
+         }
+       }
+       for(let j=0;j<4;j++){
+         const pencil=box(g,-w*.12+j*1.1,h*.31,height+.55,13,.65,.65,colors[j],.2);
+         pencil.rotation.z=.13*j-.2;
+       }
+       const grid=tex(256,256,(c,W,H)=>{
+         c.fillStyle='#eee0c2';c.fillRect(0,0,W,H);
+         c.strokeStyle='#9daeb2';c.lineWidth=1;
+         for(let j=12;j<W;j+=16){c.beginPath();c.moveTo(j,0);c.lineTo(j,H);c.moveTo(0,j);c.lineTo(W,j);c.stroke()}
+         c.strokeStyle='#805a47';c.lineWidth=3;c.beginPath();c.moveTo(39,180);c.bezierCurveTo(180,230,220,43,105,66);c.stroke();
+       });
+       const sheet=new T.Mesh(new T.PlaneGeometry(22,19),new T.MeshStandardMaterial({map:grid,roughness:1}));
+       sheet.position.set(0,0,height+.2);sheet.rotation.z=.09;g.add(sheet);
+       const lamp=group(g,-w*.39,-h*.32,height);
+       box(lamp,0,0,1,7,7,2,0x4d6357,1);
+       box(lamp,0,0,10,1.2,1.2,18,0x576d61,.4);
+       box(lamp,3,0,19,7,1.2,1.2,0x576d61,.4);
+       box(lamp,6,0,18,7,6,3,0x627b65,1);
+     }
+     if(track.chapter==='fratello'&&prop.type==='nightstand'){
+       const radio=group(g,0,-h*.13,height);
+       box(radio,0,0,5,21,10,10,0x344e62,1.3);
+       box(radio,0,5,5,19,.6,8,0x677a80,.5);
+       for(const xx of [-7,7]){
+         ball(radio,xx,5.45,5,3,.35,3,0x253039);
+         ball(radio,xx,5.8,5,1.1,.22,1.1,0x889394);
+       }
+       box(radio,0,5.45,4.4,6,.45,4,0x283744,.4);
+       box(radio,0,5.75,4.4,4,.2,2,0xb6a57b,.25);
+       box(radio,0,0,10.2,12,1,1,0x273940,.4);
+       for(let j=0;j<4;j++)box(radio,-3+j*2,2,10.3,1.4,1.4,.7,0xb7b5a3,.25);
+       // Headband and padded ear cups on the bedside table.
+       const headphones=group(g,0,h*.27,height+.6);
+       for(let j=0;j<14;j++){
+         const a=j/13*Math.PI;
+         ball(headphones,Math.cos(a)*5,Math.sin(a)*4,0,1.05,1.05,.65,0x303b43);
+       }
+       for(const xx of [-5,5])ball(headphones,xx,-.8,0,1.5,2.1,1.15,0x596366);
      }
      k.occluder(g);
    }
@@ -559,7 +699,7 @@ function makeRoom3D(stage){
          ?flight?0:grade(q,z,track.surfaces)
          :z>0?Math.atan2(height(q.x+dx,q.y+dy)-height(q.x-dx,q.y-dy),length):0);
        model.visible=true;model.position.set(X(q.x,track),Y(q.y,track),surfaceHeight(q,track)*unit);
-       model.rotation.set(0,-pitch,q.a,'ZYX');
+       model.rotation.set(0,-pitch,q.a+(q.visualYaw||0),'ZYX');
        // Swing the rear around the front axle. The shadow and collider stay on course.
        const body=model.children[model.children.length-1];
        const yaw=attitude?.yaw??0;

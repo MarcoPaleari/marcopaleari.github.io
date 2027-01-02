@@ -88,7 +88,20 @@
     const recovery = { min: lower.min, turnPerLength: lower.angle * 2 / lowerTop };
     return { start: state, distance: d, chord: chord(d, o), offset: o, fuelCost, tireCost, end, at, recovery };
   }
-  const Drive = { initial, gearCount, allowedGears, limits, offsetLimits, plan, chord, arc };
+  // Rendering only. Derive steering expenditure without changing plan data.
+  function visualYaw(path,phase) {
+    if(!path?.start||path.hit||path.push||path.flightStart!==undefined||path.start.flight||
+       !(phase>0&&phase<.8)||!path.offset)return 0;
+    const gear=path.end?.gear??path.gear;
+    if(!gear||!path.distance)return 0;
+    const l=limits(path.start,gear),top=l.max-l.draftBonus;
+    const extra=Math.max(0,Math.abs(path.offset)*top/path.distance-l.angle)/radians;
+    const cost=expense(profile(path.start).steer,extra);
+    if(cost<1e-8)return 0;
+    const strength=Math.min(1,cost/5);
+    return Math.sign(path.offset)*(10*radians)*strength*Math.sin(Math.PI*phase/.8);
+  }
+  const Drive = { initial, gearCount, allowedGears, limits, offsetLimits, plan, chord, arc, visualYaw };
   root.Drive = Drive;
   if (typeof module !== "undefined" && module.exports) module.exports = Drive;
 })(globalThis);

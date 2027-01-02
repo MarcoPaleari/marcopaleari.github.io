@@ -1,6 +1,8 @@
 (function(root){
  'use strict';
  let connection;
+ const brotherCutoff=Date.parse('2027-01-02T09:18:44Z');
+ function brotherVersion(created){if(!Number.isFinite(created))throw Error('Data del percorso non disponibile');return created>=brotherCutoff?'fratello-v2':'fratello-v1'}
  const doorCutoff=Date.parse('2027-01-02T00:29:11Z');
  const doorHighCutoff=Date.parse('2027-01-02T00:42:54Z');
  function doorVersion(created){
@@ -59,12 +61,29 @@
      }
      doorLayouts.set(id,layout);return layout;
    }
-   async function read(id){
+   const brotherLayouts=new Map();
+ async function brotherLayout(id){
+   if(brotherLayouts.has(id))return brotherLayouts.get(id);
+   const key='lego-brother-layout-v1:'+id;
+   let layout;try{layout=localStorage.getItem(key)}catch{}
+   if(!['fratello-v1','fratello-v2'].includes(layout)){
+     const token=await user.getIdToken();
+     const response=await fetch('https://firestore.googleapis.com/v1/projects/'+encodeURIComponent(project)
+       +'/databases/(default)/documents/onlineRaces/'+encodeURIComponent(id),
+       {headers:{Authorization:'Bearer '+token}});
+     if(!response.ok)throw Error('Versione del percorso non disponibile');
+     const data=await response.json();layout=brotherVersion(Date.parse(data.createTime));
+     try{localStorage.setItem(key,layout)}catch{}
+   }
+   brotherLayouts.set(id,layout);return layout;
+ }
+ async function read(id){
      const snap=await sdk.getDocFromServer(roomRef(id));
      if(!snap.exists())throw Error('Gara non trovata');
      const data=snap.data();
      if(data.track===18)data.doorLayout=await doorLayout(id);
-     return data;
+     if([6,7].includes(data.track))data.brotherLayout=await brotherLayout(id);
+   return data;
    }
    async function join(id,vehicle,secret){
      const hash=secret?await secretHash(secret):null;
@@ -129,9 +148,9 @@
          tx.set(ref,{slot,secret});
        });
      }
-     return createAdapter({sdk,db,uid:authUid},original);
+     return createAdapter({sdk,db,uid:authUid,user,project},original);
    }
-   return {uid,create,read,join,start,submit,load,advance,watch,resume,newDoorLayout:()=>doorVersion(Date.now())};
+   return {uid,create,read,join,start,submit,load,advance,watch,resume,newDoorLayout:()=>doorVersion(Date.now()),newBrotherLayout:()=>brotherVersion(Date.now())};
  }
  async function open(){
    const service=await connect(),adapter=createAdapter(service);
@@ -156,7 +175,7 @@
  }
  const recoveryAvailable=()=>capabilityAvailable('onlineRecoveryV2');
  const brotherAvailable=()=>capabilityAvailable('brotherRoomV1');
- const api={open,createAdapter,recoveryAvailable,brotherAvailable,doorVersion};
+ const api={open,createAdapter,recoveryAvailable,brotherAvailable,doorVersion,brotherVersion};
  root.OnlineStore=api;
  if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

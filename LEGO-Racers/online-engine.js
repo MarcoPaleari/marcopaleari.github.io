@@ -9,7 +9,7 @@
    const door=tracks[4];
    const circuit=config.track===4?(door?.legacy||door):config.track===18?
      (config.doorLayout==='fuori-4'?door:config.doorLayout==='fuori-3'?door?.previous:
-       door?.previous?.previous||door?.previous||door):config.track===5?(tracks[5]?.legacy||tracks[5]):config.track===20?(tracks[5]?.previous||tracks[5]):config.track===19?tracks[5]:tracks[config.track];
+       door?.previous?.previous||door?.previous||door):config.track===5?(tracks[5]?.legacy||tracks[5]):config.track===20?(tracks[5]?.previous||tracks[5]):config.track===19?tracks[5]:[6,7].includes(config.track)&&config.brotherLayout!=='fratello-v2'?(tracks[config.track]?.previous||tracks[config.track]):tracks[config.track];
    if(!circuit||!Array.isArray(config.vehicles)||config.vehicles.length<1||config.vehicles.length>config.capacity)throw Error('Gara non valida');
    // Older rooms may contain the F1 and cars from previous progression rules.
    // Existing Volo rooms may contain the GTO from the earlier progression.

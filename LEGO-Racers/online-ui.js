@@ -17,7 +17,7 @@
  view.tracks.forEach((t,i)=>$('#onlineTrack').add(new Option(t.name,i)));
  let recoveryMode,brotherMode;
  function vehicles(select,track,legacy=false){
-   const brother=['Tra letto e scrivania','Il giro della sedia'].includes(track?.name);
+   const brother=['Da camera a camera','Tra letto e scrivania','Il giro della sedia'].includes(track?.name);
    const choices=legacy||recoveryMode===false||brother&&!brotherMode?['t1']:RaceRoster.available(track);
    select.replaceChildren(...choices.map(v=>new Option(Vehicles[v].name,v)));
  }
@@ -42,14 +42,18 @@
  async function run(fn){
    status('');try{await fn()}catch(e){error(e)}
  }
+ function roomTrack(room){
+   const track=view.tracks[room.track===18?4:[19,20].includes(room.track)?5:room.track];
+   return [6,7].includes(room.track)&&room.brotherLayout!=='fratello-v2'?(track?.previous||track):track;
+ }
  function lobby(room,slot){
    lastRoom=room;
-   vehicles($('#onlineGuestVehicle'),view.tracks[room.track===18?4:[19,20].includes(room.track)?5:room.track],!room.recoveryHashes);
+   vehicles($('#onlineGuestVehicle'),roomTrack(room),!room.recoveryHashes);
    $('#onlineCreate').hidden=true;$('#onlineLobby').hidden=false;
    $('#onlineLink').value=link(id);
    $('#onlineInviteCode').value=inviteCode?OnlineCode.format(inviteCode):'';
    $('#onlineInviteCode').parentElement.hidden=$('#onlineCopyCode').hidden=!inviteCode;
-   $('#onlineRaceInfo').textContent=view.tracks[room.track===18?4:[19,20].includes(room.track)?5:room.track]?.name+' · '+room.laps+(room.laps===1?' giro':' giri');
+   $('#onlineRaceInfo').textContent=roomTrack(room)?.name+' · '+room.laps+(room.laps===1?' giro':' giri');
    $('#onlineLobbyInfo').textContent=slot<0&&room.phase!=='lobby'?'La gara è già iniziata. Puoi rientrare solo con il browser usato per partecipare.':slot<0&&room.players.length>=room.capacity?'La lobby è completa.':room.players.length+' / '+room.capacity+' piloti umani · Gli altri posti saranno occupati dall’IA.';
    if(!room.recoveryHashes)$('#onlineLobbyInfo').textContent+=' · Servizio di ripresa su altri dispositivi da aggiornare.';
    $('#onlineJoin').hidden=slot>=0||room.phase!=='lobby'||room.players.length>=room.capacity;

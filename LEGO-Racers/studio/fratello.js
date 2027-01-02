@@ -35,7 +35,7 @@ const Fratello=(()=>{
        {x:0,y:0,dx:1,dy:0,width:24/unit,name:'Traguardo'}],
      arrows:lineAI.filter((_,i)=>i>0&&i%48===24).map(([a,b,c])=>[a,b,c*Math.PI/180])};
  }
- return [
+ const tracks=[
    make('Tra letto e scrivania',[
     [[526,405],[650,405],[830,408],[847,350]],
     [[847,350],[864,292],[835,264],[780,263]],
@@ -52,5 +52,77 @@ const Fratello=(()=>{
        [[476,369],[476,389],[495,405],[526,405]]
    ],chair,{cx:639,cy:145,dx:-1,dy:0,width:36})
  ];
+ // The long route joins both rooms through their actual doors.
+ function crossHouse(){
+   const sx=600,sy=405,x=n=>(n-sx)/unit,y=n=>(n-sy)/unit;
+   const project=o=>({...o,x:x(o.x),y:y(o.y),w:o.w/unit,h:o.h/unit});
+   const house={walls:walls.map(project),doors:doors.map(project),floors:floors.map(project)};
+   const props=[...house.walls,...doors.filter(d=>d.closed).map(d=>project({...d,type:'door'})),
+     ...base.props.map(toPlan).filter(p=>['bed','desk','nightstand','wardrobe','chair'].includes(p.type)).map(project),
+     project({type:'book',x:285,y:375,w:38,h:28}),project(book),project(bag)];
+   const curves=[
+     [[600,405],[680,405],[725,360],[725,300]],
+     [[725,300],[725,255],[610,250],[550,300]],
+     [[550,300],[520,325],[526,405],[526,440]],
+     [[526,440],[526,480],[460,505],[400,480]],
+     [[400,480],[378,471],[378,450],[378,440]],
+     [[378,440],[378,410],[345,400],[345,375]],
+     [[345,375],[345,325],[360,230],[290,230]],
+     [[290,230],[220,230],[115,245],[115,300]],
+     [[115,300],[115,355],[160,405],[235,410]],
+     [[235,410],[285,415],[320,410],[330,440]],
+     [[330,440],[345,510],[420,580],[470,580]],
+     [[470,580],[520,580],[565,580],[580,540]],
+     [[580,540],[600,490],[526,480],[526,440]],
+     [[526,440],[526,410],[555,405],[600,405]]
+   ];
+   const lineAI=[];
+   for(const [j,c] of curves.entries())for(let i=j?1:0;i<=48;i++){
+     const t=i/48,u=1-t;
+     const f=k=>u**3*c[0][k]+3*u*u*t*c[1][k]+3*u*t*t*c[2][k]+t**3*c[3][k];
+     const d=k=>3*u*u*(c[1][k]-c[0][k])+6*u*t*(c[2][k]-c[1][k])+3*t*t*(c[3][k]-c[2][k]);
+     lineAI.push([x(f(0)),y(f(1)),Math.atan2(d(1),d(0))*180/Math.PI,2]);
+   }
+   lineAI[0][3]=0;
+   const gate=(cx,cy,dx,dy,width,name)=>({x:x(cx),y:y(cy),dx,dy,width:width/unit,name});
+   return {name:'Da camera a camera',layoutId:'fratello-7-v2',corridoio:true,chapter:'fratello',unit,startX:sx,startY:sy,
+     house,props,bounds:[x(-8),x(1212),y(-8),y(624)],lineAI,
+     line:'M0 0 '+curves.map(c=>'C'+c.slice(1).map(p=>x(p[0])+' '+y(p[1])).join(' ')).join(' '),
+     gates:[gate(345,375,0,-1,18,'Libro nella prima camera'),
+       gate(200,230,-1,0,45,'Giro della prima camera'),
+       gate(470,580,1,0,55,'Ritorno in corridoio'),
+       gate(600,405,1,0,24,'Traguardo')],
+     arrows:lineAI.filter((_,i)=>i>0&&i%96===24).map(([a,b,c])=>[a,b,c*Math.PI/180])};
+ }
+ function technical(){
+   const base=tracks[1],x=n=>(n-base.startX)/unit,y=n=>(n-base.startY)/unit;
+   const curves=[
+     [[526,405],[680,405],[830,415],[850,350]],
+     [[850,350],[870,285],[865,260],[800,260]],
+     [[800,260],[730,260],[740,145],[680,145]],
+     [[680,145],[640,145],[590,140],[565,165]],
+     [[565,165],[540,190],[570,230],[600,260]],
+     [[600,260],[630,290],[590,315],[560,335]],
+     [[560,335],[530,355],[465,315],[465,370]],
+     [[465,370],[465,397],[495,405],[526,405]]
+   ];
+   const lineAI=[];
+   for(const [j,c] of curves.entries())for(let i=j?1:0;i<=48;i++){
+     const t=i/48,u=1-t;
+     const f=k=>u**3*c[0][k]+3*u*u*t*c[1][k]+3*u*t*t*c[2][k]+t**3*c[3][k];
+     const d=k=>3*u*u*(c[1][k]-c[0][k])+6*u*t*(c[2][k]-c[1][k])+3*t*t*(c[3][k]-c[2][k]);
+     lineAI.push([x(f(0)),y(f(1)),Math.atan2(d(1),d(0))*180/Math.PI,2]);
+   }
+   lineAI[0][3]=0;
+   const gate=(cx,cy,dx,dy,width,name)=>({x:x(cx),y:y(cy),dx,dy,width:width/unit,name});
+   const centreBook={type:'book',theme:'cars',x:x(570),y:y(290),w:24/unit,h:18/unit};
+   return {...base,props:[...base.props,centreBook],layoutId:'fratello-8-v2',lineAI,line:'M0 0 '+curves.map(c=>'C'+c.slice(1).map(p=>x(p[0])+' '+y(p[1])).join(' ')).join(' '),
+     gates:[gate(850,315,0,-1,48,'Libro a est'),gate(800,260,-1,0,45,'Piede del letto'),
+       gate(640,145,-1,0,32,'Sedia a sud'),gate(600,260,1,0,24,'Ingresso alla S'),
+       gate(560,335,-1,0,24,'Uscita dalla S'),gate(526,405,1,0,24,'Traguardo')],
+     arrows:lineAI.filter((_,i)=>i>0&&i%72===24).map(([a,b,c])=>[a,b,c*Math.PI/180]),previous:base};
+ }
+ const long=crossHouse();long.previous=tracks[0];
+ return [long,technical()];
 })();
 if(typeof module!=='undefined')module.exports=Fratello;
