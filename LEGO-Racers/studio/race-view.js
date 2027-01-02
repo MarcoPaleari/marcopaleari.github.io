@@ -125,14 +125,15 @@ function makeRoom3D(stage){
        continue;
      }
      if(prop.type==='ramp'){
+       const rise=prop.z[1]*unit;
        const profile=new T.Shape();
-       profile.moveTo(-w/2,0);profile.lineTo(w/2,0);profile.lineTo(w/2,6);profile.closePath();
+       profile.moveTo(-w/2,0);profile.lineTo(w/2,0);profile.lineTo(w/2,rise);profile.closePath();
        const wedge=new T.Mesh(new T.ExtrudeGeometry(profile,{depth:h,bevelEnabled:false}),
          new T.MeshStandardMaterial({color:0xb78a58}));
        wedge.rotation.x=Math.PI/2;wedge.position.y=h/2;g.add(wedge);
        const top=group(g);
-       top.position.set(0,0,3.15);top.rotation.y=-Math.atan2(6,w);
-       box(top,0,0,0,Math.hypot(w,6),h,.35,0xd4aa70,.12);
+       top.position.set(0,0,rise/2+.15);top.rotation.y=-Math.atan2(rise,w);
+       box(top,0,0,0,Math.hypot(w,rise),h,.35,0xd4aa70,.12);
        box(top,-w*.31,0,.24,w*.13,h,.12,0xe6c591);
        box(top,0,0,.27,w*.43,h*.10,.12,0x765034);
        for(const side of [-1,1]){

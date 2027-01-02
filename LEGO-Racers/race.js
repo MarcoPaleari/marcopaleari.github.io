@@ -72,8 +72,10 @@ const Race=(()=>{
  function resolve(plan,circuit,next,{lap=1,laps=1,until=1}={}){
    const jump=circuit.jump;
    const speed=plan.distance;
+   const maxHeight=Math.max(0,...(circuit.surfaces??[]).flatMap(s=>Array.isArray(s.z)?s.z:[s.z??0]));
    const steps=Math.ceil((Math.max(speed,plan.start?.flight?.speed??0)+
-     Math.abs(jump?.bonus??plan.start?.flight?.bonus??0))*80);
+     Math.abs(jump?.bonus??((jump?.bonusPerCm??0)*maxHeight*(circuit.unit??0)))+
+     Math.abs(plan.start?.flight?.bonus??0))*80);
    const drivingAt=circuit.surfaces?(t,origin)=>ground(plan.at(t,origin),circuit):plan.at;
    let flight=plan.start?.flight,flightStart=flight?0:undefined;
    let flightOrigin=flight?-flight.elapsed:undefined;
@@ -128,8 +130,9 @@ const Race=(()=>{
        const landingZ=jump.landingZ??0;
        const dropCm=(launch.z-landingZ)*circuit.unit;
        const duration=dropCm*.01,settle=dropCm*.002;
+       const bonus=jump.bonus??((jump.bonusPerCm??0)*dropCm);
        const candidate={...launch,landingZ,speed,duration,elapsed:0,settle,
-         ...(jump.bonus?{bonus:jump.bonus}:{})};
+         ...(bonus?{bonus}:{})};
        const [left,right,top,bottom]=circuit.bounds;
        const safeAt=elapsed=>{
          const q=flightPose(candidate,elapsed);

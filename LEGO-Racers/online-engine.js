@@ -6,7 +6,10 @@
  const R=typeof module==='undefined'?RaceRoster:require('./race-roster');
  function start(config,tracks){
    // Online 5 predates the chicane. 20 is reserved for its revised layout.
-   const circuit=config.track===4?(tracks[4]?.legacy||tracks[4]):config.track===18?(config.doorLayout==='fuori-3'?tracks[4]:(tracks[4]?.previous||tracks[4])):config.track===5?(tracks[5]?.legacy||tracks[5]):config.track===20?(tracks[5]?.previous||tracks[5]):config.track===19?tracks[5]:tracks[config.track];
+   const door=tracks[4];
+   const circuit=config.track===4?(door?.legacy||door):config.track===18?
+     (config.doorLayout==='fuori-4'?door:config.doorLayout==='fuori-3'?door?.previous:
+       door?.previous?.previous||door?.previous||door):config.track===5?(tracks[5]?.legacy||tracks[5]):config.track===20?(tracks[5]?.previous||tracks[5]):config.track===19?tracks[5]:tracks[config.track];
    if(!circuit||!Array.isArray(config.vehicles)||config.vehicles.length<1||config.vehicles.length>config.capacity)throw Error('Gara non valida');
    // Older rooms may contain the F1 and cars from previous progression rules.
    // Existing Volo rooms may contain the GTO from the earlier progression.

@@ -2,9 +2,10 @@
  'use strict';
  let connection;
  const doorCutoff=Date.parse('2027-01-02T00:29:11Z');
+ const doorHighCutoff=Date.parse('2027-01-02T00:42:54Z');
  function doorVersion(created){
    if(!Number.isFinite(created))throw Error('Data del percorso non disponibile');
-   return created>=doorCutoff?'fuori-3':'fuori-2';
+   return created>=doorHighCutoff?'fuori-4':created>=doorCutoff?'fuori-3':'fuori-2';
  }
  const randomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');
  async function secretHash(secret){
@@ -46,7 +47,7 @@
      if(doorLayouts.has(id))return doorLayouts.get(id);
      const key='lego-door-layout-v1:'+id;
      let layout;try{layout=localStorage.getItem(key)}catch{}
-     if(!['fuori-2','fuori-3'].includes(layout)){
+     if(!['fuori-2','fuori-3','fuori-4'].includes(layout)){
        const token=await user.getIdToken();
        const response=await fetch('https://firestore.googleapis.com/v1/projects/'+encodeURIComponent(project)+
          '/databases/(default)/documents/onlineRaces/'+encodeURIComponent(id),

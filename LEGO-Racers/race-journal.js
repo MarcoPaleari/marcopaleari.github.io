@@ -15,7 +15,7 @@
    async function create(config,vehicle,id,token){
      if(localStorage.getItem(prefix+id))throw Error('Codice locale già utilizzato');
      const options=Object.fromEntries(['solo','singleModel','draft','finishHuman'].map(k=>[k,!!config[k]]));
-     write(id,{token,room:{version:1,track:config.track===4?18:config.track===5?19:config.track,doorLayout:config.track===4?'fuori-3':undefined,laps:config.laps,capacity:config.capacity,
+     write(id,{token,room:{version:1,track:config.track===4?18:config.track===5?19:config.track,doorLayout:config.track===4?'fuori-4':undefined,laps:config.laps,capacity:config.capacity,
        difficulty:config.difficulty,creator:uid,players:[uid],vehicles:[vehicle],phase:'lobby',turn:1,stage:'gear',order:[],...options},actions:{}});
      notify(id);return id;
    }
