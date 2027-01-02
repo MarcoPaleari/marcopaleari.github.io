@@ -78,6 +78,7 @@ const Race=(()=>{
      Math.abs(plan.start?.flight?.bonus??0))*80);
    const drivingAt=circuit.surfaces?(t,origin)=>ground(plan.at(t,origin),circuit):plan.at;
    let flight=plan.start?.flight,flightStart=flight?0:undefined;
+   let launchBonus;
    let flightOrigin=flight?-flight.elapsed:undefined;
    let controlOrigin=flight&&controlStart(plan.start);
    let touchdown=flight?flightOrigin+flight.duration:undefined;
@@ -130,7 +131,7 @@ const Race=(()=>{
        const landingZ=jump.landingZ??0;
        const dropCm=(launch.z-landingZ)*circuit.unit;
        const duration=dropCm*.01,settle=dropCm*.002;
-       const bonus=jump.bonus??((jump.bonusPerCm??0)*dropCm);
+       const bonus=W.rampBonus(jump,dropCm);
        const candidate={...launch,landingZ,speed,duration,elapsed:0,settle,
          ...(bonus?{bonus}:{})};
        const [left,right,top,bottom]=circuit.bounds;
@@ -143,6 +144,7 @@ const Race=(()=>{
          advance(prev,{...launch,time:lo,launching:true},before,lo);
          if(finished)break;
          flight=candidate;
+         if((jump.bonusPerCm||jump.bonus)&&bonus>0)launchBonus=bonus;
          flightStart=flightOrigin=lo;
          touchdown=lo+duration;
          controlResume=touchdown+settle;
@@ -216,6 +218,7 @@ const Race=(()=>{
    if(!hit&&!automaticOnly&&Number.isFinite(end.lastDistance))
      end.lastDistance+=flightBonusAt(stop)-flightBonusAt(0);
    return {...plan,gear:plan.end.gear,end,at,next,lap,hit,impact,missedCurb,time:stop,finished,travel,
+     ...(launchBonus===undefined?{}:{launchBonus}),
      ...(automaticOnly?{fuelCost:0,tireCost:0}:{}),
      ...(flightStart===undefined?{}:{flightStart,controlResume}),
      ...(touchdown>=0&&touchdown<=stop?{touchdown}:{})};

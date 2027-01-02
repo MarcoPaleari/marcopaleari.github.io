@@ -1,4 +1,5 @@
 const World=(()=>{
+ function rampBonus(jump,dropCm){return Math.max(0,jump?.bonus??((jump?.bonusPerCm??0)*dropCm));}
  const clamp=(v,lo,hi)=>Math.max(lo,Math.min(v,hi));
  const carRadius=.235,carAxle=.27;
  function carReach(angle,dx,dy){
@@ -130,6 +131,6 @@ const World=(()=>{
      }
    }
  }
- return {legs,height,contact,furnish,carReach,cornerCurb,jumpOpening};
+ return {legs,height,contact,furnish,carReach,cornerCurb,jumpOpening,rampBonus};
 })();
 if(typeof module!=='undefined')module.exports=World;

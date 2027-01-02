@@ -135,14 +135,20 @@ function makeRoom3D(stage){
        top.position.set(0,0,rise/2+.15);top.rotation.y=-Math.atan2(rise,w);
        box(top,0,0,0,Math.hypot(w,rise),h,.35,0xd4aa70,.12);
        box(top,-w*.31,0,.24,w*.13,h,.12,0xe6c591);
-       box(top,0,0,.27,w*.43,h*.10,.12,0x765034);
+       box(top,0,h*.15,.27,w*.43,h*.07,.12,0x765034);
        for(const side of [-1,1]){
-         const tip=box(top,w*.17,side*h*.11,.27,w*.23,h*.09,.12,0x765034);
+         const tip=box(top,w*.17,h*.15+side*h*.09,.27,w*.23,h*.06,.12,0x765034);
          tip.rotation.z=-side*Math.PI/4;
        }
-       box(top,-w*.22,-h*.32,.27,w*.10,h*.035,.12,0x765034);
-       box(top,-w*.22,-h*.32,.27,w*.025,h*.15,.12,0x765034);
-       box(top,-w*.10,-h*.32,.27,w*.025,h*.15,.12,0x765034);
+       const bonus=World.rampBonus(prop.jump,prop.heightCm);
+       box(top,0,-h*.27,.26,w*.56,h*.31,.14,0xf0dcb0);
+       const label=document.createElement('canvas');label.width=256;label.height=96;
+       const ink=label.getContext('2d');ink.fillStyle='#59402c';ink.font='bold 80px sans-serif';
+       ink.textAlign='center';ink.textBaseline='middle';ink.fillText('+'+bonus,128,49);
+       const labelMap=new T.CanvasTexture(label);labelMap.colorSpace=T.SRGBColorSpace;
+       const text=new T.Mesh(new T.PlaneGeometry(w*.48,h*.27),
+         new T.MeshStandardMaterial({map:labelMap,transparent:true,roughness:1}));
+       text.position.set(0,-h*.27,.36);top.add(text);
        // A driven surface stays opaque from every camera angle.
        continue;
      }

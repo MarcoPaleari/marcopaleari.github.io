@@ -46,11 +46,14 @@ globalThis.drawProp = function(ctx, obj, scale) {
     const w=obj.w,h=obj.h;
     round(-w/2,-h/2,w,h,.03,'#cda577','#795837');
     round(-w*.36,-h/2,w*.13,h,.02,'#e6c591');
-    line([[-w*.22,0],[w*.22,0]],'#765034',.07);
-    line([[w*.04,-h*.19],[w*.22,0],[w*.04,h*.19]],'#765034',.07);
-    line([[-w*.27,-h*.32],[-w*.17,-h*.32]],'#765034',.045);
-    line([[-w*.22,-h*.40],[-w*.22,-h*.24]],'#765034',.045);
-    line([[-w*.10,-h*.40],[-w*.10,-h*.24]],'#765034',.045);
+    line([[-w*.22,h*.15],[w*.22,h*.15]],'#765034',.07);
+    line([[w*.04,-h*.03],[w*.22,h*.15],[w*.04,h*.33]],'#765034',.07);
+    const bonus=World.rampBonus(obj.jump,obj.heightCm);
+    if(bonus>0){
+      round(-w*.27,-h*.43,w*.54,h*.28,.02,'#f0dcb0');
+      c.fillStyle='#59402c';c.font='bold '+(h*.23)+'px sans-serif';
+      c.textAlign='center';c.textBaseline='middle';c.fillText('+'+bonus,0,-h*.29);
+    }
     c.restore();return;
   }
   if(obj.type==='blocks'){

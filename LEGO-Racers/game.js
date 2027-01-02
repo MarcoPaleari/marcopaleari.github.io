@@ -72,6 +72,8 @@ mapDialog.onclick=e=>{if(e.target===mapDialog)mapDialog.close()};
 $('#audio').setAttribute('aria-pressed',Sfx.enabled());
 $('#audio').onclick=()=>{if(Sfx.toggle())Sfx.gear(gear);$('#audio').setAttribute('aria-pressed',Sfx.enabled())};
 let next=0,finished=false,notice='',missedCurb=false;
+let rampHintSeen=false,rampHintUntil=0,rampNoticeUntil=0,rampNoticeText='';
+const announcedRamps=new WeakSet();
 const percent=n=>Number(n.toFixed(1)).toLocaleString('it-IT');
 const freeLimits=()=>Drive.limits({...state,fuel:0,tires:0},gear);
 const steering=(s,free=false)=>Drive.offsetLimits(free?{...state,tires:0}:state,gear,s);
@@ -143,8 +145,17 @@ function update(){
  }
  const warning=missedCurb?[notice,(circuit.gates[next]?.name||'Curva')+' non superata · Ripassa all’esterno'].filter(Boolean).join(' · '):'';
  $('#tip').dataset.kind=playing?'':boundary?'limit':plan.fuelCost>1e-8?'turbo':plan.tireCost>1e-8?'tires':'';
+ const rampPreview=!playing&&!finished&&!boundary&&!state.flight&&(circuit.jump?.bonusPerCm||circuit.jump?.bonus)&&
+   Race.resolve(plan,circuit,next,{lap:localCar().lap,laps:grid.laps}).launchBonus;
+ const rampLabel=rampPreview?'Rampa · +'+Number(rampPreview.toFixed(2))+' lunghezze':'';
+ const rampHint=rampLabel&&!rampHintSeen&&!costs.length&&!warning&&!notice&&!locked;
+ if(rampHint){rampHintSeen=true;rampHintUntil=performance.now()+2500;}
  const draft=Drive.limits(state,gear).draftBonus;
  $('#tip').textContent=finished?'Gara conclusa':playing?(photo?'Tutti in movimento':moving?'AI '+moving+' · '+grid.cars[moving].gear+'ª marcia':'In movimento'):boundary?'Limite · tieni premuto per '+boundary:/urto|contatto/i.test(notice)?notice:[...costs,warning,draft?'Scia · +'+percent(draft)+' lunghezza gratis':''].filter(Boolean).join('  ·  ')||(photo?.waiting?'Dichiarazioni in corso':notice)||(automatic?'Volo in corso':state.flight?'Scegli la traiettoria dopo l’atterraggio':'')||(locked?'Scegli la traiettoria · '+gear+'ª':state.gear===0?'Prima marcia · Puoi già trascinare la traiettoria':next===gateCount()?(localCar().lap===grid.laps?'Traguardo':'Fine giro')+' · Scegli la marcia':circuit.gates[next]?.turn?checkpointLabel(next):'Scegli la marcia · '+checkpointLabel(next));
+ if(!playing&&!finished&&!boundary&&!warning&&!/urto|contatto/i.test(notice)&&rampLabel){
+   if(performance.now()<rampHintUntil&&!costs.length&&!notice)$('#tip').textContent=rampLabel+', senza sterzo in volo';
+   else if(!notice)$('#tip').textContent=rampLabel+'  ·  '+$('#tip').textContent;
+ }
  if(onlineView)onlineControls();
 }
 function select(g){
@@ -160,7 +171,7 @@ function restart(){
  currentReplay=null;
  clearGesture();
  viewAngle=cameraAngle();rotatedView=false;
- Sfx.reset();locked=false;moving=null;pose=null;next=0;finished=false;notice='';missedCurb=false;
+ Sfx.reset();locked=false;moving=null;pose=null;next=0;finished=false;notice='';missedCurb=false;rampHintSeen=false;
  $('#result').hidden=true;grid=Grid.start(circuit,Number(lapPicker.value),vehiclePicker.value,soloSchool?1:Number(playersPicker?.value||3),singleModel,soloSchool);paths=[];
  if(window.Lesson?.vehiclePhase()&&vehiclePicker.value==='t1'&&grid.cars[1])Object.assign(grid.cars[1].state,{x:2.4,y:0});
  grid.aiLevel=aiLevel?.value||'normal';state=localCar().state;turn=1;track=[];manual=false;buildGears();beginTurn(1);
@@ -345,6 +356,14 @@ function animated(path){
  return path.at(progress);
 }
 function drawCars(p,preview){
+ const ownPath=playing&&(moving===onlineSlot||moving===null&&(photo||onlineAnimating))&&paths?.[onlineSlot];
+ if(ownPath?.launchBonus&&progress>=ownPath.flightStart&&!announcedRamps.has(ownPath)){
+   announcedRamps.add(ownPath);
+   rampNoticeText='Rampa · +'+Number(ownPath.launchBonus.toFixed(2))+' lunghezze';
+   rampNoticeUntil=performance.now()+1800;
+   setTimeout(()=>{if(performance.now()>=rampNoticeUntil&&!playing)update()},1850);
+ }
+ if(performance.now()<rampNoticeUntil&&!/urto|contatto/i.test(notice))$('#tip').textContent=rampNoticeText;
  if(room3D){
    const cars=[{...p,key:state.vehicle,id:onlineSlot}];
    for(const c of grid.cars.filter(c=>c.id!==onlineSlot)){
