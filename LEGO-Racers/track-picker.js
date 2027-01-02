@@ -11,6 +11,8 @@
   Cameretta: 'Un giro tra i giochi della stanza.',
   'Fuori dalla porta': 'Un breve giro dalla cameretta al corridoio e ritorno.',
   'A tutto gas': 'Un lungo rettilineo nel corridoio per accelerare e sorpassare.',
+  'Tra letto e scrivania': 'Entra nella camera del fratello e gira attorno al libro vicino al letto.',
+  'Il giro della sedia': 'Passa a sud della sedia e prepara l’uscita verso la porta.',
   Perimetro: 'Giro intorno alla cameretta. Consigliato VW T1.',
   Incrocio: 'Due passaggi che si incontrano al centro.',
   Volo: 'Salta dalla scrivania e risali sul letto.',
@@ -46,7 +48,7 @@
   if (select.disabled && dialog.open) dialog.close();
  }
  // The select remains authoritative, including rejected changes and lesson locks.
- const order = ['Cameretta', 'Perimetro', 'Incrocio', 'Volo', 'Fuori dalla porta', 'A tutto gas'];
+ const order = ['Cameretta', 'Perimetro', 'Incrocio', 'Volo', 'Fuori dalla porta', 'A tutto gas', 'Tra letto e scrivania', 'Il giro della sedia'];
  [...select.options].sort((a, b) => {
   const ai = order.indexOf(a.textContent), bi = order.indexOf(b.textContent);
   return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi);
@@ -69,6 +71,10 @@
   if (data.corridoio && !cards.querySelector('[data-chapter="corridoio"]')) {
    const title = document.createElement('h4'); title.dataset.chapter = 'corridoio';
    title.className = 'track-chapter'; title.textContent = 'Corridoio'; cards.append(title);
+  }
+  if(data.name==='Tra letto e scrivania'){
+   const title=document.createElement('h4');title.dataset.chapter='fratello';
+   title.className='track-chapter';title.textContent='Camera del fratello maggiore';cards.append(title);
   }
   cards.append(card);
  });

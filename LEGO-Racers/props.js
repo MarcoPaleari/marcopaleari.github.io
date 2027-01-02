@@ -108,6 +108,10 @@ globalThis.drawProp = function(ctx, obj, scale) {
         for(const x of [32,59])for(const y of [10,33])round(x,y,9,5,2,'#303034');
       }else if(obj.theme==='atlas'){
         for(const x of [25,49,73])line([[x,10],[x-8,25],[x+5,38]],'#8bd0ad',2);
+      }else if(obj.theme==='brother-record'){
+        round(18,9,65,35,2,'#f3e7c4');
+        for(const y of [16,23,30,37])line([[24,y],[77,y]],'#67959a',1);
+        line([[48,34],[69,18]],'#b34b38',2);
       }
     } else if(obj.type==='box'){
       round(4,6,95,58,4,'rgba(52,30,13,.28)');
@@ -123,6 +127,11 @@ globalThis.drawProp = function(ctx, obj, scale) {
       if(obj.theme==='garage'){
         round(8,12,25,24,2,'#ffedc1','#98683d');
         for(const y of [19,26])line([[12,y],[28,y]],'#98683d',1.5);
+      }
+      if(obj.theme==='brother-bag'){
+        round(3,3,93,56,8,'#405e60','#294647');
+        for(const x of [24,71])round(x,4,7,54,2,'#997853');
+        round(9,34,13,16,2,'#cfa665');
       }
     } else if(obj.type==='brick'){
       const green=obj.color==='green'||obj.color==='verde'||obj.color==='#28a64b'||obj.color==='#2ecc71';

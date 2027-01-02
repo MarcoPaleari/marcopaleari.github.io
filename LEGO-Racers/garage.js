@@ -6,7 +6,8 @@
   t1:{story:'Il furgoncino era nella scatola delle vacanze. Il bambino ci ha messo due sedili e una valigia gialla.',where:'Disponibile dall\'inizio',chapter:'Cameretta',guide:'In quarta conserva spazio per sterzare. Prepara la curva prima di accelerare.'},
   porsche964:{story:'Una 911 bianca, con lo spoiler che il bambino ha rimontato tre volte prima di mostrarlo agli amici.',where:'Scoperta in Incrocio',chapter:'Cameretta',guide:'Le marce medie aiutano a chiudere la curva. Sfrutta la quinta nei tratti liberi.'},
   monoposto:{story:'La Ferrari da corsa vive sul ripiano alto. Il bambino la tira fuori quando vuole disegnare una pista da campionato.',where:'Capitolo Soggiorno',chapter:'Soggiorno',guide:''},
-  ferrari288gto:{story:'La Ferrari rossa ha trovato posto accanto alle macchinine da strada. Il bambino la porta in corridoio per il primo rettilineo lungo.',where:'Scoperta in A tutto gas',chapter:'Corridoio',guide:'Sul rettilineo sfrutta la sesta. Prepara per tempo l’inversione di sterzo nella chicane.'}
+  ferrari288gto:{story:'La Ferrari rossa ha trovato posto accanto alle macchinine da strada. Il bambino la porta in corridoio per il primo rettilineo lungo.',where:'Scoperta in A tutto gas',chapter:'Corridoio',guide:'Sul rettilineo sfrutta la sesta. Prepara per tempo l’inversione di sterzo nella chicane.'},
+  mustang:{story:'La Mustang era la preferita del fratello maggiore. Prima di partire per l’università gliel’aveva affidata, con la raccomandazione di tenerla lontana dalla polvere. Ora il piccolo gliela porta per il primo giro nella sua camera.',where:'Scoperta in Tra letto e scrivania',chapter:'Camera del fratello',guide:'La Mustang ha quattro marce. Prepara la curva in terza e usa la quarta quando il rettilineo è libero.'}
  };
  const key='lego-racers-garage-acquired-v2';
  let acquired=new Set(['t1']), chosen=null, jingle, jingleActive=false;
@@ -62,8 +63,8 @@
    stats.append(node('dt','',label),node('dd','',value));
   }
   panel.append(stats,node('p','garage-note',story.guide));
-  for(const [index,distance] of [[3,4.5],[4,5.5]]){
-   const [,max,angle]=gears[index];
+  for(const [index,target] of [[3,4.5],[4,5.5]].filter(([index])=>index<gears.length)){
+   const [min,max,angle]=gears[index],distance=Math.max(min,Math.min(max,target));
    const offset=(angle*distance/max).toLocaleString('it-IT',{maximumFractionDigits:2});
    panel.append(node('p','garage-note','Marcia '+(index+1)+' · offset gratuito a '+distance.toLocaleString('it-IT')+' lunghezze: '+offset+'°'));
   }
@@ -73,7 +74,7 @@
  }
  function tabsForGarage(){
   tabs.replaceChildren();
-  for(const id of ['t1','porsche964','ferrari288gto','monoposto']){
+  for(const id of ['t1','porsche964','ferrari288gto','mustang','monoposto']){
    if(!acquired.has(id)){
     const slot=node('span','garage-slot','Posto libero');slot.setAttribute('aria-label','Veicolo non ancora acquisito');tabs.append(slot);continue;
    }
@@ -87,6 +88,7 @@
  function discover(name){
   const id=RaceRoster.discovery(name);
   if(!id||acquired.has(id))return;
+  if(id==='mustang'){remember('porsche964');remember('ferrari288gto')}
   if(id==='ferrari288gto')remember('porsche964');
   if(id==='ferrari288gto')try{localStorage.setItem(debutKey,'1')}catch{}
   remember(id);launch(id);

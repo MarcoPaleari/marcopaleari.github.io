@@ -150,6 +150,7 @@
  async function syncJournal(){
    const current=local?.store.local?local:resumed?.store.local?resumed:null;
    if(!current)throw Error('Nessun registro locale');
+   if(!await OnlineStore.recoveryAvailable())throw Error('Servizio di ripresa online da aggiornare');
    const before=JSON.stringify(RaceJournal.readJournal(current.key));
    const remote=await RaceJournal.upload(current.key,current.token,await OnlineStore.open());
    if(before!==JSON.stringify(RaceJournal.readJournal(current.key)))throw Error('Gara cambiata durante la sincronizzazione, riprova');

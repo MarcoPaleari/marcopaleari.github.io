@@ -144,17 +144,19 @@
    }
    return adapter;
  }
- async function recoveryAvailable(){
+ async function capabilityAvailable(name){
    const service=await connect();
    try {
-     await service.sdk.getDocFromServer(service.sdk.doc(service.db,'serviceCapabilities','onlineRecoveryV2'));
+     await service.sdk.getDocFromServer(service.sdk.doc(service.db,'serviceCapabilities',name));
      return true;
    } catch(e) {
      if(e?.code==='permission-denied')return false;
      throw e;
    }
  }
- const api={open,createAdapter,recoveryAvailable,doorVersion};
+ const recoveryAvailable=()=>capabilityAvailable('onlineRecoveryV2');
+ const brotherAvailable=()=>capabilityAvailable('brotherRoomV1');
+ const api={open,createAdapter,recoveryAvailable,brotherAvailable,doorVersion};
  root.OnlineStore=api;
  if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

@@ -14,6 +14,7 @@ globalThis.Sfx=(()=>{
          const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
          buffers[id]=ctx.decodeAudioData(bytes.buffer).catch(()=>null);
        }
+       buffers.mustang=buffers.monoposto;
        buffers.porsche964=buffers.monoposto;
        buffers.ferrari288gto=buffers.monoposto;
      }
@@ -70,3 +71,4 @@ globalThis.Sfx=(()=>{
    limit:()=>play('impact',cfg.limit,.85,.055),
    finish:()=>play('finish',cfg.finish)};
 })();
+

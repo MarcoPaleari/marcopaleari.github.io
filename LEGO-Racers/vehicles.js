@@ -67,6 +67,19 @@
         steer: { cost: 5, extra: 7.5 }
       }
     },
+    mustang: {
+      name: "Ford Mustang 10265",
+      get model() { return this._model ??= sheetModel("mustang-race.webp", ({block,tube})=>{
+        block(0,0,.7,12,5,.9,0x193232);block(0,0,1.5,12,5,1,0x193232);
+        block(-.5,0,2.5,5,4,1.2,0x263e50);block(-.5,0,3.7,3.5,3.8,.2,0x193232);
+        for(const x of [-3.8,3.8])for(const y of [-2.5,2.5])tube(x,y,1,1,.7,0x20232b,true);
+      }); },
+      audio: "mustang",
+      drive: {
+        gears: [[1,2.8,52],[2.6,4.2,34],[4,6.2,21],[5.9,7.3,12]],
+        turbo: {cost:10,extra:1}, brake: {cost:10,extra:1}, steer: {cost:5,extra:7.5}
+      }
+    },
     porsche964: {
       name: "Porsche 911 Turbo",
       get model() { return porscheModel ??= sheetModel('turbo-race.webp',buildPorsche964); },
@@ -85,3 +98,4 @@
   if (typeof module !== "undefined" && module.exports) module.exports = Vehicles;
   else root.Vehicles = Vehicles;
 })(globalThis);
+

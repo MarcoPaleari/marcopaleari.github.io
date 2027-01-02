@@ -141,6 +141,7 @@ function buildRoom(k){
  }
 }
 function studioCar(T,name,s,tint=false){
+   if(name==='mustang')return mustangCar(T,s,tint);
    if(name==='porsche964')return porsche964Car(T,s,tint);
    // The GTO export spans 1.298 race units. Normalize to the same
    // one-length footprint as the Porsche before converting to centimetres.

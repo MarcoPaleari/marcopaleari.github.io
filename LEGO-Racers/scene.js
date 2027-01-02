@@ -262,6 +262,9 @@ function makeRoom3D(canvas){
  }
  const shells=new Map();
  function shell(name,id){
+   if(name==='mustang'){
+     const mesh=mustangCar(T,1);return mesh;
+   }
    const tint=[0xffdf31,0x64e9ff,0xeb9dff,0xff836b,0x8fe37a,0xffa83b][id]??0xffdf31;
    const cacheKey=name+':'+id;
    if(shells.has(cacheKey))return shells.get(cacheKey);
@@ -279,7 +282,7 @@ function makeRoom3D(canvas){
    geo.setAttribute('position',new T.BufferAttribute(pos,3));
    geo.setAttribute('color',new T.BufferAttribute(colors,3));
    const material=new T.MeshStandardMaterial({flatShading:true,side:T.DoubleSide,vertexColors:true,roughness:.58});
-   const mesh=new T.Mesh(geo,material);shells.set(cacheKey,mesh);return mesh;
+   const mesh=new T.Mesh(geo,material);return mesh;
  }
  const garage=new Map(),rooms=new Map();
  function car(key,id){
@@ -288,7 +291,7 @@ function makeRoom3D(canvas){
    const root=new T.Group(),body=shell(key,id==='ghost'?0:id).clone();body.receiveShadow=true;
    root.add(body);world.add(root);
    if(id==='ghost'){
-     body.material=body.material.clone();body.material.transparent=true;body.material.opacity=.24;
+     body.traverse(mesh=>{if(!mesh.isMesh)return;mesh.material=mesh.material.clone();mesh.material.transparent=true;mesh.material.opacity*=.24;mesh.material.depthWrite=false;mesh.material.forceSinglePass=true;});
      body.material.depthWrite=false;body.material.forceSinglePass=true;
    }else shadow(root,-.025,.035,1.34,.73,.85);
    garage.set(name,root);return root;
@@ -360,3 +363,4 @@ function makeRoom3D(canvas){
  }
  return {draw,renderer};
 }
+

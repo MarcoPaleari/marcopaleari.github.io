@@ -152,7 +152,11 @@ function makeRoom3D(stage){
        box(g,0,0,2.18,w,h,.32,prop.theme==='cars'?0xa34632:0x39717b,.15);
        box(g,-w/2+.5,0,1.15,1,h,2.3,0x28505b,.2);
        for(const y of [-h*.31,h*.31])box(g,0,y,2.36,w*.8,.18,.05,0xd4b371);
-       if(prop.theme){
+       if(prop.theme==='brother-record'){
+         box(g,0,0,2.44,w*.67,h*.48,.10,0xf3e7c4,.08);
+         for(let j=0;j<4;j++)box(g,0,(j-1.5)*h*.09,2.51,w*.56,.13,.05,0x67959a);
+         box(g,w*.12,0,2.55,w*.25,.22,.06,0xb34b38).rotation.z=.22;
+       }else if(prop.theme){
          if(prop.theme==='cars'){
            box(g,0,0,2.42,w*.53,h*.24,.08,0xffd685,.1);
            for(const a of [-1,1])for(const b of [-1,1])
@@ -189,7 +193,12 @@ function makeRoom3D(stage){
      const height=heights[prop.type],timber=wood(0xb77d48);
      shade(x,y,.13,w*1.35,h*1.35,.48,0,objects);
      if(prop.type==='box'){
-       if(prop.theme==='pencilcase'){
+       if(prop.theme==='brother-bag'){
+         box(g,0,0,5,w,h,10,0x405e60,2);
+         box(g,0,0,10.1,w*.86,h*.85,.6,0x597878,1);
+         for(const a of [-1,1])box(g,a*w*.26,0,10.5,w*.08,h*.9,.4,0x997853,.2);
+         box(g,-w*.31,h*.16,10.7,w*.18,h*.26,.4,0xcfa665,.3);
+       }else if(prop.theme==='pencilcase'){
          box(g,0,0,2.2,w-.3,h-.3,4.4,0x346379,.65);
          box(g,0,0,4.45,w-.2,h-.2,.65,0x263e50,.3);
          box(g,0,0,6.6,w-.3,h-.3,3.8,0x59899a,.7);
@@ -575,7 +584,7 @@ function makeRoom3D(stage){
    const rug=Math.hypot((X(q.x,track)-98)/64,(Y(q.y,track)-142)/84.5)<1?.49/unit:0;
    return Math.max(z,rug);
  }
- return {tracks:[Volo,Perimetro,Bedroom,Incrocio,...Corridoio],markings,surfaceHeight,frameFloor:true,tilt:.79,
+ return {tracks:[Volo,Perimetro,Bedroom,Incrocio,...Corridoio,...Fratello],markings,surfaceHeight,frameFloor:true,tilt:.79,
    angleForTrack:track=>track===Perimetro ? .07 : -.22,
    startFrameForTrack:track=>track===Volo?{width:310/unit,depth:304/unit,depthOffset:128/unit,offsetX:-18/unit,minScale:12,reserve:24}:null,
    startFrame:{width:300/unit,depth:225/unit,depthOffset:54/unit},

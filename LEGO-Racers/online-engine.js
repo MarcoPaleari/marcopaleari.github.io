@@ -15,7 +15,8 @@
    // Existing Volo rooms may contain the GTO from the earlier progression.
    if(config.recoveryHashes&&config.vehicles.some(v=>!R.available(circuit).includes(v)
      &&!(config.track===0&&v==='ferrari288gto')))throw Error('Veicolo non disponibile per questa pista');
-   const grid=G.start(circuit,config.laps,config.vehicles[0],config.capacity,!!config.singleModel,!!config.solo);
+   const legacyBrother=[6,7].includes(config.track)&&!config.recoveryHashes;
+   const grid=G.start(circuit,config.laps,config.vehicles[0],config.capacity,!!config.singleModel||legacyBrother,!!config.solo);
    grid.aiLevel=config.difficulty;
    grid.draftEnabled=config.draft!==false;
    grid.finishHuman=!!config.finishHuman;

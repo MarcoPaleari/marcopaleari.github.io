@@ -15,9 +15,10 @@
  document.body.append(dialog);
  const $=s=>dialog.querySelector(s),status=m=>{$('#onlineStatus').textContent=m};
  view.tracks.forEach((t,i)=>$('#onlineTrack').add(new Option(t.name,i)));
- let recoveryMode;
+ let recoveryMode,brotherMode;
  function vehicles(select,track,legacy=false){
-   const choices=legacy||recoveryMode===false?['t1']:RaceRoster.available(track);
+   const brother=['Tra letto e scrivania','Il giro della sedia'].includes(track?.name);
+   const choices=legacy||recoveryMode===false||brother&&!brotherMode?['t1']:RaceRoster.available(track);
    select.replaceChildren(...choices.map(v=>new Option(Vehicles[v].name,v)));
  }
  function createVehicles(){vehicles($('#onlineVehicle'),view.tracks[Number($('#onlineTrack').value)])}
@@ -33,6 +34,11 @@
  function error(e){status(e?.message||'Connessione non riuscita')}
  async function connect(){return baseStore||(baseStore=await OnlineStore.open())}
  async function recoveryReady(){return OnlineStore.recoveryAvailable()}
+ async function capabilities(){
+   recoveryMode=await recoveryReady();
+   brotherMode=recoveryMode&&await OnlineStore.brotherAvailable();
+   createVehicles();
+ }
  async function run(fn){
    status('');try{await fn()}catch(e){error(e)}
  }
@@ -64,7 +70,7 @@
    }
  }
  async function attach(key,code,adapter){
-   store=adapter||await connect();session?.close();id=key;inviteCode=code;
+   store=adapter||await connect();await capabilities();session?.close();id=key;inviteCode=code;
    const accessCode=code||key,token=window.RaceAccess?.saved(accessCode);
    if(token)window.RaceAccess.setOnline(accessCode,token);
    else if(!adapter)window.RaceAccess?.setOnline(accessCode,null);
@@ -91,7 +97,7 @@
  }};
  button.onclick=()=>run(async()=>{
    show();status('Connessione…');await connect();status('');
-   recoveryMode=await recoveryReady();createVehicles();
+   await capabilities();
    if(!recoveryMode)status('Servizio di ripresa su altri dispositivi da aggiornare · Multiplayer VW T1');
    if(id&&lastRoom){lobby(lastRoom,lastRoom.players.indexOf(store.uid))}
    else if(id&&session){await session.sync()}
@@ -104,9 +110,12 @@
  });
  $('#onlineCreateButton').onclick=()=>run(async()=>{
    const recovery=await recoveryReady();await connect();
+   const brother=recovery&&await OnlineStore.brotherAvailable();
+   if([6,7].includes(Number($('#onlineTrack').value))&&!brother&&$('#onlineVehicle').value!=='t1')throw Error('Servizio da aggiornare · Per ora scegli VW T1');
    if(!recovery&&$('#onlineVehicle').value!=='t1')throw Error('Servizio da aggiornare · Per ora scegli VW T1');
    const config={track:Number($('#onlineTrack').value),laps:Number($('#onlineLaps').value),
      capacity:Number($('#onlineCapacity').value),difficulty:$('#onlineDifficulty').value};
+   if(recovery&&!brother&&[6,7].includes(config.track))config.singleModel=true;
    for(let i=0;i<5;i++){
      const code=OnlineCode.generate(),key=await OnlineCode.id(code);
      const token=recovery?RaceAccess.secret():undefined;
